@@ -105,8 +105,11 @@ export default function EidsrAlertsPage() {
 		[toast]
 	);
 
+	// A locked row (the message behind a confidential signal) never opens: the
+	// API answers 404 for it, and the row offers no actions anyway.
 	const handleView = useCallback(
 		async (message: EidsrMessage) => {
+			if (message.restricted) return;
 			const fresh = await loadMessageForAction(message);
 			setSelected(fresh);
 			setDetailsOpen(true);
@@ -115,11 +118,13 @@ export default function EidsrAlertsPage() {
 	);
 
 	const handleEdit = useCallback((message: EidsrMessage) => {
+		if (message.restricted) return;
 		setSelected(message);
 		setEditOpen(true);
 	}, []);
 
 	const handleMove = useCallback((message: EidsrMessage) => {
+		if (message.restricted) return;
 		setSelected(message);
 		setMoveOpen(true);
 	}, []);

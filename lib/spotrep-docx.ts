@@ -19,6 +19,7 @@ import {
 	toBulletLines,
 	type SpotRepDraft,
 } from "@/lib/spotrep";
+import { CONFIDENTIAL_STAMP } from "@/lib/confidential";
 import {
 	dataUrlDocxType,
 	dataUrlToBytes,
@@ -43,6 +44,11 @@ export interface SpotRepDocxInput {
 	/** Ministry crest as a data URL; the letterhead degrades to text without it. */
 	crestDataUrl?: string | null;
 	images?: SpotRepImage[];
+	/**
+	 * A confidential signal's report: the CONFIDENTIAL stamp runs in the page
+	 * header, so it is on every page and survives the table being edited.
+	 */
+	confidential?: boolean;
 }
 
 /** Builds and downloads the .docx. Returns the filename it saved under. */
@@ -52,11 +58,13 @@ export async function downloadSpotRepDocx({
 	district,
 	crestDataUrl,
 	images = [],
+	confidential = false,
 }: SpotRepDocxInput): Promise<string> {
 	const {
 		AlignmentType,
 		BorderStyle,
 		Document,
+		Header,
 		ImageRun,
 		Packer,
 		Paragraph,
@@ -275,12 +283,33 @@ export async function downloadSpotRepDocx({
 		)
 	);
 
+	// The stamp lives in the HEADER: on every page, outside the report table
+	// (which people copy into bulletins), and not deletable by accident while
+	// editing the body.
+	const headers = confidential
+		? {
+				default: new Header({
+					children: [
+						new Paragraph({
+							alignment: AlignmentType.CENTER,
+							shading: { type: ShadingType.CLEAR, fill: "111827", color: "auto" },
+							spacing: { before: 0, after: 120 },
+							children: [
+								new TextRun({ text: CONFIDENTIAL_STAMP, bold: true, size: 18, color: "FFFFFF" }),
+							],
+						}),
+					],
+				}),
+		  }
+		: undefined;
+
 	const doc = new Document({
 		creator: "Uganda Health Alert System",
-		title: draft.title,
-		description: "District Spot Report",
+		title: confidential ? `CONFIDENTIAL — ${draft.title}` : draft.title,
+		description: confidential ? "District Spot Report (confidential)" : "District Spot Report",
 		sections: [
 			{
+				headers,
 				properties: {
 					page: {
 						size: { width: PAGE.width, height: PAGE.height },

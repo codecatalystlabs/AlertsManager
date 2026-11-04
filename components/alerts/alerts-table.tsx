@@ -14,6 +14,12 @@ import { LAYOUT } from "@/constants/layout";
 import { alertSlaRowClass } from "@/lib/alert-sla";
 import { useTickingNow } from "@/hooks/use-ticking-now";
 import type { AlertsSort } from "@/hooks/use-alerts-data";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useConfidentialMark } from "@/hooks/use-confidential-mark";
+import { canFlagConfidential } from "@/lib/access";
+import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
+import { LOCKED_ROW_CLASS } from "@/components/confidential";
+import { cn } from "@/lib/utils";
 
 // Only columns the backend can sort on (alertOrderClause whitelist) are wired;
 // a sort toggle on any other header is ignored.
@@ -67,9 +73,24 @@ export const AlertsTable = memo<AlertsTableProps>(
 		onSortChange,
 	}) => {
 		const now = useTickingNow();
+		const user = useCurrentUser();
+		const { toggle: toggleConfidential, dialog: confidentialDialog } = useConfidentialMark();
 		const callbacks: AlertsTableCallbacks = useMemo(
-			() => ({ onView: onViewAlert, onGenerateSpotRep }),
-			[onViewAlert, onGenerateSpotRep]
+			() => ({
+				onView: onViewAlert,
+				onGenerateSpotRep,
+				onToggleConfidential: (alert) =>
+					alert.id != null &&
+					toggleConfidential({
+						id: alert.id,
+						alertCaseDistrict: alert.alertCaseDistrict,
+						isConfidential: (alert as AlertType & ConfidentialFlags).isConfidential,
+					}),
+				canMarkConfidential: (alert) =>
+					!isRestricted(alert as ConfidentialFlags) &&
+					canFlagConfidential(user, alert.alertCaseDistrict),
+			}),
+			[onViewAlert, onGenerateSpotRep, toggleConfidential, user]
 		);
 
 		const columns = useMemo(
@@ -116,8 +137,14 @@ export const AlertsTable = memo<AlertsTableProps>(
 						// Tint each row by how long the alert has been in the system:
 						// green <=1h, orange 1-6h, red >6h. now ticks every minute so a
 						// pending row re-tints as it ages, without waiting for a refetch.
-						getRowClassName={(row) => alertSlaRowClass(row.original, now)}
+						getRowClassName={(row) =>
+							cn(
+								alertSlaRowClass(row.original, now),
+								isRestricted(row.original as ConfidentialFlags) && LOCKED_ROW_CLASS
+							)
+						}
 					/>
+					{confidentialDialog}
 				</CardContent>
 			</Card>
 		);

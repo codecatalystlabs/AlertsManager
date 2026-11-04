@@ -162,6 +162,12 @@ export interface AlertLog {
     region: string;
     /** When it was moved or logged in from a feed; null if logged directly. */
     forwardedAt?: string | null;
+    /** Confidential: visible only inside its own district. */
+    isConfidential?: boolean;
+    confidentialAt?: string | null;
+    confidentialBy?: string | null;
+    /** A locked placeholder for a confidential signal the viewer cannot open. */
+    restricted?: boolean;
     createdAt: string;
     updatedAt: string;
 }
@@ -294,6 +300,12 @@ function toApiParams(
     // that list: anywhere else a level would silently empty the queue.
     if (filters.stage === STAGE_DISCARDED && isDiscardLevel(filters.discardLevel)) {
         params.discard_level = filters.discardLevel;
+    }
+
+    // Only the confidential signals (the Confidential chip). The server
+    // ignores it for anyone who cannot see them — they hold placeholders.
+    if (filters.confidential === 'yes') {
+        params.confidential = 'yes';
     }
 
     // Free-text search now runs server-side (scans the whole dataset, not just
@@ -450,6 +462,7 @@ function buildExportFilterTokens(filters: CallLogsFilters): string[] {
     if (filters.stage === STAGE_DISCARDED && isDiscardLevel(filters.discardLevel)) {
         tokens.push(discardLevelLabel(filters.discardLevel));
     }
+    if (filters.confidential === 'yes') tokens.push('Confidential');
     if (filters.sex && filters.sex !== 'all') tokens.push(filters.sex);
     if (filters.ageMin || filters.ageMax) {
         tokens.push(`age${filters.ageMin || '0'}-${filters.ageMax || 'max'}`);

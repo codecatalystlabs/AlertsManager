@@ -13,7 +13,10 @@ import {
 } from "@/constants/call-logs";
 import { alertSlaRowClass } from "@/lib/alert-sla";
 import { useTickingNow } from "@/hooks/use-ticking-now";
-import { signalActions } from "@/lib/access";
+import { canFlagConfidential, signalActions } from "@/lib/access";
+import { LOCKED_ROW_CLASS } from "@/components/confidential";
+import { isRestricted } from "@/lib/confidential";
+import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { type VerificationLevel } from "@/lib/verification-options";
 
@@ -48,6 +51,9 @@ interface CallLogsTableProps {
 	onAssessRisk: (alert: AlertLog) => void;
 	onRecordFeedback: (alert: AlertLog) => void;
 	onDeleteAlert: (alertId: number) => Promise<void>;
+	onRequestLab: (alert: AlertLog) => void;
+	/** Mark a signal confidential or remove the mark (offered to its own district only). */
+	onToggleConfidential?: (alert: AlertLog) => void;
 	/** Receives per-column header filter changes so they query the whole dataset. */
 	onColumnFiltersChange?: (filters: ColumnFiltersState) => void;
 	/** Bumped when the parent clears filters, so the table resets its header-filter UI. */
@@ -81,6 +87,8 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 		onAssessRisk,
 		onRecordFeedback,
 		onDeleteAlert,
+		onRequestLab,
+		onToggleConfidential,
 		onColumnFiltersChange,
 		filtersResetKey,
 		showDiscardLevel,
@@ -100,9 +108,13 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 				onAssessRisk,
 				onRecordFeedback,
 				onDeleteAlert,
+				onRequestLab,
 				can,
+				onToggleConfidential,
+				canMarkConfidential: (alert: AlertLog) =>
+					canFlagConfidential(user, alert.alertCaseDistrict),
 			}),
-			[onViewDetails, onEditAlert, onVerifyAlert, onTriageAlert, onAssessRisk, onRecordFeedback, onDeleteAlert, can]
+			[onViewDetails, onEditAlert, onVerifyAlert, onTriageAlert, onAssessRisk, onRecordFeedback, onDeleteAlert, onRequestLab, can, onToggleConfidential, user]
 		);
 
 		const columns = useMemo(
@@ -152,7 +164,13 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 						// red >6h. The clock stops at verification, so a pending row
 						// keeps ageing (`now` ticks every minute) while a verified one
 						// freezes at the colour it earned.
-						getRowClassName={(row) => alertSlaRowClass(row.original, now)}
+						// A confidential signal's locked placeholder reads quieter.
+						getRowClassName={(row) =>
+							cn(
+								alertSlaRowClass(row.original, now),
+								isRestricted(row.original) && LOCKED_ROW_CLASS
+							)
+						}
 					/>
 				</CardContent>
 			</Card>

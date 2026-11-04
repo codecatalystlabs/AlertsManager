@@ -7,7 +7,7 @@ import {
 	exactStringFilter,
 	textIncludesFilter,
 } from "@/components/ui/data-table";
-import { MoreHorizontal, Eye, FileText } from "lucide-react";
+import { MoreHorizontal, Eye, FileText, Lock, LockOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -27,6 +27,11 @@ import {
 	VerificationBadge,
 	statusBadgeClass,
 } from "@/components/ui/status-badges";
+import { lockRestrictedColumns } from "@/components/confidential";
+import { type ConfidentialFlags } from "@/lib/confidential";
+
+/** An Alerts-page row: the list endpoint's alert, with the confidential flags. */
+type AlertRow = AlertType & ConfidentialFlags;
 
 export const ALERTS_CONFIG = {
 	PAGE_TITLE: "Alerts Management",
@@ -53,12 +58,34 @@ export interface AlertsTableCallbacks {
 	onView?: (alert: AlertType) => void;
 	/** EBS step 5 — the spot report. See AlertRowActions. */
 	onGenerateSpotRep?: (alert: AlertType) => void;
+	/**
+	 * Mark or unmark the signal confidential. Offered only on rows the
+	 * signed-in account may mark (`canMarkConfidential`) — an account of the
+	 * signal's own district holding the mark permission.
+	 */
+	onToggleConfidential?: (alert: AlertType) => void;
+	canMarkConfidential?: (alert: AlertType) => boolean;
 }
+
+/**
+ * What a locked placeholder (a confidential signal outside the viewer's
+ * district) keeps on this list: its id (with the lock, added by
+ * lockRestrictedColumns), when, and where. Everything else is blank.
+ */
+const ALERTS_LOCKED_KEEP = ["date", "alertCaseDistrict"] as const;
 
 /** Off by default: contact details (the column standard) and Verified, which every row on this list already is. */
 export const ALERTS_HIDDEN_COLUMNS = hiddenByDefault("personReporting", "contactNumber", "isVerified");
 
 export const createAlertsTableColumns = (
+	callbacks: AlertsTableCallbacks
+): ColumnDef<AlertType>[] =>
+	lockRestrictedColumns<AlertRow>(baseAlertsTableColumns(callbacks) as ColumnDef<AlertRow>[], {
+		keep: ALERTS_LOCKED_KEEP,
+		district: (row) => row.alertCaseDistrict,
+	}) as ColumnDef<AlertType>[];
+
+const baseAlertsTableColumns = (
 	callbacks: AlertsTableCallbacks
 ): ColumnDef<AlertType>[] => [
 	{
@@ -336,6 +363,27 @@ function AlertRowActions({
 						<FileText className="h-4 w-4" />
 						Generate spot report
 					</DropdownMenuItem>
+				)}
+				{callbacks.onToggleConfidential && callbacks.canMarkConfidential?.(alert) && (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							className="flex items-center gap-2"
+							onClick={() => callbacks.onToggleConfidential!(alert)}
+						>
+							{(alert as AlertRow).isConfidential ? (
+								<>
+									<LockOpen className="h-4 w-4" />
+									Remove confidential mark
+								</>
+							) : (
+								<>
+									<Lock className="h-4 w-4" />
+									Mark confidential
+								</>
+							)}
+						</DropdownMenuItem>
+					</>
 				)}
 			</DropdownMenuContent>
 		</DropdownMenu>

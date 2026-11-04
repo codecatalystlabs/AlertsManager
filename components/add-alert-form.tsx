@@ -23,6 +23,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { FieldHint } from "@/components/field-hint";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { canFlagConfidential } from "@/lib/access";
+import { districtAccounts } from "@/lib/confidential";
+import { Lock } from "lucide-react";
 import { alertEntryStatus } from "@/constants";
 import { CaseLocationSelect } from "@/components/case-location-select";
 import { MultiSelect } from "@/components/searchable-select";
@@ -140,6 +145,12 @@ export interface AlertFormValues {
   numberAffected: string;
   nextOfKinName: string;
   nextOfKinPhone: string;
+  /**
+   * Mark the new signal confidential. Offered on the staff form only, to an
+   * account of the signal's own district holding the mark permission; the
+   * API ignores it from anyone else.
+   */
+  confidential: boolean;
 }
 
 export function createEmptyAlertFormValues(): AlertFormValues {
@@ -166,6 +177,7 @@ export function createEmptyAlertFormValues(): AlertFormValues {
     numberAffected: "",
     nextOfKinName: "",
     nextOfKinPhone: "",
+    confidential: false,
   };
 }
 
@@ -175,6 +187,12 @@ export function createEmptyAlertFormValues(): AlertFormValues {
  * are different answers, and only one of them means the event is over.
  */
 export function parseNumberAffected(value: string): number | null {
+  const n = Number.parseInt(value.trim(), 10);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** The case's age in whole years, or null when blank or not a number. */
+export function parseCaseAge(value: string): number | null {
   const n = Number.parseInt(value.trim(), 10);
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
@@ -234,7 +252,9 @@ export function buildAlertPayload(
     callTaker,
     history: values.caseDescription,
     alertCaseName: values.caseName,
-    alertCaseAge: parseInt(values.caseAge) || 0,
+    // Blank is "not given", never 0 — a zero would record the person as a
+    // newborn. Left out of the body, the API stores NULL.
+    alertCaseAge: parseCaseAge(values.caseAge) ?? undefined,
     // Sent as null when unanswered: "the reporter did not know" and "nobody is
     // affected" are different facts, and 0 would assert the second.
     numberAffected: parseNumberAffected(values.numberAffected),
@@ -250,6 +270,8 @@ export function buildAlertPayload(
     symptoms: "",
     isHighlighted: false,
     isVerified: false,
+    // Never from the public form, whatever the values say.
+    isConfidential: !isPublic && values.confidential === true,
   };
 }
 
@@ -265,9 +287,6 @@ const STAFF_REQUIRED_FIELDS: (keyof AlertFormValues)[] = [
   "region",
   "district",
   "subcounty",
-  "caseName",
-  "caseAge",
-  "caseSex",
   "caseDescription",
 ];
 
@@ -487,6 +506,7 @@ export function AddAlertForm({
   renderActions,
 }: AddAlertFormProps) {
   const strings = AUDIENCE_STRINGS[audience];
+  const user = useCurrentUser();
   // Admin-managed lists (Administration -> Dropdown Options). These start on the
   // built-in fallbacks and re-render once the API responds, so the PUBLIC form
   // still shows pickers if the lookup call is slow or fails.
@@ -518,7 +538,13 @@ export function AddAlertForm({
       const validationError = validateAlertForm(values, audience);
       if (validationError) throw new Error(validationError);
 
-      const createdId = await submitAlert(buildAlertPayload(values, audience));
+      const createdId = await submitAlert(
+        buildAlertPayload(
+          // Only while the chosen district is the account's own.
+          { ...values, confidential: values.confidential && canMarkConfidential },
+          audience,
+        ),
+      );
       onSuccess?.(values, createdId);
       setSubmitStatus({ type: "success", message: successMessage });
       setValues(createEmptyAlertFormValues());
@@ -536,6 +562,7 @@ export function AddAlertForm({
   };
 
   const isPublic = audience === "public";
+  const canMarkConfidential = !isPublic && canFlagConfidential(user, values.district);
 
   // Fields both audiences ask for, defined once and composed into each layout
   // below. Only the required-marker and wording differ between them.
@@ -713,16 +740,18 @@ export function AddAlertForm({
     </div>
   );
 
-  // Patient identity is optional for the public reporter — see
-  // PUBLIC_REQUIRED_FIELDS. `optional` also clears the native `required` on the
-  // inputs, so the browser doesn't block an otherwise complete report.
+  // Patient identity is optional on BOTH forms — see PUBLIC_REQUIRED_FIELDS for
+  // why: a signal is an event, often with no one patient to name, and the call
+  // centre is told no more than a community reporter. `optional` also clears
+  // the native `required` on the inputs, so the browser doesn't block an
+  // otherwise complete report.
   const patientFields = (
     <>
       <TextField
         id="caseName"
         hint={FIELD_HINTS.caseName}
-        label={isPublic ? "Name" : "Patient Name *"}
-        optional={isPublic}
+        label={isPublic ? "Name" : "Patient Name"}
+        optional
         value={values.caseName}
         onChange={(v) => setField("caseName", v)}
         placeholder="Patient's full name"
@@ -730,8 +759,8 @@ export function AddAlertForm({
       <TextField
         id="caseAge"
         hint={FIELD_HINTS.caseAge}
-        label={isPublic ? "Age" : "Patient Age *"}
-        optional={isPublic}
+        label={isPublic ? "Age" : "Patient Age"}
+        optional
         type="number"
         min="0"
         max="150"
@@ -752,8 +781,8 @@ export function AddAlertForm({
         placeholder="e.g. 3"
       />
       <div className={FIELD_WRAP}>
-        <FieldLabel optional={isPublic} hint={FIELD_HINTS.caseSex}>
-          {isPublic ? "Sex" : "Patient Sex *"}
+        <FieldLabel optional hint={FIELD_HINTS.caseSex}>
+          {isPublic ? "Sex" : "Patient Sex"}
         </FieldLabel>
         <RadioRow
           value={values.caseSex}
@@ -1007,6 +1036,32 @@ export function AddAlertForm({
 
           {descriptionField}
         </>
+      )}
+
+      {!isPublic && canMarkConfidential && (
+        <div className="flex items-start gap-2.5 rounded-md border border-foreground/15 bg-muted px-3 py-2.5">
+          <Checkbox
+            id="alert-confidential"
+            checked={values.confidential}
+            onCheckedChange={(checked) => setField("confidential", checked === true)}
+            className="mt-0.5"
+            aria-describedby="alert-confidential-hint"
+          />
+          <div className="min-w-0 space-y-0.5">
+            <Label
+              htmlFor="alert-confidential"
+              className="flex cursor-pointer items-center gap-1.5 text-sm font-medium"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+              Mark confidential
+            </Label>
+            <p id="alert-confidential-hint" className="text-xs text-muted-foreground">
+              Only {districtAccounts(values.district)} will see this signal. National and
+              regional accounts see a locked row that still counts in every total. You can
+              remove the mark later.
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Status Messages */}

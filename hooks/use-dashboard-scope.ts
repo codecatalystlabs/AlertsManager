@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-import { isDistrictScoped, isRegionScoped } from "@/lib/access";
+import { areaLabel, assignedDistricts, isDistrictScoped, isRegionScoped } from "@/lib/access";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { User } from "@/lib/auth";
 import {
@@ -18,8 +18,9 @@ function withDistrictWord(name: string): string {
  * The page-level scope every dashboard figure is computed under: date range,
  * region, district and response type — plus who is looking, because a
  * district-scoped user (District Biostat) only ever sees their district and a
- * region-scoped user (REOC) only ever sees their region. The backend enforces
- * both; this hook only decides which pickers to show.
+ * region-scoped user (REOC) only ever sees their region plus any districts
+ * assigned to them. The backend enforces both; this hook only decides which
+ * pickers to show.
  *
  * Shared by the indicator dashboard and the Summaries / Reports overview tab
  * so the two pages scope identically and their numbers reconcile.
@@ -46,6 +47,8 @@ export interface DashboardScope {
 	assignedDistrict: string | undefined;
 	scopedToRegion: boolean;
 	assignedRegion: string | undefined;
+	/** Districts a REOC covers on top of its region. */
+	assignedDistricts: string[];
 	/** One line describing what the figures cover, for the page subtitle. */
 	scopeLabel: string;
 }
@@ -65,6 +68,7 @@ export function useDashboardScope(): DashboardScope {
 	const assignedDistrict = user?.district?.trim();
 	const scopedToRegion = isRegionScoped(user);
 	const assignedRegion = user?.region?.trim();
+	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
 
 	const setRegion = useCallback((value: string) => {
 		setRegionState(value);
@@ -87,10 +91,10 @@ export function useDashboardScope(): DashboardScope {
 	const scopeLabel =
 		scopedToDistrict && assignedDistrict
 			? `Showing data for ${withDistrictWord(assignedDistrict)} only`
-			: scopedToRegion && assignedRegion
+			: scopedToRegion && (assignedRegion || extraDistricts.length > 0)
 				? district !== "all"
-					? `Showing data for ${withDistrictWord(district)} (${assignedRegion} region)`
-					: `Showing data for ${assignedRegion} region only`
+					? `Showing data for ${withDistrictWord(district)} (${areaLabel(user)})`
+					: `Showing data for ${areaLabel(user)} only`
 				: isUnbounded
 					? "Showing all-time data"
 					: "Showing data for the selected range";
@@ -112,6 +116,7 @@ export function useDashboardScope(): DashboardScope {
 		assignedDistrict,
 		scopedToRegion,
 		assignedRegion,
+		assignedDistricts: extraDistricts,
 		scopeLabel,
 	};
 }

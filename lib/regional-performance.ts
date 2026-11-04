@@ -280,3 +280,23 @@ export function performanceDistrictOptions(
 	}
 	return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/**
+ * District picker options for a region-scoped (REOC) account: its region's
+ * districts plus the districts assigned to it individually, once each. An
+ * account with neither is offered none — never the whole country.
+ */
+export function areaDistrictOptions(
+	districts: DistrictUnit[],
+	regions: RegionUnit[],
+	region: string,
+	assigned: readonly string[]
+): { name: string; region: string }[] {
+	const inRegion = region.trim() ? performanceDistrictOptions(districts, regions, [region]) : [];
+	const want = new Set(assigned.map((d) => performanceDistrictName(d).toLowerCase()).filter(Boolean));
+	const extra = want.size
+		? performanceDistrictOptions(districts, regions, []).filter((d) => want.has(d.name.toLowerCase()))
+		: [];
+	const byName = new Map([...inRegion, ...extra].map((d) => [d.name.toLowerCase(), d]));
+	return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

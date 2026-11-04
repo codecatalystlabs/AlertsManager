@@ -59,6 +59,12 @@ export interface AlertsListParams {
 	 * lib/discard-level.ts.
 	 */
 	discard_level?: string;
+	/**
+	 * Confidential signals only ("yes") or none of them ("no") — the
+	 * register's Confidential chip, offered to district accounts that can see
+	 * them (lib/access.ts seesConfidential).
+	 */
+	confidential?: string;
 	/** Free-text search across reporter, case name, contact, CIF, district, id. */
 	search?: string;
 	/** Partial match on the alert id (per-column "Alert ID" filter). */
@@ -173,6 +179,9 @@ function appendAlertFilterParams(
 	}
 	if (params.discard_level) {
 		searchParams.set("discard_level", params.discard_level);
+	}
+	if (params.confidential) {
+		searchParams.set("confidential", params.confidential);
 	}
 	if (params.search) {
 		searchParams.set("search", params.search);
@@ -438,6 +447,11 @@ export async function fetchAlertsStats(
 export interface AlertOriginCounts {
 	total: number;
 	origins: Record<string, number>;
+	/**
+	 * Confidential signals in the view, ignoring the Confidential chip itself.
+	 * Only sent to an account that can see them; null otherwise.
+	 */
+	confidential: number | null;
 }
 
 /**
@@ -462,7 +476,12 @@ export async function fetchAlertOrigins(
 		origins[key] = Number.isFinite(n) ? n : 0;
 	}
 	const total = Number(json.total);
-	return { total: Number.isFinite(total) ? total : 0, origins };
+	const confidential = json.confidential == null ? null : Number(json.confidential);
+	return {
+		total: Number.isFinite(total) ? total : 0,
+		origins,
+		confidential: confidential != null && Number.isFinite(confidential) ? confidential : null,
+	};
 }
 
 /** Discarded signals per level ("triage", "desk", "field"), plus the total. */

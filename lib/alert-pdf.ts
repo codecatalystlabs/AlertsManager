@@ -1,4 +1,5 @@
 import { altCode } from "@/lib/alt-code";
+import { CONFIDENTIAL_STAMP } from "@/lib/confidential";
 /**
  * Generates a one-page PDF "receipt" of a submitted health alert so the
  * reporter can keep a copy for themselves. Mirrors the lazy-import approach
@@ -39,6 +40,12 @@ export interface AlertPdfData {
 	narrative?: string;
 	/** Absent on a fresh intake PDF — symptoms are recorded at verification. */
 	symptoms?: string[];
+	/**
+	 * A confidential signal (visible only inside its own district). Every page
+	 * then carries the CONFIDENTIAL band and the file name says so, because a
+	 * PDF travels further than the screen it was made on.
+	 */
+	isConfidential?: boolean | null;
 }
 
 type Field = { label: string; value: string; full?: boolean };
@@ -73,8 +80,14 @@ export function alertPdfFilename(data: AlertPdfData): string {
 		.toISOString()
 		.split("T")[0];
 	const ref = data.referenceId != null ? formatReference(data.referenceId) : stamp;
-	return `health-alert-${ref}.pdf`;
+	return `${data.isConfidential ? "CONFIDENTIAL-" : ""}health-alert-${ref}.pdf`;
 }
+
+/** Height of the CONFIDENTIAL band, mm. */
+const STAMP_HEIGHT = 7;
+/** Where the band sits: under the letterhead on page 1, at the top elsewhere. */
+const STAMP_TOP_FIRST = 30;
+const STAMP_TOP_OTHER = 8;
 
 export async function downloadAlertConfirmationPdf(
 	data: AlertPdfData
@@ -91,6 +104,10 @@ export async function downloadAlertConfirmationPdf(
 	const margin = 14;
 	const contentWidth = pageWidth - margin * 2;
 	const submittedAt = data.submittedAt ?? new Date();
+	const confidential = data.isConfidential === true;
+	// Content starts below the band on a confidential report; the band itself
+	// is drawn per page with the footer, once the page count is known.
+	const pageTop = confidential ? STAMP_TOP_OTHER + STAMP_HEIGHT + 6 : margin + 4;
 
 	// ---- Header band -----------------------------------------------------
 	doc.setFillColor(...UGANDA_RED);
@@ -106,7 +123,7 @@ export async function downloadAlertConfirmationPdf(
 	doc.setFontSize(10);
 	doc.text("Ministry of Health Uganda", margin, 20);
 
-	let y = 38;
+	let y = confidential ? STAMP_TOP_FIRST + STAMP_HEIGHT + 8 : 38;
 
 	// ---- Document title + reference --------------------------------------
 	doc.setTextColor(...INK);
@@ -140,7 +157,7 @@ export async function downloadAlertConfirmationPdf(
 	const ensureSpace = (needed: number) => {
 		if (y + needed > pageHeight - 18) {
 			doc.addPage();
-			y = margin + 4;
+			y = pageTop;
 		}
 	};
 
@@ -284,6 +301,19 @@ export async function downloadAlertConfirmationPdf(
 	const pageCount = doc.getNumberOfPages();
 	for (let p = 1; p <= pageCount; p++) {
 		doc.setPage(p);
+		if (confidential) {
+			// Fill set IMMEDIATELY before the rect: jsPDF's setTextColor also
+			// moves the fill colour (see the SPOTREP renderer's note).
+			const top = p === 1 ? STAMP_TOP_FIRST : STAMP_TOP_OTHER;
+			doc.setFillColor(...INK);
+			doc.rect(margin, top, contentWidth, STAMP_HEIGHT, "F");
+			doc.setFont("helvetica", "bold");
+			doc.setFontSize(9);
+			doc.setTextColor(255, 255, 255);
+			doc.text(CONFIDENTIAL_STAMP, pageWidth / 2, top + STAMP_HEIGHT / 2 + 1.1, {
+				align: "center",
+			});
+		}
 		doc.setDrawColor(...MUTED);
 		doc.setLineWidth(0.2);
 		doc.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);

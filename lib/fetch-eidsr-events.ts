@@ -38,6 +38,11 @@ export interface EidsrEvent {
 	dataValues: Record<string, string>;
 	/** District of the reporter's org unit — where the SMS came from. */
 	reporterDistrict?: string;
+	/**
+	 * A locked row: the message behind a confidential signal the viewer cannot
+	 * see. Its content, reporter and DHIS2 identifiers were withheld.
+	 */
+	confidential?: boolean;
 }
 
 export interface EidsrEventsListParams {

@@ -56,6 +56,11 @@ export interface ForwardedAlertRef {
 	verifiedBy?: string;
 	verificationDate?: string;
 	district?: string;
+	/**
+	 * The register row is a confidential signal the viewer cannot see: only
+	 * its id and verification flag were sent.
+	 */
+	confidential?: boolean;
 }
 
 export interface EchisAlertRow {
@@ -91,6 +96,11 @@ export interface EchisAlertRow {
 	forwardedToDistrict?: string;
 	forwardedAt?: string;
 	forwardedAlert?: ForwardedAlertRef;
+	/**
+	 * A locked row: the record behind a confidential signal the viewer cannot
+	 * see. Only its dates, district/forward and register link were sent.
+	 */
+	confidential?: boolean;
 }
 
 export interface PoeAlertRow {
@@ -131,6 +141,11 @@ export interface PoeAlertRow {
 	forwardedToDistrict?: string;
 	forwardedAt?: string;
 	forwardedAlert?: ForwardedAlertRef;
+	/**
+	 * A locked row: the record behind a confidential signal the viewer cannot
+	 * see. Only its dates, district/forward and register link were sent.
+	 */
+	confidential?: boolean;
 }
 
 export interface NdwListParams {

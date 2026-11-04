@@ -166,7 +166,9 @@ export function buildManagementReportDoc({ deck, aspects }: ManagementDocInput):
 				blocks.push({
 					kind: "table",
 					headers: ["Source", "District", "Narrative"],
-					rows: rows.map((d) => [d.source, d.district, d.narrative]),
+					// A confidential signal has no source to show; its narrative is
+					// the API's fixed "visible only in its own district" line.
+					rows: rows.map((d) => [d.confidential ? "—" : d.source, d.district, d.narrative]),
 				});
 				const note = pages.map((p) => (p.type === "narratives" ? p.note : undefined)).find(Boolean);
 				if (note) blocks.push({ kind: "paragraph", text: note, muted: true });

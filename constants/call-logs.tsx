@@ -1,4 +1,6 @@
 import { canTakeStep, type SignalActions } from "@/lib/access";
+import { lockRestrictedColumns } from "@/components/confidential";
+import { isRestricted, restrictedHint } from "@/lib/confidential";
 import { altCode } from "@/lib/alt-code";
 import { type ColumnDef } from "@tanstack/react-table";
 import { AlertLog } from "@/hooks/use-call-logs-data";
@@ -17,8 +19,11 @@ import {
 	ShieldQuestion,
 	ShieldAlert,
 	MessageCircleReply,
+	FlaskConical,
 	FileDown,
 	Check,
+	Lock,
+	LockOpen,
 } from "lucide-react";
 import { alertResponse } from "@/constants";
 import {
@@ -102,6 +107,11 @@ export interface CallLogsFilterState {
 	 * only sent there — on any other list it would match nothing.
 	 */
 	discardLevel: string;
+	/**
+	 * "all" | "yes": only the confidential signals. The Confidential chip above
+	 * the table, offered to district accounts that can see them.
+	 */
+	confidential: string;
 	search: string;
 	verification: string;
 	/** Selected region name, or "all" for no region filter. */
@@ -154,6 +164,7 @@ export const CALL_LOGS_INITIAL_FILTERS: CallLogsFilterState = {
 	source: "all",
 	origin: "all",
 	discardLevel: "all",
+	confidential: "all",
 	priority: "all",
 	triageDecision: "all",
 	stage: "",
@@ -261,8 +272,17 @@ export interface CallLogsTableCallbacks {
 	 * it mandates are half of what the report exists to communicate.
 	 */
 	onDeleteAlert: (alertId: number) => Promise<void>;
+	/** Open the lab-request dialog: send a sample's test request to the lab. */
+	onRequestLab: (alert: AlertLog) => void;
 	/** What the signed-in account's role allows; actions it lacks are not offered. */
 	can: SignalActions;
+	/**
+	 * Mark the signal confidential, or remove the mark. Offered only where
+	 * `canMarkConfidential` says the account may (its own district, holding
+	 * the mark permission).
+	 */
+	onToggleConfidential?: (alert: AlertLog) => void;
+	canMarkConfidential?: (alert: AlertLog) => boolean;
 }
 
 /** Resolve a response code (e.g. "ViralHemorrhagicFever") to its display name. */
@@ -290,6 +310,8 @@ function parseTimestamp(value?: string | null): Date | undefined {
 export function alertLogToPdfData(alert: AlertLog): AlertPdfData {
 	return {
 		referenceId: alert.id,
+		// Stamps every page CONFIDENTIAL (lib/alert-pdf.ts).
+		isConfidential: alert.isConfidential === true,
 		submittedAt: parseTimestamp(alert.createdAt),
 		date: alert.date,
 		time: alert.time,
@@ -367,9 +389,26 @@ export interface CallLogsTableColumnOptions {
 /** Contact details, off by default per the column standard (lib/table-columns.ts). */
 export const REGISTER_HIDDEN_COLUMNS = hiddenByDefault("personReporting", "contactNumber");
 
+/**
+ * What a confidential signal's locked placeholder still shows on the register:
+ * its id (with the Confidential badge), where it stands in the pipeline, when
+ * it came in and its district. Every other cell is empty and the actions menu
+ * is a lock (components/confidential.tsx).
+ */
+const LOCKED_ROW_COLUMNS = ["nextAction", "date", "alertCaseDistrict"] as const;
+
 export const createCallLogsTableColumns = (
 	callbacks: CallLogsTableCallbacks,
 	options: CallLogsTableColumnOptions = {}
+): ColumnDef<AlertLog>[] =>
+	lockRestrictedColumns(buildCallLogsTableColumns(callbacks, options), {
+		keep: LOCKED_ROW_COLUMNS,
+		district: (row) => row.alertCaseDistrict,
+	});
+
+const buildCallLogsTableColumns = (
+	callbacks: CallLogsTableCallbacks,
+	options: CallLogsTableColumnOptions
 ): ColumnDef<AlertLog>[] => [
 		{
 			accessorKey: "id",
@@ -649,6 +688,23 @@ export const createCallLogsTableColumns = (
 									Edit signal
 								</DropdownMenuItem>
 							)}
+							{callbacks.onToggleConfidential &&
+								callbacks.canMarkConfidential?.(alertItem) && (
+									<DropdownMenuItem
+										onClick={() =>
+											callbacks.onToggleConfidential?.(alertItem)
+										}
+									>
+										{alertItem.isConfidential ? (
+											<LockOpen className="h-4 w-4 mr-2" />
+										) : (
+											<Lock className="h-4 w-4 mr-2" />
+										)}
+										{alertItem.isConfidential
+											? "Remove confidential mark"
+											: "Mark confidential"}
+									</DropdownMenuItem>
+								)}
 							{/* Only once the signal has actually REACHED step 7. A confirmed
 						    event still waiting on its risk assessment owes feedback
 						    eventually, but offering it here puts two competing actions on
@@ -679,6 +735,19 @@ export const createCallLogsTableColumns = (
 								>
 									<ShieldAlert className="h-4 w-4 mr-2" />
 									{alertItem.riskLevel ? "Re-assess risk" : "Assess risk"}
+								</DropdownMenuItem>
+							)}
+							{/* Samples are taken at any step — at verification, at the
+						    risk assessment, during the response — so the action
+						    is offered on every signal, not tied to a gate. */}
+							{callbacks.can.requestLab && (
+								<DropdownMenuItem
+									onClick={() =>
+										callbacks.onRequestLab(alertItem)
+									}
+								>
+									<FlaskConical className="h-4 w-4 mr-2" />
+									Request lab test
 								</DropdownMenuItem>
 							)}
 							{/* NOTE: "Generate spot report" was moved off this menu
@@ -823,6 +892,20 @@ function NextStepButton({
 	callbacks: CallLogsTableCallbacks;
 }) {
 	const action = nextAction(alert);
+
+	// A confidential signal outside the viewer's district: say where it stands,
+	// never offer the step — the API would answer 404.
+	if (isRestricted(alert)) {
+		const waiting = action.key === "none" ? "—" : (WAITING_ON[action.key] ?? "—");
+		return (
+			<span
+				className="whitespace-nowrap text-xs text-muted-foreground"
+				title={restrictedHint(alert.alertCaseDistrict)}
+			>
+				{waiting}
+			</span>
+		);
+	}
 
 	if (action.key === "none") {
 		return (

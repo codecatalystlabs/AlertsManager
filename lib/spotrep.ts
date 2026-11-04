@@ -43,6 +43,7 @@ import {
 } from "@/lib/alert-risk";
 import { signalSummary } from "@/lib/ebs-signals";
 import { rrtMembersDisplay, rrtPersonDisplay } from "@/lib/rrt-team";
+import { CONFIDENTIAL_TEXT_PREFIX } from "@/lib/confidential";
 
 /* -------------------------------------------------------------------------
  * The alert fields a spot report reads.
@@ -110,6 +111,16 @@ export interface SpotRepAlert {
 	riskImpact?: string | null;
 	feedbackGivenAt?: string | null;
 	feedbackChannel?: string | null;
+	/**
+	 * A confidential signal: every rendering of its report — Word, PDF, the
+	 * WhatsApp text — is stamped CONFIDENTIAL (lib/confidential.ts).
+	 */
+	isConfidential?: boolean | null;
+}
+
+/** Whether the report is about a confidential signal and must say so. */
+export function spotRepIsConfidential(alert: SpotRepAlert | null | undefined): boolean {
+	return alert?.isConfidential === true;
 }
 
 /** What the caller supplies that the alert record cannot. */
@@ -771,7 +782,11 @@ export function spotRepSubmitter(draft: SpotRepDraft): string {
 	return join([who, draft.submitterContact], " — ");
 }
 
-/** `SPOTREP_ALT6313_KASESE_20260828.docx` — sortable, and says what it is. */
+/**
+ * `SPOTREP_ALT6313_KASESE_20260828.docx` — sortable, and says what it is. A
+ * confidential signal's report starts `CONFIDENTIAL_`, so the warning travels
+ * with the file even where nobody opens it.
+ */
 export function spotRepFilename(
 	alert: SpotRepAlert,
 	extension: "docx" | "pdf",
@@ -786,7 +801,7 @@ export function spotRepFilename(
 		.replace(/[^A-Z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
 	return join(
-		["SPOTREP", altCode(alert.id), district, stamp].filter(Boolean),
+		[spotRepIsConfidential(alert) ? "CONFIDENTIAL" : "", "SPOTREP", altCode(alert.id), district, stamp].filter(Boolean),
 		"_"
 	).concat(`.${extension}`);
 }
@@ -799,8 +814,15 @@ export function spotRepFilename(
  * from a phone screen. Deliberately unstyled — every asterisk and emoji is
  * mangled by one of the clients this lands in.
  */
-export function spotRepPlainText(draft: SpotRepDraft): string {
-	const parts: string[] = [draft.title.trim(), ""];
+export function spotRepPlainText(
+	draft: SpotRepDraft,
+	options: { confidential?: boolean } = {}
+): string {
+	// A confidential report says so on its first line: the text is pasted into
+	// chats that outlive the screen it was copied from.
+	const parts: string[] = options.confidential
+		? [CONFIDENTIAL_TEXT_PREFIX, "", draft.title.trim(), ""]
+		: [draft.title.trim(), ""];
 	for (const row of spotRepRows(draft)) {
 		if (!row.value.trim()) continue;
 		if (row.bullets) {

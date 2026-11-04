@@ -36,7 +36,14 @@ registerHooks({
 	},
 });
 
-const { buildExcelRow, EXCEL_EXPORT_HEADERS } = await import("./alert-export.ts");
+const {
+	buildExcelRow,
+	buildCsvLines,
+	exportHoldsConfidential,
+	CONFIDENTIAL_RESTRICTED_VALUE,
+	EXCEL_EXPORT_HEADERS,
+} = await import("./alert-export.ts");
+const { CONFIDENTIAL_STAMP } = await import("./confidential.ts");
 const { formatDate, formatTime } = await import("./format-date.ts");
 const { altCode } = await import("./alt-code.ts");
 
@@ -302,5 +309,78 @@ check("triage priority is gone", EXCEL_EXPORT_HEADERS.includes("Triage Priority"
 check("triage decision is gone", EXCEL_EXPORT_HEADERS.includes("Triage Decision"), false);
 check("triage reason is gone", EXCEL_EXPORT_HEADERS.includes("Triage Reason"), false);
 check("verification deadline is gone", EXCEL_EXPORT_HEADERS.includes("Verification Deadline"), false);
+
+// --- Confidential signals ---------------------------------------------------
+
+check("Confidential sits beside the id", EXCEL_EXPORT_HEADERS[1], "Confidential");
+check("Subcounty still follows District", EXCEL_EXPORT_HEADERS.indexOf("Subcounty"), EXCEL_EXPORT_HEADERS.indexOf("District") + 1);
+check("an ordinary row is not marked", row["Confidential"], "");
+
+const readable = buildExcelRow({
+	id: 5001,
+	status: "Alive",
+	date: "2026-07-24T00:00:00",
+	time: "2026-07-24T08:00:00",
+	personReporting: "VHT Nabirye",
+	contactNumber: "0700000000",
+	sourceOfAlert: "Community",
+	alertCaseDistrict: "Mbale District",
+	alertCaseName: "Jane Case",
+	isConfidential: true,
+});
+check("a confidential row the exporter can read says Yes", readable["Confidential"], "Yes");
+check("…and keeps its details", readable["Case Name"], "Jane Case");
+
+// A placeholder as the API sends it to an outsider: id, dates, district,
+// pipeline position — nothing else.
+const placeholder = {
+	id: 5002,
+	status: "",
+	date: "2026-07-24T00:00:00",
+	time: "2026-07-24T08:00:00",
+	personReporting: "",
+	contactNumber: "",
+	sourceOfAlert: "",
+	region: "Bugisu",
+	alertCaseDistrict: "Mbale District",
+	triageDecision: "Forwarded to Verification",
+	triagedAt: TRIAGED_AT,
+	verificationOutcome: "Confirmed",
+	isVerified: true,
+	isConfidential: true,
+	restricted: true,
+};
+const locked = buildExcelRow(placeholder);
+check("a placeholder says why it is empty", locked["Confidential"], CONFIDENTIAL_RESTRICTED_VALUE);
+check("a placeholder keeps its id", locked["Alert ID"], `${altCode(5002)}`);
+check("…its district", locked["District"], "Mbale District");
+check("…its region", locked["Region"], "Bugisu");
+check("…its stage", locked["Stage Reached"], "Verified");
+check("…its signal date", locked["Date"], formatDate("2026-07-24T00:00:00", ""));
+for (const header of [
+	"Signal Triaged",
+	"Triaged Date",
+	"Time to Triage",
+	"Verification Outcome",
+	"Verified",
+	"SLA Status",
+	"Reporter Feedback",
+	"Status",
+]) {
+	check(`a placeholder leaves "${header}" blank`, locked[header], "");
+}
+check("only placeholders: nothing to stamp", exportHoldsConfidential([placeholder]), false);
+check(
+	"a readable confidential row stamps the file",
+	exportHoldsConfidential([placeholder, { ...placeholder, restricted: false }]),
+	true
+);
+const csv = buildCsvLines([placeholder]);
+check("a placeholder-only CSV opens on its header", csv[0].startsWith("Alert ID,"), true);
+check("the CSV's Confidential column is last", csv[0].endsWith(",Confidential"), true);
+check("the CSV placeholder row says why", csv[1].endsWith(`,${CONFIDENTIAL_RESTRICTED_VALUE}`), true);
+const stampedCsv = buildCsvLines([{ ...placeholder, restricted: false, personReporting: "VHT Nabirye" }]);
+check("a CSV holding confidential details opens on the stamp", stampedCsv[0], CONFIDENTIAL_STAMP);
+check("…with the header right after", stampedCsv[1].startsWith("Alert ID,"), true);
 
 console.log(`ok — ${passed} assertions passed`);

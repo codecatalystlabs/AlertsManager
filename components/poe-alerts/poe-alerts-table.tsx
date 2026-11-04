@@ -148,6 +148,12 @@ const POE_DOMAIN_COLUMNS: ColumnDef<PoeAlertRow>[] = [
 /** Passport, flight and reference numbers: identifiers, off by default (lib/table-columns.ts). */
 const POE_HIDDEN_COLUMNS = ["passportNumber", "flightNumber", "refCode"];
 
+/**
+ * What the record behind a confidential signal still shows outside its
+ * district (Status — where it was forwarded — is always kept).
+ */
+const LOCKED_KEEP = ["createdAtRemote"] as const;
+
 type PoeAlertsTableProps = Omit<
 	NdwSignalsTableProps<PoeAlertRow>,
 	"domainColumns" | "trailingColumns" | "hiddenColumns" | "feed" | "noun"
@@ -159,6 +165,8 @@ export const PoeAlertsTable = memo<PoeAlertsTableProps>((props) => (
 		noun="travellers"
 		domainColumns={POE_DOMAIN_COLUMNS}
 		hiddenColumns={POE_HIDDEN_COLUMNS}
+		lockedKeep={LOCKED_KEEP}
+		lockedTextColumn="symptomsText"
 		{...props}
 	/>
 ));

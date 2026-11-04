@@ -17,6 +17,7 @@ import {
 	type SpotRepDraft,
 } from "@/lib/spotrep";
 import { dataUrlPdfFormat, type SpotRepImage } from "@/lib/spotrep-images";
+import { CONFIDENTIAL_STAMP } from "@/lib/confidential";
 
 /** Ministry of Health Uganda brand colours (tailwind.config.ts `uganda`). */
 const UGANDA_RED: [number, number, number] = [217, 0, 0];
@@ -32,6 +33,8 @@ export interface SpotRepPdfInput {
 	district?: string | null;
 	crestDataUrl?: string | null;
 	images?: SpotRepImage[];
+	/** A confidential signal's report: a CONFIDENTIAL band under every letterhead. */
+	confidential?: boolean;
 }
 
 /** One drawable piece of a section's content. */
@@ -54,6 +57,7 @@ export async function downloadSpotRepPdf({
 	district,
 	crestDataUrl,
 	images = [],
+	confidential = false,
 }: SpotRepPdfInput): Promise<string> {
 	if (typeof window === "undefined") {
 		throw new Error("PDF export is only available in the browser");
@@ -112,7 +116,16 @@ export async function downloadSpotRepPdf({
 			16.5
 		);
 		doc.text("DISTRICT SPOT REPORT", textLeft, 21);
-		return 34;
+		if (!confidential) return 34;
+		// The CONFIDENTIAL band, part of the letterhead so every page carries
+		// it. Fill set right before the rect: setTextColor above also moved it.
+		doc.setFillColor(...INK);
+		doc.rect(margin, 28, contentWidth, 7, "F");
+		doc.setFont("helvetica", "bold");
+		doc.setFontSize(9);
+		doc.setTextColor(255, 255, 255);
+		doc.text(CONFIDENTIAL_STAMP, pageWidth / 2, 32.6, { align: "center" });
+		return 40;
 	};
 
 	let y = drawHeader();

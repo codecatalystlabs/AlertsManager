@@ -40,6 +40,7 @@ const {
 	spotRepAutoDraft,
 	spotRepCaseCount,
 	spotRepFilename,
+	spotRepIsConfidential,
 	spotRepIsMandated,
 	spotRepMissingRequired,
 	spotRepPlainText,
@@ -282,6 +283,21 @@ const text = spotRepPlainText(filled);
 truthy("plain text leads with the title", text.startsWith("SPOTREP ON"));
 truthy("plain text carries the challenges as bullets", text.includes("- No standby fuel"));
 truthy("plain text names the submitter", text.includes("Sarah Auma, DSFP"));
+
+// --- A confidential signal's report says so everywhere ---------------------
+truthy("an ordinary report carries no stamp", !text.includes("CONFIDENTIAL"));
+const secret = { ...kasese, isConfidential: true };
+truthy("a confidential signal is recognised", spotRepIsConfidential(secret));
+falsy("an ordinary one is not", spotRepIsConfidential(kasese));
+check(
+	"a confidential report's file name starts CONFIDENTIAL",
+	spotRepFilename(secret, "pdf", now),
+	"CONFIDENTIAL_SPOTREP_ALT6313_KASESE_20251114.pdf"
+);
+const secretText = spotRepPlainText(filled, { confidential: true });
+truthy("the WhatsApp copy opens with the stamp", secretText.startsWith("CONFIDENTIAL — "));
+falsy("…without asterisks SMS would print", secretText.split("\n")[0].includes("*"));
+truthy("…and still carries the whole report", secretText.includes(text));
 
 // --- A sparse signal drafts a shorter report, not a broken one -------------
 const sparse = spotRepAutoDraft({ id: 7, alertCaseDistrict: "Gulu" }, { now });

@@ -40,6 +40,11 @@ interface MultiSelectProps {
 	/** Popover panel width. */
 	contentClassName?: string;
 	ariaLabel?: string;
+	/**
+	 * Make the popover modal. Needed inside a Dialog, whose scroll lock would
+	 * otherwise swallow wheel scrolling in the list.
+	 */
+	modal?: boolean;
 }
 
 /**
@@ -59,6 +64,7 @@ export function MultiSelect({
 	className,
 	contentClassName,
 	ariaLabel,
+	modal,
 }: MultiSelectProps) {
 	const [open, setOpen] = React.useState(false);
 	const selectedSet = React.useMemo(() => new Set(selected), [selected]);
@@ -79,7 +85,7 @@ export function MultiSelect({
 				: `${count} selected`;
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={setOpen} modal={modal}>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"

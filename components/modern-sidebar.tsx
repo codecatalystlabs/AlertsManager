@@ -28,6 +28,7 @@ import {
 	ShieldQuestion,
 	ShieldCheck,
 	Archive,
+	FlaskConical,
 } from "lucide-react";
 import { MohLogo } from "@/components/moh-logo";
 
@@ -94,6 +95,9 @@ const navigationGroups: NavigationGroup[] = [
 				href: "/dashboard/signal-logs?stage=discarded",
 				icon: Archive,
 			},
+			// Not a gate of its own: samples are taken for signals at any step,
+			// and this is where their requests and results are followed up.
+			{ name: "Lab Requests", href: "/dashboard/lab-requests", icon: FlaskConical },
 		],
 	},
 	{

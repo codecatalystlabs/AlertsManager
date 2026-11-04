@@ -30,6 +30,8 @@ import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
 import { reportedAt } from "@/lib/signal-received";
 import { hiddenByDefault } from "@/lib/table-columns";
 import { arrivedRecently } from "@/lib/signal-origin";
+import { LOCKED_ROW_CLASS, lockRestrictedColumns } from "@/components/confidential";
+import { LOCKED_FEED_TEXT, isRestricted } from "@/lib/confidential";
 import {
 	Eye,
 	MoreHorizontal,
@@ -73,7 +75,21 @@ function arrivedInSync(message: EidsrMessage, since: string | null | undefined):
 /** Contact details, off by default per the column standard (lib/table-columns.ts). */
 const EIDSR_HIDDEN_COLUMNS = hiddenByDefault("personReporting", "contactNumber");
 
-function createColumns(handlers: {
+/**
+ * What the locked row of a message behind a confidential signal keeps: when it
+ * came, where from, its register link and sync time. The message cell says
+ * why it is empty; the reporter and phone stay blank.
+ */
+const EIDSR_LOCKED_KEEP = ["date", "messageText", "location", "inRegister", "synced"] as const;
+
+function createColumns(handlers: Parameters<typeof baseColumns>[0]): ColumnDef<EidsrMessage>[] {
+	return lockRestrictedColumns(baseColumns(handlers), {
+		keep: EIDSR_LOCKED_KEEP,
+		district: (row) => row.alertCaseDistrict || row.forwardedToDistrict,
+	});
+}
+
+function baseColumns(handlers: {
 	onView: (m: EidsrMessage) => void;
 	onEdit: (m: EidsrMessage) => void;
 	onMove: (m: EidsrMessage) => void;
@@ -111,7 +127,12 @@ function createColumns(handlers: {
 			header: "Message",
 			// No dedicated server filter — searchable via the top filter bar.
 			enableColumnFilter: false,
-			cell: ({ row }) => <TextSummaryCell text={row.original.messageText} />,
+			cell: ({ row }) =>
+				isRestricted(row.original) ? (
+					<span className="text-xs italic text-muted-foreground">{LOCKED_FEED_TEXT}</span>
+				) : (
+					<TextSummaryCell text={row.original.messageText} />
+				),
 		},
 		{
 			id: "location",
@@ -326,7 +347,9 @@ export const EidsrAlertsTable = memo<EidsrAlertsTableProps>(
 						// This sync's arrivals get a left accent, so "what just came
 						// in" stays findable after paging or re-sorting.
 						getRowClassName={(row) =>
-							arrivedInSync(row.original, highlightSince)
+							isRestricted(row.original)
+								? LOCKED_ROW_CLASS
+								: arrivedInSync(row.original, highlightSince)
 								? // On the first cell: a box-shadow on the <tr> itself is not
 									// painted under border-collapse.
 									"bg-primary/[0.04] [&>td:first-child]:shadow-[inset_3px_0_0_hsl(var(--primary))]"

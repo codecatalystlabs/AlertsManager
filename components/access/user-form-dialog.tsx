@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { MultiSelect } from "@/components/ui/multi-select";
 import {
 	Select,
 	SelectContent,
@@ -25,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useDistrictOptions } from "@/hooks/use-district-options";
 import { useRegionOptions } from "@/hooks/use-region-options";
 import { SCOPE_LABEL } from "@/lib/access";
-import { canAssignRole, matchAreaOption } from "@/lib/access-admin";
+import { canAssignRole, canonicalArea, matchAreaOption } from "@/lib/access-admin";
 import {
 	AccessApiError,
 	createUser,
@@ -40,6 +41,7 @@ import { FieldError } from "@/components/access/access-bits";
 /** User types offered by the form; an account's own value is kept if it differs. */
 const USER_TYPES = ["District", "REOC", "MoH", "MoH Call Centre", "EMS"] as const;
 const NO_USER_TYPE = "__none__";
+const NO_REGION = "__none__";
 const MIN_PASSWORD = 8;
 
 interface FormState {
@@ -53,6 +55,8 @@ interface FormState {
 	roleId: number | null;
 	region: string;
 	district: string;
+	/** A region-scoped role's extra districts. */
+	districts: string[];
 	password: string;
 }
 
@@ -68,6 +72,7 @@ function initialState(user: ManagedUser | null): FormState {
 		roleId: user?.role?.id ?? null,
 		region: user?.region ?? "",
 		district: user?.district ?? "",
+		districts: user?.districts ?? [],
 		password: "",
 	};
 }
@@ -84,8 +89,10 @@ interface UserFormDialogProps {
 }
 
 /**
- * Create or edit an account. The role decides whether a region or a district
- * must be chosen; only roles the administrator may hand out are offered. On
+ * Create or edit an account. The role decides the area: one district, or — for
+ * a region-scoped role such as the REOC — a region, extra districts, or both;
+ * the account then sees all of them. Only roles the administrator may hand out
+ * are offered. On
  * their own account an administrator can edit their details but not their
  * role, area or password — the server refuses those, so the form locks them.
  */
@@ -105,9 +112,21 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		setFormError(null);
 	}, [open, user]);
 
-	const { regions } = useRegionOptions();
+	const { regions, regionOptions } = useRegionOptions();
 	const { districts } = useDistrictOptions();
 	const role = roles.find((r) => r.id === form.roleId) ?? null;
+
+	// The chosen region's own districts are covered already, so the extra-
+	// district picker leaves them out (unless already picked, so they can be
+	// removed).
+	const regionId = regionOptions.find((r) => r.name === form.region)?.id;
+	const { districts: inRegion } = useDistrictOptions(undefined, regionId);
+	const extraDistrictOptions = useMemo(() => {
+		const covered = new Set(regionId ? inRegion.map(canonicalArea) : []);
+		return districts
+			.filter((d) => !covered.has(canonicalArea(d)) || form.districts.includes(d))
+			.map((d) => ({ value: d, label: d }));
+	}, [districts, inRegion, regionId, form.districts]);
 
 	// Preselect the stored area even when the picker spells it differently.
 	useEffect(() => {
@@ -116,6 +135,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			...f,
 			region: matchAreaOption(regions, f.region),
 			district: matchAreaOption(districts, f.district),
+			districts: f.districts.map((d) => matchAreaOption(districts, d)),
 		}));
 	}, [open, user, regions, districts]);
 
@@ -148,7 +168,8 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		if (!form.lastName.trim()) e.lastName = "Last name is required";
 		if (!form.email.trim()) e.email = "Email is required";
 		if (!form.roleId) e.roleId = "Choose a role";
-		if (role?.scope === "region" && !form.region) e.region = "This role is limited to one region: choose it";
+		if (role?.scope === "region" && !form.region && form.districts.length === 0)
+			e.region = "This role is limited to a region and/or districts: choose at least one";
 		if (role?.scope === "district" && !form.district) e.district = "This role is limited to one district: choose it";
 		if (form.password && form.password.length < MIN_PASSWORD)
 			e.password = `Password must be at least ${MIN_PASSWORD} characters`;
@@ -170,8 +191,9 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			affiliation: form.affiliation.trim(),
 			userType: form.userType.trim(),
 			roleId: form.roleId,
-			region: role?.scope === "region" ? form.region : null,
+			region: role?.scope === "region" ? form.region || null : null,
 			district: role?.scope === "district" ? form.district : null,
+			districts: role?.scope === "region" ? form.districts : null,
 			password: isSelf ? "" : form.password,
 		};
 		if (isSelf) {
@@ -179,6 +201,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			// exactly as stored so a re-spelled area cannot read as a change.
 			input.region = user.region;
 			input.district = user.district;
+			input.districts = user.districts;
 		}
 
 		setSaving(true);
@@ -298,11 +321,16 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 						{role?.scope === "region" && (
 							<div className="space-y-1">
 								<Label className="text-xs">Region</Label>
-								<Select value={form.region} onValueChange={(v) => set("region", v)} disabled={isSelf}>
+								<Select
+									value={form.region || NO_REGION}
+									onValueChange={(v) => set("region", v === NO_REGION ? "" : v)}
+									disabled={isSelf}
+								>
 									<SelectTrigger className="h-8" aria-invalid={Boolean(errors.region)}>
 										<SelectValue placeholder="Choose the region" />
 									</SelectTrigger>
 									<SelectContent>
+										<SelectItem value={NO_REGION}>No region (districts only)</SelectItem>
 										{regions.map((r) => (
 											<SelectItem key={r} value={r}>
 												{r}
@@ -337,10 +365,57 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 							</p>
 						)}
 					</div>
+					{role?.scope === "region" && (
+						<div className="space-y-1.5">
+							<Label className="block text-xs">{form.region ? "Additional districts" : "Districts"}</Label>
+							<MultiSelect
+								options={extraDistrictOptions}
+								selected={form.districts}
+								onChange={(v) => set("districts", v)}
+								allLabel={form.region ? "None — the region only" : "Choose districts"}
+								searchPlaceholder="Search districts…"
+								ariaLabel={form.region ? "Additional districts" : "Districts"}
+								disabled={isSelf}
+								modal
+								className="w-full sm:w-72"
+								contentClassName="w-[280px]"
+							/>
+							{form.districts.length > 0 && (
+								<div className="flex flex-wrap gap-1">
+									{form.districts.map((d) => (
+										<span
+											key={d}
+											className="inline-flex items-center gap-1 rounded-sm border bg-background px-1.5 py-0.5 text-[11px]"
+										>
+											{d}
+											{!isSelf && (
+												<button
+													type="button"
+													onClick={() => set("districts", form.districts.filter((x) => x !== d))}
+													className="text-muted-foreground hover:text-foreground"
+													aria-label={`Remove ${d}`}
+												>
+													<X className="h-3 w-3" />
+												</button>
+											)}
+										</span>
+									))}
+								</div>
+							)}
+							<FieldError message={errors.districts} />
+						</div>
+					)}
 					{role && role.scope !== "national" && (
 						<p className="text-[11px] text-muted-foreground">
-							The account will only see signals, feeds and reports for this{" "}
-							{role.scope === "region" ? "region" : "district"}.
+							The account will only see signals, feeds and reports for{" "}
+							{role.scope === "district"
+								? "this district"
+								: form.region && form.districts.length
+									? "this region and these districts"
+									: form.districts.length
+										? "these districts"
+										: "this region"}
+							.
 						</p>
 					)}
 				</div>

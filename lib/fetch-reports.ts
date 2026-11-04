@@ -546,6 +546,12 @@ export interface ManagementDetail {
 	source: string;
 	district: string;
 	narrative: string;
+	/**
+	 * A confidential signal the viewer cannot read: it is counted, but the API
+	 * sent its narrative as a fixed "details are visible only in its own
+	 * district" line and no source. Renderers show it quietly.
+	 */
+	confidential?: boolean;
 }
 
 /**

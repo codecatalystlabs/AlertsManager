@@ -61,6 +61,12 @@ declare module "@tanstack/react-table" {
     exportValue?: (row: TData) => unknown
     /** false keeps the column out of exports and copies. */
     exportable?: boolean
+    /**
+     * Export this column's value even on a LOCKED row (a confidential
+     * signal's placeholder). Off by default: a locked row exports only its
+     * id, date and district (see buildExportMatrix).
+     */
+    keepWhenLocked?: boolean
     /** Leave this column out of the card layout. */
     hideInCard?: boolean
     /** Use this column as the card's heading. */

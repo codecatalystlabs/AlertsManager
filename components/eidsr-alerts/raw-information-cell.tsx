@@ -14,6 +14,7 @@ import {
 } from "@/lib/eidsr-message-normalize";
 import { signalRegisterHref } from "@/lib/signal-register-link";
 import { isAutoLogged6767 } from "@/lib/signal-origin";
+import { ConfidentialBadge } from "@/components/confidential";
 
 /** Where the register row stands now: untriaged, triaged, or verified. */
 function stageChip(alert: EidsrAlertRef | null): React.ReactNode {
@@ -61,6 +62,18 @@ export function RawInformationCell({ message }: { message: EidsrMessage }) {
 		);
 	}
 	const district = ref.district ?? ref.alert?.district ?? null;
+	// The register row is a confidential signal the viewer cannot see: name
+	// it and say so, without the verification state, verifier or link.
+	if (ref.alert?.confidential) {
+		return (
+			<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+				<span className="font-mono text-xs font-semibold text-muted-foreground">
+					{altCode(ref.id)}
+				</span>
+				<ConfidentialBadge district={district} restricted />
+			</span>
+		);
+	}
 	return (
 		<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
 			<Link

@@ -76,5 +76,7 @@ export function eidsrEventToMessage(event: EidsrEvent): EidsrMessage {
 		riskAssessmentLevel: "",
 		dataValues: { ...(event.dataValues ?? {}) },
 		raw: event as unknown as Record<string, unknown>,
+		restricted: event.confidential === true,
+		isConfidential: event.confidential === true,
 	});
 }

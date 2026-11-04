@@ -29,11 +29,15 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { ConfidentialBadge } from "@/components/confidential";
+import { confidentialHint } from "@/lib/confidential";
+import { Lock, LockOpen } from "lucide-react";
 import { alertResponse } from "@/constants";
 import { SignalTimeline } from "@/components/alerts/signal-timeline";
 import { SignalStateBadge, StageRail } from "@/components/pipeline";
 import { signalTitle } from "@/lib/signal-state";
-import { formatDateTime } from "@/lib/format-date";
+import { formatDateTime, formatTableDateTime } from "@/lib/format-date";
 import { PriorityBadge, TriageBadge } from "@/components/triage";
 import { signalSummary } from "@/lib/ebs-signals";
 import { RiskBadge, RiskAssessmentHistory } from "@/components/risk";
@@ -58,6 +62,12 @@ interface AlertDetailsDialogProps {
 	isOpen: boolean;
 	onClose: () => void;
 	alert: Alert;
+	/**
+	 * Mark the signal confidential or remove the mark. Pass it only when the
+	 * account may (lib/access.ts canFlagConfidential); the control is not
+	 * rendered otherwise.
+	 */
+	onToggleConfidential?: () => void;
 }
 
 /** Resolve a response code (e.g. "ViralHemorrhagicFever") to its display name. */
@@ -143,6 +153,7 @@ export function AlertDetailsDialog({
 	isOpen,
 	onClose,
 	alert,
+	onToggleConfidential,
 }: AlertDetailsDialogProps) {
 	if (!alert) return null;
 
@@ -181,6 +192,22 @@ export function AlertDetailsDialog({
 							alertFrom={alert.alertFrom}
 							arrivedAt={alert.forwardedAt || alert.createdAt}
 						/>
+						{alert.isConfidential && (
+							<ConfidentialBadge district={alert.alertCaseDistrict} interactive={false} />
+						)}
+						{onToggleConfidential && !alert.isConfidential && (
+							// mr-6 keeps clear of the dialog's close button.
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={onToggleConfidential}
+								className="ml-auto mr-6 h-7 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+							>
+								<Lock className="h-3.5 w-3.5" aria-hidden />
+								Mark confidential
+							</Button>
+						)}
 					</DialogTitle>
 					{/* Kept for aria-describedby, not shown: the stage rail below
 					    says where the record stands far better than a sentence
@@ -192,6 +219,42 @@ export function AlertDetailsDialog({
 				</DialogHeader>
 
 				<div className="space-y-2.5 px-4 py-3">
+					{/* Who may read this. Above everything else, because it is the
+					    one fact that changes what the reader may do with the rest
+					    (a screenshot, a forward, a printout). */}
+					{alert.isConfidential && (
+						<div
+							role="note"
+							className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 rounded-md border border-foreground/15 bg-muted px-2.5 py-2 text-xs text-foreground"
+						>
+							<p className="flex min-w-0 flex-1 items-start gap-1.5">
+								<Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+								<span className="min-w-0">
+									{confidentialHint(alert.alertCaseDistrict)}
+									{alert.confidentialBy || alert.confidentialAt ? (
+										<span className="text-muted-foreground">
+											{" "}Marked
+											{alert.confidentialBy ? ` by ${alert.confidentialBy}` : ""}
+											{alert.confidentialAt ? ` on ${formatTableDateTime(alert.confidentialAt)}` : ""}.
+										</span>
+									) : null}
+								</span>
+							</p>
+							{onToggleConfidential && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={onToggleConfidential}
+									className="h-7 shrink-0 gap-1.5 px-2 text-xs"
+								>
+									<LockOpen className="h-3.5 w-3.5" aria-hidden />
+									Remove the mark
+								</Button>
+							)}
+						</div>
+					)}
+
 					{/* Where this signal stands in the EBS steps. First,
 					    because "which gate is it at?" frames everything below
 					    it — the fields only mean something once you know

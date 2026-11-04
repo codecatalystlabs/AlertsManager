@@ -3,7 +3,8 @@
 import { altCode } from "@/lib/alt-code";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Siren, Volume2, VolumeX } from "lucide-react";
+import { Bell, Lock, Siren, Volume2, VolumeX } from "lucide-react";
+import { restrictedHint } from "@/lib/confidential";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
@@ -144,7 +145,13 @@ function SignalNotificationBell() {
 											<Siren className="h-3.5 w-3.5 text-uganda-red" />
 										</span>
 										<span className="min-w-0 flex-1">
-											<span className="block truncate text-sm font-medium">
+											<span
+												className={`block truncate text-sm font-medium${n.restricted ? " text-muted-foreground" : ""}`}
+												title={n.restricted ? restrictedHint(n.district !== "—" ? n.district : null) : undefined}
+											>
+												{n.restricted && (
+													<Lock className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden />
+												)}
 												{n.caseName}
 											</span>
 											<span className="block truncate text-xs text-muted-foreground">

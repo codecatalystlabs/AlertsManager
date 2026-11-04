@@ -17,6 +17,7 @@ import {
 	SLA_STATUS_LABEL,
 } from "@/lib/alert-sla";
 import { feedbackGiven, feedbackIsDue } from "@/lib/alert-feedback";
+import { CONFIDENTIAL_RESTRICTED_VALUE, CONFIDENTIAL_STAMP } from "@/lib/confidential";
 
 export interface ExportableAlert {
 	id?: number;
@@ -101,6 +102,11 @@ export interface ExportableAlert {
 	// verification timestamp was enforced.
 	createdAt?: string | null;
 	updatedAt?: string | null;
+	// --- Confidential signals (lib/confidential.ts) --------------------------
+	/** Confidential — visible only inside its own district. */
+	isConfidential?: boolean | null;
+	/** A locked placeholder: the exporter cannot see this signal's details. */
+	restricted?: boolean | null;
 }
 
 type ExportColumn = {
@@ -318,6 +324,49 @@ const FEEDBACK_COLUMNS: ExportColumn[] = [
 ];
 
 /**
+ * Whether the row is confidential, as the spreadsheet says it: "Yes" for one
+ * the exporter can read, "Yes (details restricted)" for a placeholder they
+ * cannot — which is why every other cell of that row is empty.
+ */
+export { CONFIDENTIAL_RESTRICTED_VALUE };
+const CONFIDENTIAL_COLUMN: ExportColumn = {
+	header: "Confidential",
+	getValue: (a) =>
+		a.restricted ? CONFIDENTIAL_RESTRICTED_VALUE : a.isConfidential ? "Yes" : "",
+};
+
+/**
+ * What a restricted placeholder row still exports: its id, when, where, how
+ * far down the pipeline it is, and that it is confidential. Everything else is
+ * blank — the API sent nothing to put there, and a derived value ("Not due",
+ * "Reported", an SLA colour) would state something about the signal the
+ * exporter has no basis for.
+ */
+const RESTRICTED_KEPT_HEADERS = new Set([
+	"Alert ID",
+	"Date",
+	"Time",
+	"Region",
+	"District",
+	"Stage Reached",
+	CONFIDENTIAL_COLUMN.header,
+]);
+
+function exportValue(col: ExportColumn, alert: ExportableAlert): string | number {
+	if (alert.restricted && !RESTRICTED_KEPT_HEADERS.has(col.header)) return "";
+	return col.getValue(alert);
+}
+
+/**
+ * True when the export carries a confidential signal the exporter can READ —
+ * the file then holds details meant for one district, and is stamped.
+ * Placeholders alone do not count: they carry nothing to protect.
+ */
+export function exportHoldsConfidential(alerts: ExportableAlert[]): boolean {
+	return alerts.some((a) => a.isConfidential === true && a.restricted !== true);
+}
+
+/**
  * CSV stays the compact summary — it is the quick-glance/scripting format, so
  * it carries the signal and its outcome rather than every pipeline stage. Note
  * that anything added to SIGNAL_COLUMNS lands here too, shifting the columns
@@ -327,6 +376,8 @@ const EXPORT_COLUMNS: ExportColumn[] = [
 	...SIGNAL_COLUMNS,
 	...OUTCOME_SUMMARY_COLUMNS,
 	...TAIL_COLUMNS,
+	// Last, so the columns a positional parser already reads do not move.
+	CONFIDENTIAL_COLUMN,
 ];
 
 /**
@@ -358,8 +409,12 @@ const STAGE_COLUMNS: ExportColumn[] = [
  * a reader scans left to right through the signal's life.
  */
 const EXCEL_COLUMNS: ExportColumn[] = [
+	// Confidential beside the id: the first thing a reader of a full case
+	// record must know is whether it may be passed on.
+	SIGNAL_COLUMNS[0],
+	CONFIDENTIAL_COLUMN,
 	// Subcounty slots in right after District (index 9 of the signal block).
-	...SIGNAL_COLUMNS.slice(0, 9),
+	...SIGNAL_COLUMNS.slice(1, 9),
 	{ header: "Subcounty", getValue: (a) => a.subCounty ?? "" },
 	...SIGNAL_COLUMNS.slice(9),
 	...STAGE_COLUMNS,
@@ -382,7 +437,7 @@ export function buildExcelRow(
 ): Record<string, string | number> {
 	const row: Record<string, string | number> = {};
 	for (const col of EXCEL_COLUMNS) {
-		row[col.header] = cellValue(col.getValue(alert));
+		row[col.header] = cellValue(exportValue(col, alert));
 	}
 	return row;
 }
@@ -477,8 +532,10 @@ function sanitizeToken(value: string): string {
 function buildExportFilename(
 	prefix: string,
 	extension: string,
-	options?: ExportNameOptions
+	options?: ExportNameOptions,
+	confidential = false
 ): string {
+	if (confidential) prefix = `CONFIDENTIAL_${prefix}`;
 	const tokens = (options?.tokens ?? []).map(sanitizeToken).filter(Boolean);
 
 	const from = options?.range?.from?.trim();
@@ -528,8 +585,16 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 function rowsFromAlerts(alerts: ExportableAlert[]): string[][] {
 	return alerts.map((alert) =>
-		EXPORT_COLUMNS.map((col) => String(col.getValue(alert) ?? ""))
+		EXPORT_COLUMNS.map((col) => String(exportValue(col, alert) ?? ""))
 	);
+}
+
+/** CSV lines, header first — or the stamp first when it holds confidential details. Exported for tests. */
+export function buildCsvLines(alerts: ExportableAlert[]): string[] {
+	const headers = EXPORT_COLUMNS.map((col) => col.header);
+	const rows = rowsFromAlerts(alerts).map((row) => row.map(escapeCsvCell).join(","));
+	const lines = [headers.join(","), ...rows];
+	return exportHoldsConfidential(alerts) ? [escapeCsvCell(CONFIDENTIAL_STAMP), ...lines] : lines;
 }
 
 export function exportAlertsToCsv(
@@ -539,16 +604,15 @@ export function exportAlertsToCsv(
 ): boolean {
 	if (alerts.length === 0) return false;
 
-	const headers = EXPORT_COLUMNS.map((col) => col.header);
-	const rows = rowsFromAlerts(alerts).map((row) =>
-		row.map(escapeCsvCell).join(",")
-	);
-	const csv = [headers.join(","), ...rows].join("\n");
+	const csv = buildCsvLines(alerts).join("\n");
 	const blob = new Blob(["\ufeff" + csv], {
 		type: "text/csv;charset=utf-8;",
 	});
 
-	downloadBlob(blob, buildExportFilename(filenamePrefix, "csv", options));
+	downloadBlob(
+		blob,
+		buildExportFilename(filenamePrefix, "csv", options, exportHoldsConfidential(alerts))
+	);
 	return true;
 }
 
@@ -595,12 +659,23 @@ export async function exportAlertsToExcel(
 
 	const XLSX = await import("xlsx");
 	const sheetData = alerts.map(buildExcelRow);
+	const confidential = exportHoldsConfidential(alerts);
 
 	// Pass the headers explicitly: json_to_sheet otherwise infers them from the
 	// first row's keys, which would silently reorder (or drop) columns.
-	const worksheet = XLSX.utils.json_to_sheet(sheetData, {
-		header: EXCEL_EXPORT_HEADERS,
-	});
+	//
+	// A sheet holding confidential details opens on the stamp: row 1, merged
+	// across the first columns, above the header row.
+	const worksheet = confidential
+		? XLSX.utils.aoa_to_sheet([[CONFIDENTIAL_STAMP]])
+		: XLSX.utils.json_to_sheet(sheetData, { header: EXCEL_EXPORT_HEADERS });
+	if (confidential) {
+		XLSX.utils.sheet_add_json(worksheet, sheetData, {
+			header: EXCEL_EXPORT_HEADERS,
+			origin: "A2",
+		});
+		worksheet["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+	}
 	worksheet["!cols"] = columnWidths(sheetData);
 	const workbook = XLSX.utils.book_new();
 	XLSX.utils.book_append_sheet(
@@ -619,6 +694,6 @@ export async function exportAlertsToExcel(
 		type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 	});
 
-	downloadBlob(blob, buildExportFilename(filenamePrefix, "xlsx", options));
+	downloadBlob(blob, buildExportFilename(filenamePrefix, "xlsx", options, confidential));
 	return true;
 }

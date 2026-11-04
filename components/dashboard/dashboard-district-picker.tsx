@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo } from "react";
+import React, { memo, useMemo } from "react";
 import { Label } from "@/components/ui/label";
 import {
 	Select,
@@ -22,10 +22,15 @@ interface DashboardDistrictPickerProps {
 	 * is scoped to that region's districts (Region → District cascade).
 	 */
 	region?: string;
+	/**
+	 * A REOC's own districts. When given, the list is the region's districts
+	 * (if any) plus these — never the whole country.
+	 */
+	extraDistricts?: readonly string[];
 }
 
 export const DashboardDistrictPicker = memo<DashboardDistrictPickerProps>(
-	({ value, onChange, disabled = false, region }) => {
+	({ value, onChange, disabled = false, region, extraDistricts }) => {
 		// Resolve the selected region name → id so the District list can be scoped
 		// to it, mirroring the call-logs Region → District cascade.
 		const { regionOptions } = useRegionOptions(
@@ -36,10 +41,15 @@ export const DashboardDistrictPicker = memo<DashboardDistrictPickerProps>(
 				? regionOptions.find((r) => r.name === region)?.id
 				: undefined;
 
-		const { districts, loading } = useDistrictOptions(
+		const { districts: regionDistricts, loading } = useDistrictOptions(
 			value === "all" ? "" : value,
 			selectedRegionId
 		);
+		const districts = useMemo(() => {
+			if (!extraDistricts) return regionDistricts;
+			const base = selectedRegionId ? regionDistricts : [];
+			return [...new Set([...base, ...extraDistricts])].sort((a, b) => a.localeCompare(b));
+		}, [regionDistricts, extraDistricts, selectedRegionId]);
 
 		return (
 			<div className="space-y-1">

@@ -34,6 +34,7 @@ const AlertDetailsDialog = dynamic(
 );
 
 import { Alert as AlertType, AuthService } from "@/lib/auth";
+import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
 import { LAYOUT } from "@/constants/layout";
 
 /**
@@ -103,6 +104,9 @@ export default function AlertsPage(): React.JSX.Element {
 	}, [refetch]);
 
 	const handleViewAlert = useCallback(async (alert: AlertType) => {
+		// A locked placeholder cannot be opened: the API answers 404, and the
+		// row itself holds nothing worth showing.
+		if (isRestricted(alert as ConfidentialFlags)) return;
 		try {
 			const fullAlert = await AuthService.fetchAlert(alert.id as number);
 			setSelectedAlert(fullAlert);
@@ -123,6 +127,7 @@ export default function AlertsPage(): React.JSX.Element {
 	const [spotRepAlert, setSpotRepAlert] = useState<AlertType | null>(null);
 	const [spotRepLoading, setSpotRepLoading] = useState(false);
 	const handleGenerateSpotRep = useCallback(async (alert: AlertType) => {
+		if (isRestricted(alert as ConfidentialFlags)) return;
 		setSpotRepAlert(null);
 		setSpotRepLoading(true);
 		setSpotRepOpen(true);

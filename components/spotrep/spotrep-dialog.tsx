@@ -8,6 +8,7 @@ import {
 	FileText,
 	ImagePlus,
 	Loader2,
+	Lock,
 	RotateCcw,
 	Siren,
 	Trash2,
@@ -36,6 +37,7 @@ import {
 	spotRepAutoDraft,
 	spotRepDistrict,
 	spotRepFilename,
+	spotRepIsConfidential,
 	spotRepIsMandated,
 	spotRepMissingRequired,
 	spotRepPlainText,
@@ -172,6 +174,7 @@ export function SpotRepDialog({
 	const alertId = alert?.id ?? null;
 	const district = alert ? spotRepDistrict(alert) : "";
 	const mandated = spotRepIsMandated(alert?.riskLevel);
+	const confidential = spotRepIsConfidential(alert);
 
 	// Build the draft when the dialog opens on a signal. Keyed on the id so a
 	// re-open on the SAME signal keeps what is on screen, while opening on a
@@ -278,6 +281,7 @@ export function SpotRepDialog({
 						district,
 						crestDataUrl,
 						images,
+						confidential,
 					});
 				} else {
 					const { downloadSpotRepPdf } = await import("@/lib/spotrep-pdf");
@@ -287,6 +291,7 @@ export function SpotRepDialog({
 						district,
 						crestDataUrl,
 						images,
+						confidential,
 					});
 				}
 				hotToast.success(`${fileName} downloaded`);
@@ -299,18 +304,18 @@ export function SpotRepDialog({
 				setBusy(null);
 			}
 		},
-		[draft, alert, district, images]
+		[draft, alert, district, images, confidential]
 	);
 
 	const copyText = useCallback(async () => {
 		if (!draft) return;
 		try {
-			await navigator.clipboard.writeText(spotRepPlainText(draft));
+			await navigator.clipboard.writeText(spotRepPlainText(draft, { confidential }));
 			hotToast.success("Spot report copied — paste it into WhatsApp or SMS");
 		} catch {
 			hotToast.error("Could not copy — your browser blocked clipboard access");
 		}
-	}, [draft]);
+	}, [draft, confidential]);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -365,6 +370,22 @@ export function SpotRepDialog({
 								)}
 							</p>
 						</div>
+
+						{/* A confidential signal's report: say so before anything is
+						    issued, and say what the files will carry. */}
+						{confidential && (
+							<div
+								role="note"
+								className="flex items-start gap-2 rounded-lg border border-foreground/20 bg-muted p-2.5 text-xs text-foreground"
+							>
+								<Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+								<p className="leading-snug">
+									<strong>This signal is confidential.</strong> The Word file,
+									the PDF and the copied text are all stamped CONFIDENTIAL. Send
+									them only to the people this report is meant for.
+								</p>
+							</div>
+						)}
 
 						{restoredAt && (
 							<div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">

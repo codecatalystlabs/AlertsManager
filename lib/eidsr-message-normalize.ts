@@ -27,6 +27,11 @@ export interface EidsrAlertRef {
 	alertFrom: string;
 	/** Has the register row been through the triage gate yet. */
 	triaged: boolean;
+	/**
+	 * The register row is a confidential signal the viewer cannot see: only
+	 * its id and pipeline position were sent (no verifier, no district).
+	 */
+	confidential?: boolean;
 }
 
 export interface EidsrMessage {
@@ -69,6 +74,13 @@ export interface EidsrMessage {
 	riskAssessmentLevel: string;
 	dataValues: Record<string, string>;
 	raw: Record<string, unknown>;
+	/**
+	 * The message behind a confidential signal the viewer cannot see: the API
+	 * sent a locked row (dates, district, register link) with no content. Same
+	 * flag name as a locked alert row, so lockRestrictedColumns applies.
+	 */
+	restricted?: boolean;
+	isConfidential?: boolean;
 }
 
 function pickString(
@@ -130,6 +142,7 @@ export function pickAlertRef(
 					district: pickString(r, "district"),
 					alertFrom: pickString(r, "alertFrom", "alert_from"),
 					triaged: pickBool(r, "triaged"),
+					confidential: pickBool(r, "confidential"),
 				};
 			}
 		}

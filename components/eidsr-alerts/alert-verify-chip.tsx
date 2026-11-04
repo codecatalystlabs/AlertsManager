@@ -2,6 +2,7 @@ import { formatDate } from "@/lib/format-date";
 import { altCode } from "@/lib/alt-code";
 import React from "react";
 import { VerificationBadge } from "@/components/ui/status-badges";
+import { ConfidentialBadge } from "@/components/confidential";
 
 /**
  * Minimal shape this chip needs from a downstream alert. Both EidsrAlertRef
@@ -13,6 +14,8 @@ export interface VerifiableAlertRef {
 	isVerified: boolean;
 	verifiedBy?: string;
 	verificationDate?: string;
+	/** A confidential signal the viewer cannot see: no verifier, no date. */
+	confidential?: boolean;
 }
 
 
@@ -42,6 +45,8 @@ export function AlertVerifyChip({
 	alert: VerifiableAlertRef | null | undefined;
 }) {
 	if (!alert) return null;
+	// Its verification state is not ours to show outside its district.
+	if (alert.confidential) return <ConfidentialBadge restricted />;
 
 	return (
 		<VerificationBadge

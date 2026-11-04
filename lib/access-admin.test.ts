@@ -36,6 +36,7 @@ const {
 	matchAreaOption,
 	missingArea,
 	auditSentence,
+	applyScopeDefaults,
 } = await import("./access-admin.ts");
 const { fallbackPermissionLabel, labelFor, groupHeld } = await import(
 	"../components/access/permission-labels.ts"
@@ -113,9 +114,16 @@ check(
 	"Kampala District"
 );
 check("an unknown stored value is kept", matchAreaOption(["Gulu District"], "Atlantis"), "Atlantis");
+check(
+	"the exact spelling beats a City/District twin",
+	matchAreaOption(["Lira City", "Lira District"], "Lira District"),
+	"Lira District"
+);
 check("empty stays empty", matchAreaOption(["Gulu District"], null), "");
 check("district role with no district", missingArea("district", "Acholi", ""), true);
 check("region role with a region", missingArea("region", "Acholi", null), false);
+check("region role with districts only", missingArea("region", "", null, ["Lira District"]), false);
+check("region role with neither", missingArea("region", " ", null, [" "]), true);
 check("national role needs nothing", missingArea("national", null, null), false);
 
 // --- The access log in words -----------------------------------------------------
@@ -144,6 +152,16 @@ check(
 		changes: { district: { from: "Gulu District", to: "Kampala District" }, email: { from: "a", to: "b" } },
 	}).text,
 	"set jdoe's district to Kampala District; updated jdoe's email"
+);
+check(
+	"a REOC created with extra districts",
+	say("user_created", { username: "jdoe", role: "REOC", region: "Acholi", districts: "Lira District, Oyam District" }).text,
+	"created account jdoe with role REOC (Acholi + Lira District, Oyam District)"
+);
+check(
+	"a REOC's districts changed",
+	say("user_updated", { username: "jdoe", changes: { districts: { from: "", to: "Lira District" } } }).text,
+	"set jdoe's districts to Lira District"
 );
 check("deactivated", say("user_deactivated", { username: "jdoe" }).text, "deactivated jdoe");
 check("own password", say("password_changed", { username: "jdoe" }).text, "changed their own password");
@@ -182,5 +200,30 @@ check("held grouped in catalogue order", groupHeld(["map.view", "signals.view"],
 check("held grouped without a catalogue", groupHeld(["dashboard.view", "map.view"], null), [
 	{ group: "Insights", labels: ["View dashboard", "View map"] },
 ]);
+
+// --- New district roles start with the confidential permissions --------------
+{
+	const req = {
+		"signals.view": [],
+		"signals.confidential_view": ["signals.view"],
+		"signals.confidential_flag": ["signals.confidential_view"],
+	};
+	const all = () => true;
+	check(
+		"a new district role gets view + mark (and what they need)",
+		applyScopeDefaults([], "district", req, all).sort(),
+		["signals.confidential_flag", "signals.confidential_view", "signals.view"]
+	);
+	check(
+		"switching away from district drops only the two",
+		applyScopeDefaults(["signals.view", "signals.confidential_view", "signals.confidential_flag"], "national", req, all),
+		["signals.view"]
+	);
+	check(
+		"an administrator who cannot grant them gets nothing added",
+		applyScopeDefaults(["signals.view"], "district", req, (c) => c === "signals.view"),
+		["signals.view"]
+	);
+}
 
 console.log(`access-admin: ${passed} checks passed`);

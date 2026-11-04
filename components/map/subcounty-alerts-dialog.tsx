@@ -25,6 +25,10 @@ import { exportAlertsToExcel } from "@/lib/alert-export";
 import { deriveAlertOutcome, OUTCOME_NOT_RECORDED } from "@/lib/alert-outcome";
 import { alertResponse } from "@/constants";
 import type { Alert } from "@/lib/auth";
+import { CONFIDENTIAL_LABEL, isRestricted, type ConfidentialFlags } from "@/lib/confidential";
+import { LockedSignalLabel } from "@/components/confidential-rows";
+
+const locked = (a: Alert) => isRestricted(a as Alert & ConfidentialFlags);
 
 /** What the user clicked on the map: one subcounty, or the unassigned chip. */
 export interface SubcountyAlertsTarget {
@@ -109,8 +113,10 @@ export function SubcountyAlertsDialog({
 
 	const alerts = swr.data?.alerts ?? [];
 
+	// A confidential signal outside the viewer's district still counts — in
+	// its own bucket, since its condition is not ours to show.
 	const byCondition = useMemo(
-		() => breakdown(alerts, (a) => responseName(a.response)),
+		() => breakdown(alerts, (a) => (locked(a) ? CONFIDENTIAL_LABEL : responseName(a.response))),
 		[alerts]
 	);
 	const byOutcome = useMemo(
@@ -183,7 +189,7 @@ export function SubcountyAlertsDialog({
 										swr.data.total > alerts.length
 											? ` — showing the ${alerts.length.toLocaleString()} most recent`
 											: ""
-									}. Click a row for full details.`
+									}. Click a row for full details; confidential signals cannot be opened outside their district.`
 								: "Signals behind this area's count on the map."}
 						</DialogDescription>
 					</DialogHeader>
@@ -252,6 +258,21 @@ export function SubcountyAlertsDialog({
 										<tbody>
 											{alerts.map((a) => {
 												const outcome = deriveAlertOutcome(a);
+												if (locked(a)) {
+													return (
+														<tr key={a.id} className="border-t text-muted-foreground">
+															<td className="whitespace-nowrap px-3 py-2">
+																{formatDay(a.date)}
+															</td>
+															<td className="px-3 py-2">
+																<LockedSignalLabel id={a.id} district={a.alertCaseDistrict} />
+															</td>
+															<td className="px-3 py-2" />
+															<td className="px-3 py-2" />
+															<td className="px-3 py-2" />
+														</tr>
+													);
+												}
 												return (
 													<tr
 														key={a.id}

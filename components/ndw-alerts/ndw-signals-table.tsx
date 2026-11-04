@@ -19,6 +19,8 @@ import { LAYOUT } from "@/constants/layout";
 import { forwardedToLabel, signalRegisterHref } from "@/lib/signal-register-link";
 import type { ForwardedAlertRef } from "@/lib/fetch-ndw-alerts";
 import { hiddenByDefault } from "@/lib/table-columns";
+import { ConfidentialBadge, LOCKED_ROW_CLASS, LockedRowMark } from "@/components/confidential";
+import { LOCKED_FEED_TEXT } from "@/lib/confidential";
 
 /** The fields the shared NDW columns (Status / actions) read. */
 export interface NdwSignalRow {
@@ -29,6 +31,68 @@ export interface NdwSignalRow {
 	forwardedAlertId?: number;
 	forwardedToDistrict?: string;
 	forwardedAlert?: ForwardedAlertRef;
+	/** A locked row: the record behind a confidential signal the viewer cannot see. */
+	confidential?: boolean;
+}
+
+/** A locked row never opens and offers no actions. */
+export function ndwRowIsLocked(row: NdwSignalRow | null | undefined): boolean {
+	return row?.confidential === true;
+}
+
+function columnKey<T>(col: ColumnDef<T>): string | undefined {
+	const c = col as { id?: string; accessorKey?: string };
+	return c.id ?? (typeof c.accessorKey === "string" ? c.accessorKey : undefined);
+}
+
+/**
+ * Locks the record behind a confidential signal: it keeps its place, its date
+ * and where it went (`keep`), says why it is empty in `textColumn`, shows a
+ * lock instead of the row menu, and leaves every other cell blank — the API
+ * sent nothing for them.
+ */
+function lockNdwColumns<TRow extends NdwSignalRow>(
+	columns: ColumnDef<TRow>[],
+	keep: readonly string[],
+	textColumn: string | undefined
+): ColumnDef<TRow>[] {
+	const kept = new Set(keep);
+	return columns.map((col) => {
+		const key = columnKey(col);
+		const original = col.cell;
+		const render = (ctx: Parameters<Extract<NonNullable<typeof original>, (...a: never[]) => unknown>>[0]) =>
+			typeof original === "function" ? original(ctx) : (original ?? null);
+		if (key === "actions") {
+			return {
+				...col,
+				cell: (ctx) =>
+					ndwRowIsLocked(ctx.row.original) ? (
+						<LockedRowMark district={ctx.row.original.forwardedToDistrict} />
+					) : (
+						render(ctx)
+					),
+			} as ColumnDef<TRow>;
+		}
+		if (key === textColumn) {
+			return {
+				...col,
+				cell: (ctx) =>
+					ndwRowIsLocked(ctx.row.original) ? (
+						<span className="inline-flex items-center gap-1.5">
+							<ConfidentialBadge district={ctx.row.original.forwardedToDistrict} restricted />
+							<span className="text-xs italic text-muted-foreground">{LOCKED_FEED_TEXT}</span>
+						</span>
+					) : (
+						render(ctx)
+					),
+			} as ColumnDef<TRow>;
+		}
+		if (key !== undefined && kept.has(key)) return col;
+		return {
+			...col,
+			cell: (ctx) => (ndwRowIsLocked(ctx.row.original) ? null : render(ctx)),
+		} as ColumnDef<TRow>;
+	});
 }
 
 /**
@@ -197,6 +261,13 @@ export interface NdwSignalsTableProps<TRow> {
 	onView: (row: TRow) => void;
 	onForward?: (row: TRow) => void;
 	onVerify?: (row: TRow) => void;
+	/**
+	 * Columns a locked row (the record behind a confidential signal) still
+	 * shows; Status is always kept. The feed table sets these.
+	 */
+	lockedKeep?: readonly string[];
+	/** The WHAT column, where a locked row says why it is empty. */
+	lockedTextColumn?: string;
 }
 
 /**
@@ -225,6 +296,8 @@ export function NdwSignalsTable<TRow extends NdwSignalRow>({
 	onView,
 	onForward,
 	onVerify,
+	lockedKeep = [],
+	lockedTextColumn,
 }: NdwSignalsTableProps<TRow>) {
 	const user = useCurrentUser();
 	const { forward: canForward, verify: canVerify } = feedActions(user, feed);
@@ -236,8 +309,12 @@ export function NdwSignalsTable<TRow extends NdwSignalRow>({
 			canForward,
 			canVerify,
 		});
-		return [...domainColumns, status, ...(trailingColumns ?? []), actions];
-	}, [domainColumns, trailingColumns, onView, onForward, onVerify, canForward, canVerify]);
+		return lockNdwColumns(
+			[...domainColumns, status, ...(trailingColumns ?? []), actions],
+			[...lockedKeep, "inAlerts"],
+			lockedTextColumn
+		);
+	}, [domainColumns, trailingColumns, onView, onForward, onVerify, canForward, canVerify, lockedKeep, lockedTextColumn]);
 
 	return (
 		<Card className={LAYOUT.card}>
@@ -266,7 +343,10 @@ export function NdwSignalsTable<TRow extends NdwSignalRow>({
 					onPageChange={(pageIndex) => onPageChange(pageIndex + 1)}
 					onPageSizeChange={onPageSizeChange}
 					isLoading={isLoading}
-					onRowClick={onView}
+					onRowClick={(row: TRow) => {
+						if (!ndwRowIsLocked(row)) onView(row);
+					}}
+					getRowClassName={(row) => (ndwRowIsLocked(row.original) ? LOCKED_ROW_CLASS : undefined)}
 					emptyState={emptyState}
 				/>
 			</CardContent>

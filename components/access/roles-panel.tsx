@@ -157,7 +157,7 @@ export function RolesPanel({ actor, roles, loading, error, onReload, groups, onS
 												>
 													<TriangleAlert className="h-3 w-3 shrink-0" />
 													{r.usersMissingArea} {r.usersMissingArea === 1 ? "holder has" : "holders have"} no{" "}
-													{r.scope === "region" ? "region" : "district"} and{" "}
+													{r.scope === "region" ? "region or districts" : "district"} and{" "}
 													{r.usersMissingArea === 1 ? "sees" : "see"} nothing
 												</button>
 											)}

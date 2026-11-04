@@ -26,8 +26,18 @@ import { ErrorAlert } from "@/components/dashboard";
 import { TriageDialog } from "@/components/triage";
 import { RiskAssessmentDialog } from "@/components/risk";
 import { FeedbackDialog } from "@/components/feedback";
+import { LabRequestDialog } from "@/components/lab-requests";
 import { useCallLogsData, type AlertLog } from "@/hooks/use-call-logs-data";
 import { useInvalidateAlerts } from "@/hooks/use-invalidate-alerts";
+import { useConfidentialMark } from "@/hooks/use-confidential-mark";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { canFlagConfidential, seesConfidential } from "@/lib/access";
+import { isRestricted } from "@/lib/confidential";
+import {
+	ConfidentialChips,
+	parseConfidentialFilter,
+	type ConfidentialFilter,
+} from "@/components/call-logs/confidential-chips";
 import {
 	VERIFICATION_LEVEL_DESK,
 	type VerificationLevel,
@@ -219,6 +229,22 @@ export default function CallLogsPage(): React.JSX.Element {
 		[setFilters]
 	);
 
+	// Confidential signals: the chip and the mark are the district's own.
+	const user = useCurrentUser();
+	const showConfidential = seesConfidential(user);
+	const handleConfidentialChange = useCallback(
+		(confidential: ConfidentialFilter) => setFilters({ confidential }),
+		[setFilters]
+	);
+	const { toggle: toggleConfidential, dialog: confidentialDialog } = useConfidentialMark(
+		(updated) => {
+			// Keep an open details dialog in step with the new mark.
+			if (selectedAlert && selectedAlert.id === updated.id) {
+				setSelectedAlert({ ...selectedAlert, ...updated } as AlertLog);
+			}
+		}
+	);
+
 	// Deep-link from 6767 / eCHIS / POE forwarded badges: ?alert_id=123
 	const appliedAlertIdRef = useRef<string | null>(null);
 	useEffect(() => {
@@ -257,6 +283,9 @@ export default function CallLogsPage(): React.JSX.Element {
 
 	const handleViewDetails = useCallback(
 		async (alert: AlertLog) => {
+			// A confidential signal outside the viewer's district cannot be
+			// opened; its row has no way in, and this is the belt to that brace.
+			if (isRestricted(alert)) return;
 			try {
 				const fullAlert = await AuthService.fetchAlert(alert.id);
 				setSelectedAlert(fullAlert as AlertLog);
@@ -302,6 +331,13 @@ export default function CallLogsPage(): React.JSX.Element {
 	const [feedbackAlert, setFeedbackAlert] = useState<AlertLog | null>(null);
 	const handleRecordFeedback = useCallback((alert: AlertLog) => {
 		setFeedbackAlert(alert);
+	}, []);
+
+	// Laboratory test request. Writes only lab_requests, so the register rows
+	// need no refresh afterwards.
+	const [labAlert, setLabAlert] = useState<AlertLog | null>(null);
+	const handleRequestLab = useCallback((alert: AlertLog) => {
+		setLabAlert(alert);
 	}, []);
 
 	const handleEditAlert = useCallback(
@@ -425,6 +461,17 @@ export default function CallLogsPage(): React.JSX.Element {
 				counts={originCounts}
 			/>
 
+			{showConfidential && (
+				<ConfidentialChips
+					value={parseConfidentialFilter(filters.confidential)}
+					onChange={handleConfidentialChange}
+					// With the chip on, the view's total IS the confidential count;
+					// "All" then has no figure of its own to show.
+					total={filters.confidential === "yes" ? null : (originCounts?.total ?? null)}
+					confidential={originCounts?.confidential ?? null}
+				/>
+			)}
+
 			<div ref={tableSectionRef}>
 				<CallLogsTable
 					alerts={filteredAlerts}
@@ -450,8 +497,11 @@ export default function CallLogsPage(): React.JSX.Element {
 					onAssessRisk={handleAssessRisk}
 					onRecordFeedback={handleRecordFeedback}
 					onDeleteAlert={handleDeleteAlert}
+					onRequestLab={handleRequestLab}
+					onToggleConfidential={toggleConfidential}
 				/>
 			</div>
+			{confidentialDialog}
 
 			<TriageDialog
 				open={triageAlert !== null}
@@ -481,6 +531,12 @@ export default function CallLogsPage(): React.JSX.Element {
 				onRecorded={handleVerificationComplete}
 			/>
 
+			<LabRequestDialog
+				open={labAlert !== null}
+				onOpenChange={(open) => !open && setLabAlert(null)}
+				signal={labAlert}
+			/>
+
 			{/* Dialogs */}
 			{selectedAlert && (
 				<>
@@ -488,6 +544,11 @@ export default function CallLogsPage(): React.JSX.Element {
 						isOpen={isDetailsDialogOpen}
 						onClose={closeDialogs}
 						alert={selectedAlert}
+						onToggleConfidential={
+							canFlagConfidential(user, selectedAlert.alertCaseDistrict)
+								? () => toggleConfidential(selectedAlert)
+								: undefined
+						}
 					/>
 
 					<AlertVerificationDialog

@@ -53,6 +53,8 @@ export interface User {
     district?: string | null
     /** Region a region-scoped account is limited to. */
     region?: string | null
+    /** Districts a region-scoped (REOC) account covers on top of its region. */
+    districts?: string[] | null
     isActive?: boolean
     lastLoginAt?: string | null
     createdAt: string
@@ -179,6 +181,12 @@ export interface Alert {
     region?: string
     /** When it was moved or logged in from a feed; null if logged directly. */
     forwardedAt?: string | null
+    /** Confidential: visible only inside its own district (lib/confidential.ts). */
+    isConfidential?: boolean
+    confidentialAt?: string | null
+    confidentialBy?: string | null
+    /** A locked placeholder: a confidential signal the viewer cannot open. */
+    restricted?: boolean
     createdAt?: string
     updatedAt?: string
 }
@@ -289,6 +297,20 @@ export class AuthService {
         try {
             localStorage.removeItem(this.TOKEN_KEY)
             localStorage.removeItem(this.USER_KEY)
+        } catch {
+            /* private mode / storage disabled */
+        }
+        // Unfinished spot-report drafts hold a signal's narrative — for a
+        // confidential signal, details the next person at this browser may not
+        // be allowed to read. They are one person's work in progress, so they
+        // end with the session.
+        try {
+            const drafts: string[] = []
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i)
+                if (key?.startsWith('spotrep-draft:')) drafts.push(key)
+            }
+            for (const key of drafts) localStorage.removeItem(key)
         } catch {
             /* private mode / storage disabled */
         }

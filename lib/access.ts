@@ -21,6 +21,8 @@ export const PERM = {
 	signalsRiskAssess: "signals.risk_assess",
 	signalsFeedback: "signals.feedback",
 	signalsDelete: "signals.delete",
+	signalsConfidentialView: "signals.confidential_view",
+	signalsConfidentialFlag: "signals.confidential_flag",
 
 	eidsrView: "eidsr.view",
 	eidsrSync: "eidsr.sync",
@@ -43,6 +45,9 @@ export const PERM = {
 	dashboardView: "dashboard.view",
 	mapView: "map.view",
 	reportsView: "reports.view",
+
+	labsView: "labs.view",
+	labsRequest: "labs.request",
 
 	referenceManage: "reference.manage",
 	facilitiesManage: "facilities.manage",
@@ -68,6 +73,8 @@ export interface AccessSubject {
 	scope?: string | null;
 	region?: string | null;
 	district?: string | null;
+	/** Districts a region-scoped (REOC) account covers on top of its region. */
+	districts?: readonly string[] | null;
 }
 
 /**
@@ -96,20 +103,33 @@ export function isDistrictScoped(user: AccessSubject | null | undefined): boolea
 	return user?.scope === "district";
 }
 
-/** Whether the account's role limits it to one region. */
+/**
+ * Whether the account's role limits it to a region and/or a set of districts
+ * (the REOC scope).
+ */
 export function isRegionScoped(user: AccessSubject | null | undefined): boolean {
 	return user?.scope === "region";
 }
 
+/** The districts a region-scoped account covers on top of its region. */
+export function assignedDistricts(user: AccessSubject | null | undefined): string[] {
+	if (!isRegionScoped(user)) return [];
+	return (user?.districts ?? []).map((d) => d.trim()).filter(Boolean);
+}
+
 /**
- * The account's area in words: "Kampala District", "Acholi region", "All of
- * Uganda", or "No district assigned" for a scoped role missing its area.
+ * The account's area in words: "Kampala District", "Acholi region", "Acholi
+ * region + Lira District", "All of Uganda", or "No district assigned" for a
+ * scoped role missing its area.
  */
 export function areaLabel(user: AccessSubject | null | undefined): string {
 	if (isDistrictScoped(user)) return user?.district?.trim() || "No district assigned";
 	if (isRegionScoped(user)) {
 		const region = user?.region?.trim();
-		return region ? `${region} region` : "No region assigned";
+		const districts = assignedDistricts(user).join(", ");
+		if (region && districts) return `${region} region + ${districts}`;
+		if (region) return `${region} region`;
+		return districts || "No region or districts assigned";
 	}
 	return "All of Uganda";
 }
@@ -117,7 +137,7 @@ export function areaLabel(user: AccessSubject | null | undefined): string {
 /** The label a scope carries in the UI. */
 export const SCOPE_LABEL: Record<Scope, string> = {
 	national: "National",
-	region: "One region",
+	region: "Region + districts",
 	district: "One district",
 };
 
@@ -143,6 +163,7 @@ export const PAGE_ACCESS: readonly PageRule[] = [
 	{ path: "/dashboard/eidsr-alerts", anyOf: [PERM.eidsrView] },
 	{ path: "/dashboard/echis-alerts", anyOf: [PERM.echisView] },
 	{ path: "/dashboard/poe-alerts", anyOf: [PERM.poeView] },
+	{ path: "/dashboard/lab-requests", anyOf: [PERM.labsView] },
 	{ path: "/dashboard/map", anyOf: [PERM.mapView] },
 	{ path: "/dashboard/reports", anyOf: [PERM.reportsView] },
 	{ path: "/dashboard/users", anyOf: [PERM.usersView, PERM.rolesManage, PERM.auditView] },
@@ -204,6 +225,8 @@ export interface SignalActions {
 	riskAssess: boolean;
 	feedback: boolean;
 	delete: boolean;
+	/** Raise a laboratory test request on the signal. */
+	requestLab: boolean;
 }
 
 export function signalActions(user: AccessSubject | null | undefined): SignalActions {
@@ -214,6 +237,7 @@ export function signalActions(user: AccessSubject | null | undefined): SignalAct
 		riskAssess: can(user, PERM.signalsRiskAssess),
 		feedback: can(user, PERM.signalsFeedback),
 		delete: can(user, PERM.signalsDelete),
+		requestLab: can(user, PERM.labsRequest),
 	};
 }
 
@@ -235,6 +259,53 @@ export const STEP_ACTION = {
 export function canTakeStep(actions: SignalActions, key: string): boolean {
 	const action = (STEP_ACTION as Record<string, keyof SignalActions>)[key];
 	return action ? actions[action] : false;
+}
+
+// ── Confidential signals ────────────────────────────────────────────────────
+
+/** Canonical district name: "Mbale City" / "Mbale District" / "mbale" → "mbale". */
+function canonicalDistrict(name: string | null | undefined): string {
+	return (name ?? "")
+		.trim()
+		.toLowerCase()
+		.replace(/\s+(district|city)$/, "")
+		.trim();
+}
+
+/**
+ * Whether the account can read confidential signals at all. Mirrors the API's
+ * services.SeesConfidential: a DISTRICT role holding the view permission. The
+ * permission on a national or regional role grants nothing, and the built-in
+ * administrator — which holds every permission — is national, so it never
+ * sees one either.
+ */
+export function seesConfidential(user: AccessSubject | null | undefined): boolean {
+	return (
+		!!user &&
+		!user.isSuperAdmin &&
+		isDistrictScoped(user) &&
+		!!user.district?.trim() &&
+		can(user, PERM.signalsConfidentialView)
+	);
+}
+
+/**
+ * Whether the account may mark (or unmark) a signal located in `district`
+ * confidential: only an account of that same district holding the mark
+ * permission. City/District twins count as the same district, as everywhere
+ * else.
+ */
+export function canFlagConfidential(
+	user: AccessSubject | null | undefined,
+	district: string | null | undefined
+): boolean {
+	const own = canonicalDistrict(user?.district);
+	return (
+		seesConfidential(user) &&
+		can(user, PERM.signalsConfidentialFlag) &&
+		own !== "" &&
+		own === canonicalDistrict(district)
+	);
 }
 
 // ── Actions on a source feed ────────────────────────────────────────────────

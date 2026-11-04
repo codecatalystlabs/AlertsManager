@@ -516,9 +516,15 @@ function NarrativesView({ slide, style }: { slide: Extract<DeckSlide, { type: "n
 					</tr>
 					{slide.rows.map((d, i) => (
 						<tr key={i} style={{ height: px(L.rowH[i + 1]) }}>
-							<td style={cell}>{d.source}</td>
+							{/* A confidential signal: counted, not readable here. Its
+							    row says so in the muted voice, with no source. */}
+							<td style={d.confidential ? { ...cell, color: t.muted } : cell}>
+								{d.confidential ? "—" : d.source}
+							</td>
 							<td style={cell}>{d.district}</td>
-							<td style={cell}>{d.narrative}</td>
+							<td style={d.confidential ? { ...cell, color: t.muted, fontStyle: "italic" } : cell}>
+								{d.narrative}
+							</td>
 						</tr>
 					))}
 				</tbody>

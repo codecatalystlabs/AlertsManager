@@ -25,9 +25,12 @@ const {
 	canOpen,
 	firstOpenPath,
 	areaLabel,
+	assignedDistricts,
 	signalActions,
 	canTakeStep,
 	feedActions,
+	seesConfidential,
+	canFlagConfidential,
 } = await import("./access.ts");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -142,7 +145,44 @@ check("EOC forwards POE", feedActions(eoc, "poe").forward, true);
 
 check("a district account names its district", areaLabel(district), "Kampala District");
 check("a region account names its region", areaLabel({ scope: "region", region: "Acholi" }), "Acholi region");
+check(
+	"a REOC names its region and its own districts",
+	areaLabel({ scope: "region", region: "Acholi", districts: ["Lira District", " ", "Oyam District"] }),
+	"Acholi region + Lira District, Oyam District"
+);
+check("a REOC may hold districts only", areaLabel({ scope: "region", districts: ["Lira District"] }), "Lira District");
+check("a REOC with neither says so", areaLabel({ scope: "region", region: " ", districts: [] }), "No region or districts assigned");
+check("districts never widen a district account", assignedDistricts({ scope: "district", districts: ["Lira District"] }).length, 0);
 check("a scoped account without an area says so", areaLabel({ scope: "district", district: " " }), "No district assigned");
 check("a national account covers the country", areaLabel(eoc), "All of Uganda");
+
+// --- Confidential signals: district roles only ------------------------------
+
+{
+	const holder = {
+		scope: "district",
+		district: "Mbale District",
+		permissions: [PERM.signalsView, PERM.signalsConfidentialView, PERM.signalsConfidentialFlag],
+	};
+	const viewer = { ...holder, permissions: [PERM.signalsView, PERM.signalsConfidentialView] };
+	check("a district holder sees confidential signals", seesConfidential(holder), true);
+	check("…and marks its own district's", canFlagConfidential(holder, "Mbale"), true);
+	check("…City/District twins count as one", canFlagConfidential(holder, "Mbale City"), true);
+	check("…never another district's", canFlagConfidential(holder, "Gulu District"), false);
+	check("…never a signal with no district", canFlagConfidential(holder, ""), false);
+	check("a view-only holder cannot mark", canFlagConfidential(viewer, "Mbale"), false);
+	check(
+		"the permission on a national role grants nothing",
+		seesConfidential({ ...holder, scope: "national" }),
+		false
+	);
+	check("…nor on a regional one", seesConfidential({ ...holder, scope: "region" }), false);
+	check(
+		"the built-in administrator never sees one",
+		seesConfidential({ isSuperAdmin: true, scope: "district", district: "Mbale" }),
+		false
+	);
+	check("a district account with no district sees none", seesConfidential({ ...holder, district: " " }), false);
+}
 
 console.log(`access.test.ts: ${passed} checks passed`);

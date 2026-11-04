@@ -10,7 +10,7 @@
  * None of this is a security check — the API enforces every rule again — it
  * only keeps the screens from offering what the server would refuse.
  */
-import { SCOPE_LABEL, type AccessSubject, type Scope } from "@/lib/access";
+import { PERM, SCOPE_LABEL, type AccessSubject, type Scope } from "@/lib/access";
 import type { AuditEntry, PermissionGroup, Role } from "@/lib/access-api";
 
 // ── Permission ticks ────────────────────────────────────────────────────────
@@ -79,6 +79,39 @@ export function neededBy(selected: readonly string[], code: string, requires: Re
 	return selected.filter((other) => other !== code && needs(other, code, requires));
 }
 
+/**
+ * What a district role holds by default that no other scope uses: seeing and
+ * marking its own district's confidential signals. On a national or regional
+ * role the two permissions grant nothing (the API checks the scope), so they
+ * belong ticked on a new district role and nowhere else.
+ */
+export const DISTRICT_ROLE_DEFAULTS: readonly string[] = [
+	PERM.signalsConfidentialView,
+	PERM.signalsConfidentialFlag,
+];
+
+/**
+ * The ticks of a NEW role after its scope is set to `scope`: the district
+ * defaults (and what they need) added when it becomes a district role and the
+ * administrator may grant them, removed when it stops being one. An edited
+ * role is left exactly as it is — changing a scope must never silently change
+ * what an existing role can do.
+ */
+export function applyScopeDefaults(
+	selected: readonly string[],
+	scope: Scope,
+	requires: RequiresMap,
+	mayGrant: (code: string) => boolean
+): string[] {
+	if (scope === "district") {
+		return DISTRICT_ROLE_DEFAULTS.filter(mayGrant).reduce<string[]>(
+			(acc, code) => togglePermission(acc, code, true, requires),
+			[...selected]
+		);
+	}
+	return selected.filter((code) => !DISTRICT_ROLE_DEFAULTS.includes(code));
+}
+
 // ── Who may hand out which role ─────────────────────────────────────────────
 
 /**
@@ -108,17 +141,32 @@ export function canonicalArea(name: string | null | undefined): string {
 /**
  * The picker option that names the same place as a stored value, so an edit
  * form preselects it even when the spellings differ ("Kampala" vs
- * "Kampala District"). Falls back to the stored value itself.
+ * "Kampala District"). An option spelled exactly as stored wins, so "Lira
+ * District" never re-opens as its twin "Lira City". Falls back to the stored
+ * value itself.
  */
 export function matchAreaOption(options: readonly string[], stored: string | null | undefined): string {
 	const want = canonicalArea(stored);
 	if (!want) return "";
-	return options.find((o) => canonicalArea(o) === want) ?? (stored ?? "").trim();
+	const exact = (stored ?? "").trim().toLowerCase();
+	return (
+		options.find((o) => o.trim().toLowerCase() === exact) ??
+		options.find((o) => canonicalArea(o) === want) ??
+		(stored ?? "").trim()
+	);
 }
 
-/** Whether an account's role needs an area it does not have. */
-export function missingArea(scope: Scope | undefined, region: string | null | undefined, district: string | null | undefined): boolean {
-	if (scope === "region") return !(region ?? "").trim();
+/**
+ * Whether an account's role needs an area it does not have. A region-scoped
+ * (REOC) account needs a region, districts, or both.
+ */
+export function missingArea(
+	scope: Scope | undefined,
+	region: string | null | undefined,
+	district: string | null | undefined,
+	districts?: readonly string[] | null
+): boolean {
+	if (scope === "region") return !(region ?? "").trim() && !(districts ?? []).some((d) => d.trim());
 	if (scope === "district") return !(district ?? "").trim();
 	return false;
 }
@@ -169,14 +217,14 @@ export function auditSentence(entry: Pick<AuditEntry, "action" | "table" | "reco
 
 	switch (entry.action) {
 		case "user_created": {
-			const area = str(d.district) || str(d.region);
+			const area = str(d.district) || [str(d.region), str(d.districts)].filter(Boolean).join(" + ");
 			return { text: `created account ${who} with role ${str(d.role) || "—"}${area ? ` (${area})` : ""}`, details: [] };
 		}
 		case "user_updated": {
 			const parts: string[] = [];
 			const roleChange = changes.role as Change | undefined;
 			if (roleChange) parts.push(`changed ${who}'s role from ${roleChange.from || "no role"} to ${roleChange.to || "no role"}`);
-			for (const area of ["district", "region"] as const) {
+			for (const area of ["district", "region", "districts"] as const) {
 				const c = changes[area] as Change | undefined;
 				if (!c) continue;
 				parts.push(c.to ? `set ${who}'s ${area} to ${c.to}` : `cleared ${who}'s ${area}`);

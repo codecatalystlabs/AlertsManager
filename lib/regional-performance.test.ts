@@ -37,6 +37,7 @@ const {
 	performanceColumns,
 	performanceDistrictName,
 	performanceDistrictOptions,
+	areaDistrictOptions,
 	regionalReportFileName,
 	regionalTableRows,
 	sortPerformanceRows,
@@ -70,6 +71,15 @@ assert.deepEqual(
 	performanceDistrictOptions(units, regions, ["bugisu"]).map((o) => o.name),
 	["Mbale"]
 );
+
+// A REOC is offered its region's districts plus its own, and never the whole
+// country when it has neither.
+assert.deepEqual(
+	areaDistrictOptions(units, regions, "Bugisu", ["Gulu City", "Mbale District"]).map((o) => o.name),
+	["Gulu", "Mbale"]
+);
+assert.deepEqual(areaDistrictOptions(units, regions, "", ["Agago District"]).map((o) => o.name), ["Agago"]);
+assert.deepEqual(areaDistrictOptions(units, regions, "", []), []);
 
 // Columns: the district table labels by district, then region, then the funnel.
 assert.deepEqual(

@@ -34,6 +34,8 @@ export interface ManagedUser {
 	level: string;
 	district: string | null;
 	region: string | null;
+	/** Districts a region-scoped (REOC) account covers on top of its region. */
+	districts: string[];
 	isActive: boolean;
 	lastLoginAt: string | null;
 	createdAt: string;
@@ -120,6 +122,8 @@ export interface UserInput {
 	roleId: number | null;
 	region?: string | null;
 	district?: string | null;
+	/** A region-scoped role's extra districts (region, districts or both). */
+	districts?: string[] | null;
 }
 
 export interface RoleInput {

@@ -128,6 +128,19 @@ export interface ApiAlert {
 	 * (6767 / eCHIS / PoE). Null for a signal logged directly.
 	 */
 	forwardedAt?: string | null;
+	/**
+	 * Confidential: visible only to accounts of its own district (lib/access.ts
+	 * seesConfidential). Changed only through POST /alerts/:id/confidential.
+	 */
+	isConfidential?: boolean;
+	confidentialAt?: string | null;
+	confidentialBy?: string | null;
+	/**
+	 * A locked placeholder: a confidential signal outside the viewer's reach.
+	 * It carries only its id, dates, district and pipeline position, keeps its
+	 * place in every count, and cannot be opened.
+	 */
+	restricted?: boolean;
 	createdAt?: string;
 	updatedAt?: string;
 }
@@ -360,6 +373,10 @@ export function normalizeAlertFromApi(raw: unknown): ApiAlert {
 		region: str(body.region),
 		caseCode: str(body.caseCode ?? body.case_code),
 		forwardedAt: str(body.forwardedAt ?? body.forwarded_at) ?? null,
+		isConfidential: bool(body.isConfidential ?? body.is_confidential),
+		confidentialAt: str(body.confidentialAt ?? body.confidential_at) ?? null,
+		confidentialBy: str(body.confidentialBy ?? body.confidential_by) ?? null,
+		restricted: bool(body.restricted),
 		createdAt: str(body.createdAt ?? body.created_at),
 		updatedAt: str(body.updatedAt ?? body.updated_at),
 	};

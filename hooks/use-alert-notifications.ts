@@ -7,6 +7,7 @@ import type { Alert } from "@/lib/auth";
 import { useIsAuthenticated } from "@/hooks/use-auth-status";
 import { toast } from "@/hooks/use-toast";
 import { playNotificationSound } from "@/lib/notification-sound";
+import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
 
 const SOUND_PREF_KEY = "alert_notif_sound";
 
@@ -15,7 +16,15 @@ export interface AlertNotification {
 	caseName: string;
 	district: string;
 	createdAt?: string;
+	/**
+	 * A confidential signal outside the viewer's district: the bell names its
+	 * district and code, never the case.
+	 */
+	restricted?: boolean;
 }
+
+/** What the bell and the toast call a signal the viewer may not read. */
+const LOCKED_CASE_NAME = "Confidential signal";
 
 /** How often we check the server for newly-arrived alerts. */
 const POLL_MS = 30_000;
@@ -83,12 +92,25 @@ export function useAlertNotifications() {
 	);
 
 	useEffect(() => {
-		const rows = (data?.data ?? []) as Alert[];
+		const rows = (data?.data ?? []) as (Alert & ConfidentialFlags)[];
 		const ids = rows
 			.map((r) => Number(r.id))
 			.filter((n) => Number.isFinite(n));
 		if (ids.length === 0) return;
 		const maxId = Math.max(...ids);
+
+		// A signal marked confidential after the bell listed it: lock the entry
+		// already on screen too, rather than keep showing its case name.
+		const nowLocked = new Set(rows.filter((r) => isRestricted(r)).map((r) => Number(r.id)));
+		if (nowLocked.size > 0) {
+			setNotifications((prev) =>
+				prev.some((n) => nowLocked.has(n.id) && !n.restricted)
+					? prev.map((n) =>
+							nowLocked.has(n.id) ? { ...n, caseName: LOCKED_CASE_NAME, restricted: true } : n
+						)
+					: prev
+			);
+		}
 
 		// First poll: seed the baseline silently so we don't toast the backlog.
 		if (baselineRef.current === null) {
@@ -102,9 +124,12 @@ export function useAlertNotifications() {
 			.filter((r) => Number(r.id) > baseline)
 			.map((r) => ({
 				id: Number(r.id),
-				caseName: r.alertCaseName?.trim() || "Unknown case",
+				caseName: isRestricted(r)
+					? LOCKED_CASE_NAME
+					: r.alertCaseName?.trim() || "Unknown case",
 				district: r.alertCaseDistrict?.trim() || "—",
 				createdAt: r.createdAt,
+				restricted: isRestricted(r),
 			}));
 		if (fresh.length === 0) return;
 

@@ -39,7 +39,7 @@ import {
 } from "@/components/filters/date-range-filter";
 import { ErrorAlert } from "@/components/dashboard";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDistrictScoped, isRegionScoped } from "@/lib/access";
+import { areaLabel, assignedDistricts, isDistrictScoped, isRegionScoped } from "@/lib/access";
 import { describeDateRange, resolveDateRangePreset, toLocalISODate } from "@/lib/date-range-presets";
 import {
 	fetchDistrictUnits,
@@ -60,6 +60,7 @@ import {
 	performanceColumns,
 	performanceDistrictName,
 	performanceDistrictOptions,
+	areaDistrictOptions,
 	performanceReportTitle,
 	regionalTableRows,
 	sortPerformanceRows,
@@ -139,6 +140,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 	const scopedToRegion = !scopedToDistrict && isRegionScoped(user);
 	const assignedDistrict = user?.district?.trim() || "";
 	const assignedRegion = user?.region?.trim() || "";
+	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
 
 	const { data: regionUnits } = useSWR("region-options", fetchRegions);
 	const { data: districtUnits } = useSWR("district-units", fetchDistrictUnits);
@@ -152,13 +154,14 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 			.map((r) => r.name);
 	}, [regionUnits, districtUnits]);
 
-	const districtRegions = useMemo(
-		() => (scopedToRegion ? [assignedRegion] : filters.regions),
-		[scopedToRegion, assignedRegion, filters.regions]
-	);
+	// A REOC picks among its region's districts and its own; everyone else
+	// among the districts of the chosen regions.
 	const districtOptions = useMemo(
-		() => performanceDistrictOptions(districtUnits ?? [], regionUnits ?? [], districtRegions),
-		[districtUnits, regionUnits, districtRegions]
+		() =>
+			scopedToRegion
+				? areaDistrictOptions(districtUnits ?? [], regionUnits ?? [], assignedRegion, extraDistricts)
+				: performanceDistrictOptions(districtUnits ?? [], regionUnits ?? [], filters.regions),
+		[districtUnits, regionUnits, scopedToRegion, assignedRegion, extraDistricts, filters.regions]
 	);
 
 	// Divisions only mean something inside one district.
@@ -304,15 +307,15 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 						</div>
 
 						{scopedToDistrict || scopedToRegion ? (
-							<FilterField label={scopedToDistrict ? "District" : "Region"}>
+							<FilterField label={scopedToDistrict ? "District" : "Area"}>
 								<div
-									className="flex h-8 items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs font-medium"
-									title={`You can only see data for your assigned ${scopedToDistrict ? "district" : "region"}`}
+									className="flex h-8 max-w-[260px] items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs font-medium"
+									title={`You can only see data for your assigned ${scopedToDistrict ? "district" : `area: ${areaLabel(user)}`}`}
 								>
-									<MapPin className="h-3.5 w-3.5 text-uganda-red" />
-									{scopedToDistrict
-										? assignedDistrict || "No district assigned"
-										: assignedRegion || "No region assigned"}
+									<MapPin className="h-3.5 w-3.5 shrink-0 text-uganda-red" />
+									<span className="truncate">
+										{scopedToDistrict ? assignedDistrict || "No district assigned" : areaLabel(user)}
+									</span>
 								</div>
 							</FilterField>
 						) : (

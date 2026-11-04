@@ -399,8 +399,17 @@ function renderNarratives(ctx: Ctx, slide: PptxSlide, s: Extract<DeckSlide, { ty
 	const L = narrativesLayout(style, s);
 	const head = (v: string) => ({ text: v, options: { bold: true, color: hx(t.onAccent), fill: { color: hx(t.accent) }, valign: "middle" } });
 	const body = (v: string) => ({ text: v, options: { color: hx(t.ink), fill: { color: hx(t.surface) } } });
+	// A confidential signal: counted, not readable — muted, italic, no source.
+	const locked = (v: string) => ({ text: v, options: { color: hx(t.muted), italic: true, fill: { color: hx(t.surface) } } });
 	slide.addTable(
-		[[head("Source"), head("District"), head("Narrative")], ...s.rows.map((d) => [body(d.source), body(d.district), body(d.narrative)])],
+		[
+			[head("Source"), head("District"), head("Narrative")],
+			...s.rows.map((d) =>
+				d.confidential
+					? [locked("—"), body(d.district), locked(d.narrative)]
+					: [body(d.source), body(d.district), body(d.narrative)]
+			),
+		],
 		{
 			x: L.box.x,
 			y: L.box.y,

@@ -23,6 +23,8 @@ import type { GeoInsights } from "@/lib/fetch-geo";
 import { formatTrend, type Trend, type TrendText } from "@/lib/geo-map-analytics";
 import type { Alert } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
+import { LockedSignalLabel } from "@/components/confidential-rows";
 
 export interface InsightChildRow {
 	uid: string;
@@ -604,7 +606,23 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 						{insights.recent.length > 0 && (
 							<Section title="Latest signals">
 								<ul className="divide-y rounded-md border">
-									{insights.recent.map((a) => (
+									{insights.recent.map((a) =>
+										isRestricted(a as typeof a & ConfidentialFlags) ? (
+											// A confidential signal outside the viewer's district:
+											// where and when, never what — and it does not open.
+											<li key={a.id} className="flex flex-col gap-0.5 px-2 py-1.5 text-muted-foreground">
+												<span className="flex items-center justify-between gap-2 text-xs">
+													<LockedSignalLabel id={a.id} district={a.alertCaseDistrict} />
+												</span>
+												<span className="flex items-center justify-between gap-2 text-[10px]">
+													<span className="truncate">{a.alertCaseDistrict || "—"}</span>
+													<span className="flex shrink-0 items-center gap-1">
+														<Clock className="h-2.5 w-2.5" />
+														{formatTimeAgo(a.date, "—")}
+													</span>
+												</span>
+											</li>
+										) : (
 										<li key={a.id}>
 											<button
 												type="button"
@@ -633,7 +651,8 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 												<span className="text-[10px] text-gray-600">{deriveAlertOutcome(a)}</span>
 											</button>
 										</li>
-									))}
+										)
+									)}
 								</ul>
 							</Section>
 						)}

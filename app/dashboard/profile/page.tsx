@@ -613,7 +613,7 @@ function YourAccessCard({ user }: { user: User }) {
 					</div>
 					<div>
 						<p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-							{isDistrictScoped(user) ? "District" : isRegionScoped(user) ? "Region" : "Area"}
+							{isDistrictScoped(user) ? "District" : "Area"}
 						</p>
 						<p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-900">
 							<MapPin className="h-3.5 w-3.5 text-uganda-red" />

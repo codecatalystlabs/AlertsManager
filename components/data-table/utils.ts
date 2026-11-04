@@ -1,5 +1,6 @@
 import type { Column, Row } from "@tanstack/react-table"
 
+import { CONFIDENTIAL_RESTRICTED_VALUE, CONFIDENTIAL_STAMP } from "@/lib/confidential"
 import { toDateTime } from "./filters"
 
 /** Synthetic columns the table adds itself (selection, expander, row number). */
@@ -91,7 +92,31 @@ export function cssSafe(id: string): string {
 export interface ExportMatrix {
   headers: string[]
   body: unknown[][]
+  /**
+   * Set when the rows hold a confidential signal the exporter can read: the
+   * file is then stamped (first line / first row, and the file name).
+   */
+  stamp?: string
 }
+
+/**
+ * Confidential rows (lib/confidential.ts). A LOCKED row is a confidential
+ * signal's placeholder — `restricted` on a signal, `confidential` on a feed,
+ * lab or report row — that the viewer cannot open; a VISIBLE one is a
+ * confidential signal they can.
+ */
+type ConfidentialState = "locked" | "visible" | null
+function confidentialState(original: unknown): ConfidentialState {
+  const o = original as { restricted?: unknown; confidential?: unknown; isConfidential?: unknown } | null
+  if (!o || typeof o !== "object") return null
+  if (o.restricted === true || o.confidential === true) return "locked"
+  if (o.isConfidential === true) return "visible"
+  return null
+}
+
+/** What a locked row still exports, by column id: its id, when and where. */
+const LOCKED_KEEP_IDS = new Set(["id", "date", "alertCaseDistrict", "district", "eventDate", "forwardedToDistrict"])
+const LOCKED_VALUE = CONFIDENTIAL_RESTRICTED_VALUE
 
 export function buildExportMatrix<TData>(
   rows: Row<TData>[],
@@ -100,16 +125,28 @@ export function buildExportMatrix<TData>(
   const exportable = columns.filter(
     (c) => isDataColumn(c) && c.columnDef.meta?.exportable !== false
   )
+  const list = rows.filter((r) => !r.getIsGrouped())
+  const states = list.map((r) => confidentialState(r.original))
+  const anyConfidential = states.some(Boolean)
+  const keep = (c: Column<TData, unknown>) =>
+    c.columnDef.meta?.keepWhenLocked === true || LOCKED_KEEP_IDS.has(c.id)
   return {
-    headers: exportable.map((c) => getColumnLabel(c)),
-    body: rows
-      .filter((r) => !r.getIsGrouped())
-      .map((r) =>
-        exportable.map((c) => {
-          const v = getExportValue(r, c)
-          return typeof v === "number" || typeof v === "boolean" ? v : stringifyValue(v)
-        })
-      ),
+    // A Confidential column is added only when the rows hold one, so an
+    // ordinary export is exactly the visible columns, as before.
+    headers: [...exportable.map((c) => getColumnLabel(c)), ...(anyConfidential ? ["Confidential"] : [])],
+    body: list.map((r, i) => {
+      const locked = states[i] === "locked"
+      const cells: unknown[] = exportable.map((c) => {
+        // A locked row's other cells stay empty: nothing about the signal was
+        // sent, and a derived value would state something untrue.
+        if (locked && !keep(c)) return ""
+        const v = getExportValue(r, c)
+        return typeof v === "number" || typeof v === "boolean" ? v : stringifyValue(v)
+      })
+      if (anyConfidential) cells.push(locked ? LOCKED_VALUE : states[i] === "visible" ? "Yes" : "")
+      return cells
+    }),
+    stamp: states.includes("visible") ? CONFIDENTIAL_STAMP : undefined,
   }
 }
 
@@ -162,10 +199,14 @@ export function downloadBlob(content: BlobPart, filename: string, type: string) 
 export type ExportFormat = "csv" | "xlsx" | "json"
 
 export async function exportMatrix(matrix: ExportMatrix, baseName: string, format: ExportFormat) {
-  const filename = `${baseName}_${localDateStamp()}`
+  // A file holding confidential details says so in its name, its first line
+  // and its first row — it travels further than the screen it came from.
+  const filename = `${matrix.stamp ? "CONFIDENTIAL_" : ""}${baseName}_${localDateStamp()}`
   if (format === "csv") {
     // BOM so Excel opens UTF-8 (district names, reporter names) correctly.
-    downloadBlob("﻿" + toCsv(matrix), `${filename}.csv`, "text/csv;charset=utf-8")
+    const csv = toCsv(matrix)
+    const body = matrix.stamp ? `${csvCell(matrix.stamp)}\r\n${csv}` : csv
+    downloadBlob("﻿" + body, `${filename}.csv`, "text/csv;charset=utf-8")
     return
   }
   if (format === "json") {
@@ -176,7 +217,11 @@ export async function exportMatrix(matrix: ExportMatrix, baseName: string, forma
   const safe = matrix.body.map((line) =>
     line.map((v) => (typeof v === "string" ? neutralizeFormula(v) : v))
   )
-  const sheet = XLSX.utils.aoa_to_sheet([matrix.headers, ...safe])
+  const sheet = XLSX.utils.aoa_to_sheet(
+    matrix.stamp ? [[matrix.stamp], matrix.headers, ...safe] : [matrix.headers, ...safe]
+  )
+  const stampSpan = Math.min(matrix.headers.length - 1, 7)
+  if (matrix.stamp && stampSpan > 0) sheet["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: stampSpan } }]
   sheet["!cols"] = matrix.headers.map((h, i) => ({
     wch: Math.min(
       60,

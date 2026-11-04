@@ -51,6 +51,8 @@ export async function fetchAlertHistory(
 
 /** Parsed detail bag (all optional — depends on the action). */
 export interface AlertHistoryDetail {
+	/** confidential_set: "creation" when the signal was marked as it was logged. */
+	at?: string;
 	/** data_cleanup: the rule a data migration applied, and each field it
 	 *  changed with its old and new value. */
 	rule?: string;
@@ -111,6 +113,17 @@ export interface AlertHistoryDetail {
 	request?: string;
 	/** ems_notified: the dispatched event type. */
 	event?: string;
+	/** lab_requested / lab_request_sent / lab_result_received: the request,
+	 *  where it went, and — once the lab answers — what it found. */
+	requestId?: string;
+	sample?: string;
+	tests?: string[];
+	lab?: string;
+	delivery?: string;
+	labReference?: string;
+	result?: string;
+	previousResult?: string;
+	details?: string;
 }
 
 /** Safely parse the JSON detail blob; returns {} on absent/invalid detail. */

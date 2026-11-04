@@ -14,11 +14,14 @@ import {
 	ShieldAlert,
 	MessageCircleReply,
 	Ambulance,
+	FlaskConical,
 	Pencil,
 	XCircle,
 	Trash2,
 	CircleDot,
 	type LucideIcon,
+	Lock,
+	LockOpen,
 } from "lucide-react";
 
 import {
@@ -28,6 +31,7 @@ import {
 	type AlertHistoryEvent,
 } from "@/lib/fetch-alert-history";
 import { cn } from "@/lib/utils";
+import { districtAccounts } from "@/lib/confidential";
 
 interface SignalTimelineProps {
 	/** Alert id; when undefined the timeline simply renders empty (no fetch). */
@@ -56,6 +60,21 @@ function styleFor(action: string, detail?: AlertHistoryDetail): ActionStyle {
 			return { label: "Reporter told", icon: MessageCircleReply, tone: "text-teal-600 border-teal-500 bg-teal-50" };
 		case "ems_notified":
 			return { label: "Sent to EMS", icon: Ambulance, tone: "text-violet-700 border-violet-600 bg-violet-50" };
+		// Neutral, like the Confidential badge: who may read the signal is not
+		// news about the signal itself.
+		case "confidential_set":
+			return { label: "Marked confidential", icon: Lock, tone: "text-foreground border-foreground/40 bg-muted" };
+		case "confidential_cleared":
+			return { label: "Confidential mark removed", icon: LockOpen, tone: "text-foreground border-foreground/40 bg-muted" };
+		case "lab_requested":
+			return { label: "Lab test requested", icon: FlaskConical, tone: "text-indigo-600 border-indigo-500 bg-indigo-50" };
+		case "lab_request_sent":
+			return { label: "Lab request received by the laboratory", icon: FlaskConical, tone: "text-indigo-600 border-indigo-500 bg-indigo-50" };
+		case "lab_result_received":
+			// Positive is the one result that changes what happens next.
+			return detail?.result === "Positive"
+				? { label: "Lab result: Positive", icon: FlaskConical, tone: "text-red-600 border-red-500 bg-red-50" }
+				: { label: `Lab result: ${detail?.result ?? "received"}`, icon: FlaskConical, tone: "text-emerald-600 border-emerald-500 bg-emerald-50" };
 		case "forwarded":
 			// Each feed's sync logs its new signals by itself; say so, and from
 			// which feed, rather than crediting a person with a forward nobody made.
@@ -159,6 +178,29 @@ function summarise(event: AlertHistoryEvent): string {
 			break;
 		case "ems_notified":
 			if (d.event) parts.push(String(d.event));
+			break;
+		case "confidential_set":
+			parts.push(`only ${districtAccounts(d.district)} can see it`);
+			if (d.at === "creation") parts.push("when it was logged");
+			break;
+		case "confidential_cleared":
+			parts.push("visible to national and regional accounts again");
+			break;
+		case "lab_requested":
+			if (Array.isArray(d.tests) && d.tests.length) parts.push(d.tests.join(", "));
+			if (d.sample) parts.push(String(d.sample));
+			if (d.lab) parts.push(`to ${d.lab}`);
+			// Recorded but not delivered: the entry must not read as sent.
+			if (d.delivery && d.delivery !== "sent") parts.push("not delivered yet — see Lab Requests → Failed");
+			break;
+		case "lab_request_sent":
+			if (d.lab) parts.push(String(d.lab));
+			if (d.labReference) parts.push(`lab ref ${d.labReference}`);
+			break;
+		case "lab_result_received":
+			if (d.lab) parts.push(String(d.lab));
+			if (d.previousResult) parts.push(`corrects ${d.previousResult}`);
+			if (d.details) parts.push(`“${d.details}”`);
 			break;
 		case "verification_pending":
 			// The reason IS the entry — there is no outcome to lead with.

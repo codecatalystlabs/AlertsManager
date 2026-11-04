@@ -136,6 +136,12 @@ const ECHIS_DOMAIN_COLUMNS: ColumnDef<EchisAlertRow>[] = [
 /** The VHT's name and phone: contact details, off by default (lib/table-columns.ts). */
 const ECHIS_HIDDEN_COLUMNS = ["vhtName"];
 
+/**
+ * What the record behind a confidential signal still shows outside its
+ * district (Status — where it was forwarded — is always kept).
+ */
+const LOCKED_KEEP = ["date", "district"] as const;
+
 type EchisAlertsTableProps = Omit<
 	NdwSignalsTableProps<EchisAlertRow>,
 	"domainColumns" | "trailingColumns" | "hiddenColumns" | "feed" | "noun"
@@ -147,6 +153,8 @@ export const EchisAlertsTable = memo<EchisAlertsTableProps>((props) => (
 		noun="signals"
 		domainColumns={ECHIS_DOMAIN_COLUMNS}
 		hiddenColumns={ECHIS_HIDDEN_COLUMNS}
+		lockedKeep={LOCKED_KEEP}
+		lockedTextColumn="signalReported"
 		{...props}
 	/>
 ));

@@ -17,6 +17,15 @@ import { DashboardRangePicker } from "./dashboard-range-picker";
 import { DashboardDistrictPicker } from "./dashboard-district-picker";
 import { DashboardDivisionPicker } from "./dashboard-division-picker";
 import { DashboardRegionPicker } from "./dashboard-region-picker";
+import { areaLabel } from "@/lib/access";
+
+/** A REOC's area in a few words: "Acholi", "Acholi + 2 districts", "Lira District". */
+function reocChip(region: string | undefined, districts: readonly string[]): string {
+	const more = (n: number) => `${n} ${n === 1 ? "district" : "districts"}`;
+	if (region) return districts.length ? `${region} + ${more(districts.length)}` : region;
+	if (districts.length === 1) return districts[0];
+	return districts.length ? more(districts.length) : "No region or districts assigned";
+}
 
 interface DashboardScopeBarProps {
 	title: string;
@@ -69,6 +78,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 			assignedDistrict,
 			scopedToRegion,
 			assignedRegion,
+			assignedDistricts,
 			scopeLabel,
 		} = scope;
 
@@ -134,16 +144,17 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 						<>
 							<div
 								className="flex h-8 items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 text-xs font-medium text-gray-700"
-								title="You can only see data for your assigned region"
+								title={`You can only see data for your assigned area: ${areaLabel(scope.user)}`}
 							>
 								<MapPin className="h-3.5 w-3.5 text-uganda-red" />
-								<span>{assignedRegion || "No region assigned"}</span>
+								<span>{reocChip(assignedRegion, assignedDistricts)}</span>
 							</div>
 							<DashboardDistrictPicker
 								value={district}
 								onChange={setDistrict}
 								disabled={loading}
 								region={assignedRegion || "all"}
+								extraDistricts={assignedDistricts}
 							/>
 						</>
 					) : (

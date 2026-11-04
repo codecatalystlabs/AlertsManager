@@ -18,6 +18,9 @@ const ALERTS_KEY_ROOTS = new Set([
 	// assessment moves a signal between, so a stale strip reads as the signal
 	// never having moved.
 	"pipeline",
+	// A signal's timeline: marking it confidential (or any lifecycle step)
+	// adds an event the open details dialog should show at once.
+	"alert-history",
 ]);
 
 function isAlertsKey(key: unknown): boolean {

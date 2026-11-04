@@ -46,28 +46,43 @@ export function RoleBadge({ role, legacyLevel }: { role: RoleRef | null; legacyL
 	);
 }
 
-/** Where an account works: its district, its region, or the whole country. */
-export function AreaCell({ user }: { user: Pick<ManagedUser, "role" | "region" | "district"> }) {
+/**
+ * Where an account works: its district, its region and/or districts (REOC),
+ * or the whole country. A REOC's extra districts collapse to "+N districts",
+ * named in full on hover.
+ */
+export function AreaCell({ user }: { user: Pick<ManagedUser, "role" | "region" | "district" | "districts"> }) {
 	const scope: Scope | undefined = user.role?.scope;
 	if (!user.role) return <span className="text-xs text-muted-foreground">—</span>;
-	if (missingArea(scope, user.region, user.district)) {
+	if (missingArea(scope, user.region, user.district, user.districts)) {
 		return (
 			<Badge
 				variant="outline"
 				className="gap-1 whitespace-nowrap border-warning/40 bg-warning/10 text-warning"
-				title="The role is limited to one area but none is assigned, so this account sees nothing."
+				title="The role is limited to an area but none is assigned, so this account sees nothing."
 			>
 				<TriangleAlert className="h-3 w-3" />
-				{scope === "district" ? "No district" : "No region"}
+				{scope === "district" ? "No district" : "No region or districts"}
 			</Badge>
 		);
 	}
 	if (scope === "district" || scope === "region") {
-		const place = scope === "district" ? user.district : `${user.region} region`;
+		const districts = scope === "region" ? (user.districts ?? []) : [];
+		const region = scope === "region" ? user.region?.trim() : "";
+		const place = scope === "district" ? user.district : region ? `${region} region` : districts[0];
+		const more = region ? districts.length : districts.length - 1;
 		return (
-			<span className="inline-flex items-center gap-1 whitespace-nowrap text-xs">
+			<span
+				className="inline-flex items-center gap-1 whitespace-nowrap text-xs"
+				title={districts.length ? `${region ? `${region} region + ` : ""}${districts.join(", ")}` : undefined}
+			>
 				<MapPin className="h-3 w-3 text-uganda-red" />
 				{place}
+				{more > 0 && (
+					<Badge variant="secondary" className="rounded-sm px-1 text-[10px] font-normal">
+						+{more} {more === 1 ? "district" : "districts"}
+					</Badge>
+				)}
 			</span>
 		);
 	}

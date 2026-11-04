@@ -18,6 +18,8 @@ import { RISK_BADGE_CLASS, riskLabel, normalizeRiskLevel } from "@/lib/alert-ris
 import { cn } from "@/lib/utils";
 import { alertResponse } from "@/constants";
 import type { Alert } from "@/lib/auth";
+import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
+import { LockedSignalLabel } from "@/components/confidential-rows";
 
 /** The cell the user clicked: one (likelihood, impact) pair. */
 export interface RiskMatrixCellTarget {
@@ -149,6 +151,26 @@ export function RiskMatrixCellDialog({ target, scope, onClose }: Props) {
 									<tbody>
 										{alerts.map((a) => {
 											const level = normalizeRiskLevel(a.riskLevel);
+											// A confidential event outside the viewer's district: it
+											// counts in the cell, but only its date and district show
+											// and it never opens.
+											if (isRestricted(a as Alert & ConfidentialFlags)) {
+												return (
+													<tr key={a.id} className="border-t text-muted-foreground">
+														<td className="whitespace-nowrap px-3 py-2">
+															{formatDay(a.date)}
+														</td>
+														<td className="px-3 py-2">
+															<LockedSignalLabel id={a.id} district={a.alertCaseDistrict} />
+														</td>
+														<td className="max-w-[160px] truncate px-3 py-2">
+															{a.alertCaseDistrict || "—"}
+														</td>
+														<td className="px-3 py-2" />
+														<td className="px-3 py-2" />
+													</tr>
+												);
+											}
 											return (
 												<tr
 													key={a.id}

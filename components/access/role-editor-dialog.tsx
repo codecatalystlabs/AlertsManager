@@ -18,7 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { type Scope } from "@/lib/access";
-import { neededBy, requiresMap, toggleGroup, togglePermission } from "@/lib/access-admin";
+import { applyScopeDefaults, neededBy, requiresMap, toggleGroup, togglePermission } from "@/lib/access-admin";
 import {
 	AccessApiError,
 	createRole,
@@ -32,7 +32,11 @@ import { FieldError } from "@/components/access/access-bits";
 
 const SCOPES: { value: Scope; label: string; hint: string }[] = [
 	{ value: "national", label: "National", hint: "Sees all of Uganda." },
-	{ value: "region", label: "One region", hint: "Sees one region; the region is chosen on each account." },
+	{
+		value: "region",
+		label: "Region + districts",
+		hint: "Sees a region and/or a set of districts; both are chosen on each account.",
+	},
 	{ value: "district", label: "One district", hint: "Sees one district; the district is chosen on each account." },
 ];
 
@@ -202,7 +206,16 @@ export function RoleEditorDialog({ open, onOpenChange, draft, groups, readOnly, 
 						<Label className="text-xs">Sees</Label>
 						<RadioGroup
 							value={scope}
-							onValueChange={(v) => setScope(v as Scope)}
+							onValueChange={(v) => {
+								const next = v as Scope;
+								setScope(next);
+								// A NEW district role starts able to see and mark its
+								// district's confidential signals; an edited role keeps
+								// exactly the permissions it has.
+								if (!draft.role) {
+									setSelected((cur) => applyScopeDefaults(cur, next, requires, mayGrant));
+								}
+							}}
 							className="gap-1.5"
 							disabled={locked}
 						>
