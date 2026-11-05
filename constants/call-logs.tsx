@@ -1,6 +1,6 @@
 import { canTakeStep, type SignalActions } from "@/lib/access";
 import { lockRestrictedColumns } from "@/components/confidential";
-import { isPeopleOnly, isRestricted, restrictedHint } from "@/lib/confidential";
+import { isRestricted, RESTRICTED_HINT } from "@/lib/confidential";
 import { altCode } from "@/lib/alt-code";
 import { type ColumnDef } from "@tanstack/react-table";
 import { AlertLog } from "@/hooks/use-call-logs-data";
@@ -886,7 +886,7 @@ function NextStepButton({
 		return (
 			<span
 				className="whitespace-nowrap text-xs text-muted-foreground"
-				title={restrictedHint(alert.alertCaseDistrict, isPeopleOnly(alert))}
+				title={RESTRICTED_HINT}
 			>
 				{waiting}
 			</span>

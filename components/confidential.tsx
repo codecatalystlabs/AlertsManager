@@ -4,8 +4,6 @@ import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useCurrentUser } from "@/hooks/use-current-user";
-import { lockedByPeopleList } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import {
 	CONFIDENTIAL_LABEL,
@@ -15,7 +13,7 @@ import {
 	isInConfidentialDistrict,
 	isPeopleOnly,
 	isRestricted,
-	restrictedHint,
+	RESTRICTED_HINT,
 } from "@/lib/confidential";
 
 /**
@@ -70,9 +68,8 @@ export function ConfidentialBadge({
 	interactive?: boolean;
 	className?: string;
 }) {
-	const user = useCurrentUser();
 	const hint = restricted
-		? restrictedHint(district, lockedByPeopleList(user, district))
+		? RESTRICTED_HINT
 		: confidentialHint(district, peopleOnly, districtWide);
 	if (!interactive) {
 		return (
@@ -104,9 +101,8 @@ export function ConfidentialBadge({
  * What a locked row shows where its actions menu would be: a lock, not a menu
  * of things the API would refuse.
  */
-export function LockedRowMark({ district }: { district?: string | null }) {
-	const user = useCurrentUser();
-	const hint = restrictedHint(district, lockedByPeopleList(user, district));
+export function LockedRowMark(_props: { district?: string | null }) {
+	const hint = RESTRICTED_HINT;
 	return (
 		<HintTooltip hint={hint}>
 			<span

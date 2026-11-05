@@ -32,7 +32,6 @@ const {
 	seesConfidential,
 	canManageConfidentialDistricts,
 	canFlagConfidential,
-	lockedByPeopleList,
 } = await import("./access.ts");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -173,9 +172,6 @@ check("a national account covers the country", areaLabel(eoc), "All of Uganda");
 	check("…never another district's", canFlagConfidential(holder, "Gulu District"), false);
 	check("…never a signal with no district", canFlagConfidential(holder, ""), false);
 	check("a view-only holder cannot mark", canFlagConfidential(viewer, "Mbale"), false);
-	check("a lock in a holder's own district is a people list", lockedByPeopleList(viewer, "Mbale City"), true);
-	check("…a lock elsewhere is the district rule", lockedByPeopleList(viewer, "Gulu District"), false);
-	check("…and an outsider is never told about lists", lockedByPeopleList({ ...holder, scope: "national" }, "Mbale"), false);
 	check(
 		"the permission on a national role grants nothing",
 		seesConfidential({ ...holder, scope: "national" }),

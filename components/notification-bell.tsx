@@ -4,8 +4,7 @@ import { altCode } from "@/lib/alt-code";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Lock, Siren, Volume2, VolumeX } from "lucide-react";
-import { restrictedHint } from "@/lib/confidential";
-import { lockedByPeopleList } from "@/lib/access";
+import { RESTRICTED_HINT } from "@/lib/confidential";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
@@ -43,7 +42,6 @@ export function NotificationBell() {
 
 function SignalNotificationBell() {
 	const router = useRouter();
-	const user = useCurrentUser();
 	const {
 		notifications,
 		unseenCount,
@@ -149,14 +147,7 @@ function SignalNotificationBell() {
 										<span className="min-w-0 flex-1">
 											<span
 												className={`block truncate text-sm font-medium${n.restricted ? " text-muted-foreground" : ""}`}
-												title={
-													n.restricted
-														? restrictedHint(
-																n.district !== "—" ? n.district : null,
-																lockedByPeopleList(user, n.district)
-															)
-														: undefined
-												}
+												title={n.restricted ? RESTRICTED_HINT : undefined}
 											>
 												{n.restricted && (
 													<Lock className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden />

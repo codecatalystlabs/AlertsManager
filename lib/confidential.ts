@@ -10,13 +10,17 @@
  *
  * Inside the district a signal can be narrowed further, to named people
  * ("Only these people", alertsMIS services/confidential_people.go). A
- * colleague left off the list gets the same placeholder, flagged
- * `confidentialPeopleOnly` so the lock can say why.
+ * colleague left off the list gets the same placeholder.
  *
  * A whole DISTRICT can be confidential too (alertsMIS
  * services/confidential_districts.go): only the accounts on its list open its
- * signals. Everyone else gets the same placeholder, worded the same — it does
- * not say the district is marked. A signal a listed viewer opens is flagged
+ * signals. Everyone else gets the same placeholder.
+ *
+ * Every locked row is worded the same, NEUTRALLY: it never says who can open
+ * it or why it is locked (the district rule, a people list or a confidential
+ * district) — naming "the district's accounts" was untrue once national
+ * accounts could be on a district's list, and the reason itself is not the
+ * viewer's to know. A signal a listed viewer opens is flagged
  * `confidentialDistrict`, so it carries the badge and documents are stamped.
  *
  * This module only names the two states and the words used for them, so
@@ -84,15 +88,11 @@ export function districtAccounts(district?: string | null): string {
 }
 
 /**
- * What a locked row says. `peopleOnly` is set only for a colleague of the
- * signal's own district left off its list: nobody outside the district is told
- * whether a list exists.
+ * What every locked row says, whoever is looking and whatever locked it. It
+ * names nobody and no reason (see the module note).
  */
-export function restrictedHint(district?: string | null, peopleOnly = false): string {
-	return peopleOnly
-		? `Confidential signal. Only selected ${districtAccounts(district)} can open it. It still counts in every total.`
-		: `Confidential signal. Only ${districtAccounts(district)} can open it. It still counts in every total.`;
-}
+export const RESTRICTED_HINT =
+	"Confidential signal. Only the people allowed to see it can open it. It still counts in every total.";
 
 /**
  * What the badge says to someone who can see it. `districtWide`: the signal's
@@ -147,7 +147,7 @@ export function viewerSentence(names: string[], max = 3): string {
 }
 
 /** The locked line feed screens show in place of a record's content. */
-export const LOCKED_FEED_TEXT = "Linked to a confidential signal: details are visible only in its district.";
+export const LOCKED_FEED_TEXT = "Confidential: details are visible only to the people allowed to see them.";
 
 /**
  * The stamp every document produced from a confidential signal carries

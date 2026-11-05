@@ -189,7 +189,7 @@ export function SubcountyAlertsDialog({
 										swr.data.total > alerts.length
 											? ` — showing the ${alerts.length.toLocaleString()} most recent`
 											: ""
-									}. Click a row for full details; confidential signals cannot be opened outside their district.`
+									}. Click a row for full details; locked confidential signals cannot be opened.`
 								: "Signals behind this area's count on the map."}
 						</DialogDescription>
 					</DialogHeader>
