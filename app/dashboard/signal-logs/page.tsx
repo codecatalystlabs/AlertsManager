@@ -58,6 +58,21 @@ import {
 	registerViewStage,
 } from "@/lib/register-view";
 
+/**
+ * What an empty list says. A work queue that empties is finished work, so it
+ * names the queue; "in this view" keeps it true when a date range or the
+ * filter bar is what emptied it.
+ */
+function emptyListMessage(stage: string | null | undefined): string {
+	if (stage === STAGE_FEEDBACK) return "No reporter feedback due in this view.";
+	const label = stageLabel(stage);
+	if (label && isQueueStage(stage) && label.toLowerCase().startsWith("awaiting")) {
+		return `No signals ${label.toLowerCase()} in this view.`;
+	}
+	return "No signals in this view.";
+}
+
+
 const AlertDetailsDialog = dynamic(
 	() =>
 		import("@/components/alert-details-dialog").then((m) => ({
@@ -236,7 +251,11 @@ export default function CallLogsPage(): React.JSX.Element {
 		(confidential: ConfidentialFilter) => setFilters({ confidential }),
 		[setFilters]
 	);
-	const { toggle: toggleConfidential, dialog: confidentialDialog } = useConfidentialMark(
+	const {
+		toggle: toggleConfidential,
+		chooseViewers,
+		dialog: confidentialDialog,
+	} = useConfidentialMark(
 		(updated) => {
 			// Keep an open details dialog in step with the new mark.
 			if (selectedAlert && selectedAlert.id === updated.id) {
@@ -474,6 +493,7 @@ export default function CallLogsPage(): React.JSX.Element {
 
 			<div ref={tableSectionRef}>
 				<CallLogsTable
+					emptyMessage={emptyListMessage(viewStage)}
 					alerts={filteredAlerts}
 					totalCount={pagination.total}
 					page={pagination.page}
@@ -499,6 +519,7 @@ export default function CallLogsPage(): React.JSX.Element {
 					onDeleteAlert={handleDeleteAlert}
 					onRequestLab={handleRequestLab}
 					onToggleConfidential={toggleConfidential}
+					onChooseViewers={chooseViewers}
 				/>
 			</div>
 			{confidentialDialog}

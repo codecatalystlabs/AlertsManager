@@ -75,7 +75,7 @@ export function UserMenu() {
 					<p className="truncate text-sm font-semibold text-gray-900">
 						{displayName}
 					</p>
-					<p className="truncate text-xs font-normal text-gray-500">
+					<p className="truncate text-xs font-normal text-muted-foreground">
 						{email}
 					</p>
 				</DropdownMenuLabel>

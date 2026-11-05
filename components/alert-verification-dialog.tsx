@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { altCode } from "@/lib/alt-code";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import {
+	ChoiceGroup,
+	Field,
+	FieldGroup,
+	FormFooter,
+	RequiredLegend,
+	type ChoiceOption,
+} from "@/components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -15,9 +22,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
@@ -28,7 +35,6 @@ import {
 	Loader2,
 	MapPin,
 	ShieldQuestion,
-	Trash2,
 	TruckIcon,
 } from "lucide-react";
 import { AuthService } from "@/lib/auth";
@@ -211,7 +217,7 @@ export function AlertVerificationDialog({
 				err instanceof Error ? err.message : "Failed to generate token";
 			setError(message);
 			toast({
-				title: "⚠️ Could not open verification",
+				title: "Could not open verification",
 				description: message,
 				variant: "destructive",
 				duration: 5000,
@@ -258,8 +264,14 @@ export function AlertVerificationDialog({
 	// must not block recording it. A DISCARD is the exception: it ends the
 	// signal's life, and the reason is what makes a register full of
 	// duplicates distinguishable from one full of hoaxes.
+	// `!success`: after a save the dialog stays up ~1.5s before closing; the
+	// button must not come back in that window, or a second click records the
+	// verification again (for a 6767/eCHIS/POE event, a second alert).
 	const canSubmit =
-		!!answer && (answer !== "discard" || !!discardReason) && !isVerifying;
+		!!answer &&
+		(answer !== "discard" || !!discardReason) &&
+		!isVerifying &&
+		!success;
 	/** An answer that SETTLES the question, as opposed to passing it on. */
 
 	/** The handover this signal is already carrying, if the desk escalated it. */
@@ -375,10 +387,10 @@ export function AlertVerificationDialog({
 			);
 			toast({
 				title: escalating
-					? "🚩 Sent for field verification"
+					? "Sent for field verification"
 					: outcome === VERIFICATION_CONFIRMED
-					? "✅ Confirmed as an event"
-					: "✅ Discarded",
+					? "Confirmed as an event"
+					: "Discarded",
 				description: escalating
 					? `${altCode(
 							alert.id
@@ -397,7 +409,7 @@ export function AlertVerificationDialog({
 				err instanceof Error ? err.message : "Failed to save verification";
 			setError(message);
 			toast({
-				title: "❌ Could not save",
+				title: "Could not save",
 				description: message,
 				variant: "destructive",
 				duration: 5000,
@@ -410,12 +422,23 @@ export function AlertVerificationDialog({
 
 	const ready = (verificationToken || isTokenlessMode) && !isGeneratingToken;
 
+	// Why the button is not ready yet, said beside it — read off the same
+	// conditions as canSubmit.
+	const footerStatus =
+		!ready || isVerifying
+			? null
+			: !answer
+				? "Answer “Is this a true signal?” to continue."
+				: answer === "discard" && !discardReason
+					? "Pick the reason it is being discarded to continue."
+					: null;
+
 	return (
 		<Dialog open={isOpen} onOpenChange={onClose}>
-			<DialogContent className="max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
-				<DialogHeader>
+			<DialogContent className="flex max-h-[92dvh] max-w-2xl flex-col">
+				<DialogHeader className="text-left">
 					<DialogTitle className="flex items-center gap-2">
-						<ShieldQuestion className="h-4 w-4 text-uganda-red" />
+						<ShieldQuestion aria-hidden className="h-5 w-5 shrink-0 text-primary" />
 						{isEidsrMode
 							? `Verify 6767 SMS #${eidsrMessageId}`
 							: isNdwMode
@@ -431,33 +454,21 @@ export function AlertVerificationDialog({
 					</DialogDescription>
 				</DialogHeader>
 
-				{error && (
-					<Alert className="surface-danger">
-						<XCircleIcon className="h-4 w-4 text-destructive" />
-						<AlertDescription className="text-destructive">
-							{error}
-						</AlertDescription>
-					</Alert>
-				)}
-
-				{success && (
-					<Alert className="surface-success">
-						<CheckCircleIcon className="h-4 w-4 text-success" />
-						<AlertDescription className="text-success">
-							{success}
-						</AlertDescription>
-					</Alert>
-				)}
-
-				<div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
+				<DialogBody>
 					{isGeneratingToken && (
-						<div className="flex items-center justify-center p-8">
-							<Loader2 className="h-6 w-6 animate-spin text-uganda-red" />
+						<div
+							role="status"
+							className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"
+						>
+							<Loader2 aria-hidden className="h-5 w-5 animate-spin text-primary" />
+							Opening verification…
 						</div>
 					)}
 
 					{ready && (
-						<div className="space-y-4">
+						<div className="space-y-6 py-1">
+							<RequiredLegend />
+
 							{/* What is being adjudicated. Read-only by design. */}
 							<SignalSummaryCard alert={alert} />
 
@@ -465,7 +476,7 @@ export function AlertVerificationDialog({
 							    later: who sent them, when, and what they were
 							    asked to check. */}
 							{isFieldLevel && wasEscalated && (
-								<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+								<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
 									<p className="font-semibold">
 										Escalated by the desk
 										{escalation.by ? ` — ${escalation.by}` : ""}
@@ -508,7 +519,7 @@ export function AlertVerificationDialog({
 							{outcome === VERIFICATION_DISCARDED && (
 								<Consequence
 									tone="discard"
-									title="Discarded - signal closed"
+									title="Discarded — signal closed"
 									body="Recorded, never deleted. The reporter is still owed feedback telling them what was found."
 								/>
 							)}
@@ -524,28 +535,30 @@ export function AlertVerificationDialog({
 							    discard is the one conclusion that ends a
 							    signal's life. */}
 							{answer === "discard" && (
-								<div className="space-y-2">
-									<Label htmlFor="discard-reason" className="text-sm font-medium">
-										Why is it being discarded?
-										<span className="ml-1 text-uganda-red">*</span>
-									</Label>
-									<Select value={discardReason} onValueChange={setDiscardReason}>
-										<SelectTrigger id="discard-reason" className="w-full sm:w-96">
-											<SelectValue placeholder="Pick the reason" />
-										</SelectTrigger>
-										<SelectContent>
-											{DISCARD_REASONS.map((reason) => (
-												<SelectItem key={reason} value={reason}>
-													{reason}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<p className="text-xs text-muted-foreground">
-										{DISCARD_REASON_GUIDANCE[discardReason] ??
-											"Discards are counted by reason: duplicates point at reporting quality, hoaxes at community trust."}
-									</p>
-								</div>
+								<Field
+									htmlFor="discard-reason"
+									label="Why is it being discarded?"
+									required
+									hint={
+										DISCARD_REASON_GUIDANCE[discardReason] ??
+										"Discards are counted by reason: duplicates point at reporting quality, hoaxes at community trust."
+									}
+								>
+									{(control) => (
+										<Select value={discardReason} onValueChange={setDiscardReason}>
+											<SelectTrigger {...control} className="w-full sm:w-96">
+												<SelectValue placeholder="Pick the reason" />
+											</SelectTrigger>
+											<SelectContent>
+												{DISCARD_REASONS.map((reason) => (
+													<SelectItem key={reason} value={reason}>
+														{reason}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
 							)}
 
 							{/* Status of the person, as it stands at verification.
@@ -553,31 +566,27 @@ export function AlertVerificationDialog({
 							    escalation concludes nothing, and the field
 							    visit is where these get answered. */}
 							{answer === "confirm" && (
-								<div className="space-y-2">
-									<Label htmlFor="verification-status" className="text-sm font-medium">
-										Status
-										<span className="ml-1 font-normal text-muted-foreground">
-											(optional)
-										</span>
-									</Label>
-									<Select value={status} onValueChange={setStatus}>
-										<SelectTrigger id="verification-status" className="w-full sm:w-64">
-											<SelectValue placeholder="Alive, dead or unknown" />
-										</SelectTrigger>
-										<SelectContent>
-											{alertEntryStatus.map((s) => (
-												<SelectItem key={s.name} value={s.name}>
-													{s.name}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<p className="text-xs text-muted-foreground">
-										Prefilled from the signal. Change it if the person&apos;s
-										status has changed; leave it as it is and the recorded
-										status stands.
-									</p>
-								</div>
+								<Field
+									htmlFor="verification-status"
+									label="Status"
+									optional
+									hint="Prefilled from the signal. Change it if the person's status has changed; leave it as it is and the recorded status stands."
+								>
+									{(control) => (
+										<Select value={status} onValueChange={setStatus}>
+											<SelectTrigger {...control} className="w-full sm:w-64">
+												<SelectValue placeholder="Alive, dead or unknown" />
+											</SelectTrigger>
+											<SelectContent>
+												{alertEntryStatus.map((s) => (
+													<SelectItem key={s.name} value={s.name}>
+														{s.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
 							)}
 
 							{/* Suspected etiology — the same disease taxonomy the
@@ -585,30 +594,27 @@ export function AlertVerificationDialog({
 							    response-type filter use, so a verifier's answer
 							    lands in the bucket those read. */}
 							{answer === "confirm" && (
-								<div className="space-y-2">
-									<Label htmlFor="verification-etiology" className="text-sm font-medium">
-										Suspected Etiology
-										<span className="ml-1 font-normal text-muted-foreground">
-											(optional)
-										</span>
-									</Label>
-									<Select value={etiology} onValueChange={setEtiology}>
-										<SelectTrigger id="verification-etiology" className="w-full sm:w-96">
-											<SelectValue placeholder="Select the suspected disease" />
-										</SelectTrigger>
-										<SelectContent className="max-h-72">
-											{alertResponse.map((r) => (
-												<SelectItem key={r.code} value={r.code}>
-													{r.name}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<p className="text-xs text-muted-foreground">
-										What the signal is suspected to be. Leave it blank if it is
-										not yet known — it can be set later from the alert record.
-									</p>
-								</div>
+								<Field
+									htmlFor="verification-etiology"
+									label="Suspected etiology"
+									optional
+									hint="What the signal is suspected to be. Leave it blank if it is not yet known — it can be set later from the alert record."
+								>
+									{(control) => (
+										<Select value={etiology} onValueChange={setEtiology}>
+											<SelectTrigger {...control} className="w-full sm:w-96">
+												<SelectValue placeholder="Select the suspected disease" />
+											</SelectTrigger>
+											<SelectContent className="max-h-72">
+												{alertResponse.map((r) => (
+													<SelectItem key={r.code} value={r.code}>
+														{r.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
 							)}
 
 							{/* The note — supporting detail, never a blocker.
@@ -616,19 +622,23 @@ export function AlertVerificationDialog({
 							    the desk's note, so a visit adds to the record
 							    instead of overwriting why it was sent. */}
 							{!!answer && (
-								<div className="space-y-2">
-									<Label htmlFor="verification-note" className="text-sm font-medium">
-										{answer === "escalate"
+								<Field
+									htmlFor="verification-note"
+									label={
+										answer === "escalate"
 											? "What did the desk try?"
 											: isFieldLevel
 											? "What did the visit find?"
-											: "Describe the decision taken"}
-										<span className="ml-1 font-normal text-muted-foreground">
-											(optional)
-										</span>
-									</Label>
+											: "Describe the decision taken"
+									}
+									optional
+									hint={
+										answer === "escalate"
+											? "What you already checked, so the field team does not repeat it."
+											: "Say what you checked and who you spoke to — this is the only record of how the decision was reached, but you can record the decision without it."
+									}
+								>
 									<Textarea
-										id="verification-note"
 										value={note}
 										onChange={(e) => setNote(e.target.value)}
 										rows={4}
@@ -642,48 +652,58 @@ export function AlertVerificationDialog({
 												: "e.g. confirmed by the health centre in-charge; three linked cases in one household, samples taken"
 										}
 									/>
-									<p className="text-xs text-muted-foreground">
-										{answer === "escalate"
-											? "What you already checked, so the field team does not repeat it."
-											: "Say what you checked and who you spoke to — this is the only record of how the decision was reached, but you can record the decision without it."}
-									</p>
-								</div>
+								</Field>
 							)}
 
 							{currentUserName && (
 								<p className="text-xs text-muted-foreground">
-									Recording as <strong>{currentUserName}</strong> · {nowLabel()}
+									Recording as{" "}
+									<strong className="font-semibold text-foreground">
+										{currentUserName}
+									</strong>{" "}
+									· {nowLabel()}
 								</p>
 							)}
 						</div>
 					)}
-				</div>
+				</DialogBody>
 
-				<DialogFooter className="border-t pt-4">
-					<Button variant="outline" onClick={onClose}>
-						Cancel
-					</Button>
-					{ready && (
-						<Button
-							onClick={submit}
-							disabled={!canSubmit}
-							className="bg-gradient-to-r from-uganda-red to-uganda-yellow hover:from-uganda-red/90 hover:to-uganda-yellow/90 text-white"
-						>
-							{isVerifying ? (
-								<>
-									<Loader2 className="h-4 w-4 animate-spin mr-2" />
-									Saving...
-								</>
-							) : answer === "escalate" ? (
-								"Send for field verification"
-							) : isFieldLevel ? (
-								"Record field verification"
-							) : (
-								"Record verification"
-							)}
-						</Button>
+				{/* A failure is shown where the person is looking when it happens —
+				    beside the button they just pressed — not at the top of a form
+				    they have scrolled past. The toast still fires as well. (A
+				    success needs no panel: the toast says it and the dialog closes.) */}
+				<div className="space-y-3">
+					{error && (
+						<Alert className="surface-danger py-3">
+							<XCircleIcon aria-hidden className="h-4 w-4 text-destructive" />
+							<AlertDescription className="text-destructive">
+								{error}
+							</AlertDescription>
+						</Alert>
 					)}
-				</DialogFooter>
+
+					<FormFooter status={footerStatus}>
+						<Button variant="outline" onClick={onClose}>
+							Cancel
+						</Button>
+						{ready && (
+							<Button onClick={submit} disabled={!canSubmit}>
+								{isVerifying ? (
+									<>
+										<Loader2 aria-hidden className="animate-spin" />
+										Saving…
+									</>
+								) : answer === "escalate" ? (
+									"Send for field verification"
+								) : isFieldLevel ? (
+									"Record field verification"
+								) : (
+									"Record verification"
+								)}
+							</Button>
+						)}
+					</FormFooter>
+				</div>
 			</DialogContent>
 		</Dialog>
 	);
@@ -696,7 +716,8 @@ export function AlertVerificationDialog({
  * (one makes an event, one closes a signal, one hands the work to someone
  * else), and each needs a line saying what it means. They are also not a
  * dropdown — the whole question is one screen, and a verifier should be able
- * to see every way out of it without opening anything.
+ * to see every way out of it without opening anything. Built as a real radio
+ * group, so arrow keys move between the answers.
  */
 function AnswerCard({
 	question,
@@ -711,83 +732,51 @@ function AnswerCard({
 	onChange: (value: Answer) => void;
 	allowEscalate: boolean;
 }) {
-	const options: {
-		key: Exclude<Answer, "">;
-		label: string;
-		body: string;
-		icon: typeof CheckCircleIcon;
-		selected: string;
-	}[] = [
+	const legendId = `vq${useId().replace(/:/g, "")}`;
+	const options: ChoiceOption<Exclude<Answer, "">>[] = [
 		{
-			key: "confirm",
+			value: "confirm",
 			label: "Yes — it is a true signal",
-			body: "A real or probable public-health event. It becomes an event and goes for risk assessment.",
+			description:
+				"A real or probable public-health event. It becomes an event and goes for risk assessment.",
 			icon: CheckCircleIcon,
-			selected: "border-success bg-success/10 text-success ring-1 ring-success",
+			tone: "success",
 		},
 		{
-			key: "discard",
+			value: "discard",
 			label: "No — it is not",
-			body: "Checked and found not to be an event. Closed, with a reason, and the reporter is owed feedback.",
-			icon: Trash2,
-			selected:
-				"border-destructive bg-destructive/10 text-destructive ring-1 ring-destructive",
+			description:
+				"Checked and found not to be an event. Closed, with a reason, and the reporter is owed feedback.",
+			icon: XCircleIcon,
+			tone: "danger",
 		},
 	];
 	if (allowEscalate) {
 		options.push({
-			key: "escalate",
+			value: "escalate",
 			label: "I cannot tell from here",
-			body: "The desk cannot settle it. Send a field team; the question stays open until they answer.",
+			description:
+				"The desk cannot settle it. Send a field team; the question stays open until they answer.",
 			icon: MapPin,
-			selected: "border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500",
+			tone: "warning",
 		});
 	}
 
 	return (
-		<div className="space-y-2 rounded-lg border p-3">
-			<div className="flex items-start gap-2">
-				<span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-uganda-red text-[11px] font-semibold text-white">
-					1
-				</span>
-				<div>
-					<p className="text-sm font-semibold">
-						{question}
-						<span className="ml-1 text-uganda-red">*</span>
-					</p>
-					<p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
-				</div>
-			</div>
-			<div className="space-y-1.5 pl-7">
-				{options.map((option) => (
-					<button
-						key={option.key}
-						type="button"
-						aria-pressed={value === option.key}
-						onClick={() => onChange(option.key)}
-						className={cn(
-							"flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors",
-							value === option.key
-								? option.selected
-								: "border-gray-200 hover:bg-gray-50"
-						)}
-					>
-						<option.icon className="mt-0.5 h-4 w-4 shrink-0" />
-						<span className="space-y-0.5">
-							<span className="block text-sm font-medium">{option.label}</span>
-							<span
-								className={cn(
-									"block text-xs",
-									value === option.key ? "opacity-90" : "text-muted-foreground"
-								)}
-							>
-								{option.body}
-							</span>
-						</span>
-					</button>
-				))}
-			</div>
-		</div>
+		<FieldGroup
+			required
+			hint={hint}
+			legend={<span id={legendId}>{question}</span>}
+		>
+			<ChoiceGroup<Exclude<Answer, "">>
+				aria-labelledby={legendId}
+				aria-required
+				layout="stack"
+				value={value}
+				onValueChange={onChange}
+				options={options}
+			/>
+		</FieldGroup>
 	);
 }
 
@@ -811,16 +800,16 @@ function Consequence({
 	return (
 		<div
 			className={cn(
-				"flex items-start gap-3 rounded-lg border p-3 text-xs",
+				"flex items-start gap-3 rounded-lg border p-3 text-sm",
 				tone === "confirm" && "border-success/30 surface-success",
 				tone === "discard" && "border-destructive/30 surface-danger",
 				tone === "escalate" && "border-amber-200 bg-amber-50 text-amber-900"
 			)}
 		>
-			<Icon className="mt-0.5 h-4 w-4 shrink-0" />
+			<Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
 			<div className="space-y-1">
 				<p className="font-semibold">{title}</p>
-				<p>{body}</p>
+				<p className="text-pretty">{body}</p>
 			</div>
 		</div>
 	);

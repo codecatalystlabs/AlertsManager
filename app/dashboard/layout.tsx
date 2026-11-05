@@ -82,9 +82,15 @@ export default function DashboardLayout({
 						    (the full title) pushed phone layouts out to ~600px wide. */}
 						<div className="flex min-w-0 flex-1 gap-x-4 self-stretch lg:gap-x-6">
 							<div className="flex flex-1 items-center min-w-0">
-								<h1 className="text-base sm:text-lg font-semibold text-gray-900 truncate">
-									Uganda Health Alert Management System (alertsMIS)
-								</h1>
+								{/* A paragraph, not an h1: each page carries its own h1, and
+								    two per page muddled the outline. Short name on phones —
+								    the full one only ever showed as "Uganda Health Alert Ma…". */}
+								<p className="truncate text-base font-semibold text-foreground sm:text-lg">
+									<span className="sm:hidden">alertsMIS</span>
+									<span className="hidden sm:inline">
+										Uganda Health Alert Management System (alertsMIS)
+									</span>
+								</p>
 							</div>
 							<div className="flex items-center gap-x-3 shrink-0 sm:gap-x-4">
 								{process.env.NODE_ENV === "development" ? (

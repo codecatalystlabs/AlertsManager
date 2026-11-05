@@ -13,6 +13,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
+import { type AccessTarget, ConfidentialAccessDialog } from "@/components/confidential-access";
 import { altCode } from "@/lib/alt-code";
 import { setSignalConfidential } from "@/lib/confidential-api";
 import { districtAccounts } from "@/lib/confidential";
@@ -34,14 +35,20 @@ export interface MarkableSignal {
  * hands the signal — its names, phone numbers and history — to every national
  * and regional account, and nothing can take that back.
  *
- * Returns `toggle(signal)` for a row action or button, `pending` (the id being
- * changed) and `dialog`, which the caller renders as a SIBLING of its table
- * (never inside a dropdown — see delete-alert-dialog.tsx).
+ * Returns `toggle(signal)` for a row action or button, `chooseViewers(signal)`
+ * for "Who can see it" on a signal already confidential, `pending` (the id
+ * being changed) and `dialog`, which the caller renders as a SIBLING of its
+ * table (never inside a dropdown — see delete-alert-dialog.tsx).
  */
 export function useConfidentialMark(onChanged?: (updated: ApiAlert) => void) {
 	const invalidateAlerts = useInvalidateAlerts();
 	const [pending, setPending] = useState<number | null>(null);
 	const [confirm, setConfirm] = useState<MarkableSignal | null>(null);
+	const [choosing, setChoosing] = useState<AccessTarget | null>(null);
+	const chooseViewers = useCallback(
+		(signal: AccessTarget) => setChoosing({ id: signal.id, alertCaseDistrict: signal.alertCaseDistrict }),
+		[]
+	);
 
 	const apply = useCallback(
 		async (signal: MarkableSignal, on: boolean) => {
@@ -73,33 +80,37 @@ export function useConfidentialMark(onChanged?: (updated: ApiAlert) => void) {
 	);
 
 	const dialog = (
-		<AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>Remove the confidential mark?</AlertDialogTitle>
-					<AlertDialogDescription>
-						{confirm ? <span className="font-semibold text-foreground">{altCode(confirm.id)}</span> : null}{" "}
-						becomes an ordinary signal. Every national and regional account will be able to open it,
-						including its names, phone numbers and full history. This cannot be undone by marking it
-						again: anyone who opens it in the meantime will have seen it.
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-				<AlertDialogFooter>
-					<AlertDialogCancel>Keep it confidential</AlertDialogCancel>
-					<AlertDialogAction
-						className={buttonVariants({ variant: "destructive" })}
-						onClick={() => {
-							const target = confirm;
-							setConfirm(null);
-							if (target) void apply(target, false);
-						}}
-					>
-						Remove the mark
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
+		<>
+			<ConfidentialAccessDialog target={choosing} onClose={() => setChoosing(null)} />
+			<AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Remove the confidential mark?</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm ? <span className="font-semibold text-foreground">{altCode(confirm.id)}</span> : null}{" "}
+							becomes an ordinary signal. Every national and regional account will be able to open it,
+							including its names, phone numbers and full history. If it is limited to chosen people,
+							that list is removed too. This cannot be undone by marking it again: anyone who opens it
+							in the meantime will have seen it.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Keep it confidential</AlertDialogCancel>
+						<AlertDialogAction
+							className={buttonVariants({ variant: "destructive" })}
+							onClick={() => {
+								const target = confirm;
+								setConfirm(null);
+								if (target) void apply(target, false);
+							}}
+						>
+							Remove the mark
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
 	);
 
-	return { toggle, pending, dialog };
+	return { toggle, chooseViewers, pending, dialog };
 }

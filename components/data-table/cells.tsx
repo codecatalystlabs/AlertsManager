@@ -61,7 +61,7 @@ export function TextSummaryCell({
       title={[badgeTitle, body].filter(Boolean).join("\n") || undefined}
     >
       {badge && (
-        <span className="shrink-0 rounded border border-primary/30 bg-primary/5 px-1 py-px text-[10px] font-semibold text-primary">
+        <span className="shrink-0 rounded border border-border bg-muted px-1 py-px text-[10px] font-semibold tabular-nums text-foreground">
           {badge}
         </span>
       )}

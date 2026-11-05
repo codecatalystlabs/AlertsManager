@@ -197,15 +197,16 @@ export default function EidsrAlertsPage() {
 				onApply={handleApplyFilters}
 				onClear={handleClearFilters}
 				isLoading={loading || isSyncing}
-			/>
-
-			{/* One split, because there is now one way in. The old linked/unlinked
-			    strip asked the same question a second time, from back when
-			    "verify into alerts" was a separate route into the register. */}
-			<EidsrForwardTabs
-				value={forwardFilter}
-				onChange={setForwardFilter}
-				count={pagination.total}
+				// One split, because there is now one way in. The old linked/unlinked
+				// strip asked the same question a second time, from back when
+				// "verify into alerts" was a separate route into the register.
+				leading={
+					<EidsrForwardTabs
+						value={forwardFilter}
+						onChange={setForwardFilter}
+						count={pagination.total}
+					/>
+				}
 			/>
 
 			<EidsrAlertsTable

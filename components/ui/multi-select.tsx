@@ -109,7 +109,7 @@ export function MultiSelect({
 							{count}
 						</Badge>
 					) : (
-						<ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+						<ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
 					)}
 				</Button>
 			</PopoverTrigger>

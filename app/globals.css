@@ -2,10 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
-/* DM Sans everywhere — form controls, Radix portals (dialogs, selects,
+/* Latin Extended glyphs (ŋ in Luganda names, accented place names) — only
+   fetched when such a character is on the page. The main Latin face comes
+   from next/font/local in app/layout.tsx under a hashed family name; this
+   one is reached through the literal "Public Sans" next in the stack. */
+@font-face {
+  font-family: "Public Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/public-sans-latin-ext-wght.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Public Sans everywhere — form controls, Radix portals (dialogs, selects,
    popovers, toasts) and the mono/serif utilities all resolve to the same face. */
 :root {
-  --font-dm: var(--font-sans), "DM Sans", ui-sans-serif, system-ui, -apple-system,
+  --font-app: var(--font-sans), "Public Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, Arial, sans-serif;
 }
 html,
@@ -25,7 +40,7 @@ optgroup,
 .font-mono,
 .font-serif,
 .mono {
-  font-family: var(--font-dm) !important;
+  font-family: var(--font-app) !important;
 }
 .font-mono,
 .mono {
@@ -33,7 +48,7 @@ optgroup,
 }
 input::placeholder,
 textarea::placeholder {
-  font-family: var(--font-dm);
+  font-family: var(--font-app);
 }
 
 @layer utilities {
@@ -74,7 +89,7 @@ textarea::placeholder {
 @layer base {
   :root {
     /* Refined Crimson theme — single source of truth for the whole app.
-       Primary #C1272D, warm-stone neutrals, DM Sans. */
+       Primary #C1272D, warm-stone neutrals, Public Sans. */
     --background: 0 0% 100%;
     --foreground: 0 0% 10%;
     --card: 0 0% 100%;
@@ -83,18 +98,33 @@ textarea::placeholder {
     --popover-foreground: 0 0% 10%;
     --primary: 358 66% 45%;
     --primary-foreground: 0 0% 100%;
+    /* Hover fills step DARKER than rest. The old `bg-primary/90` let the page
+       show through, so a hovered button looked washed out — closer to
+       disabled than to "about to happen". */
+    --primary-hover: 358 68% 39%;
     --secondary: 30 9% 96%;
+    --secondary-hover: 30 8% 91%;
     --secondary-foreground: 0 0% 12%;
     --muted: 30 9% 96%;
-    --muted-foreground: 20 5% 42%;
-    --accent: 30 9% 96%;
+    /* Secondary text and icons. 35% lightness is ~7:1 on white and ~6.5:1
+       on the muted fill — metadata here is often 10–11px, where the 4.5:1
+       minimum still reads as faint. */
+    --muted-foreground: 20 6% 35%;
+    /* Hover/highlight wash for ghost + outline buttons and menu rows. One step
+       below --muted so a highlighted row is still findable on a muted panel. */
+    --accent: 30 9% 94%;
     --accent-foreground: 0 0% 12%;
     --destructive: 0 72% 51%;
+    --destructive-hover: 0 74% 43%;
     --destructive-foreground: 0 0% 100%;
     --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 10%;
+    /* Status hues as TEXT (tailwind textColor) — dark enough for 4.5:1 on
+       white and on their own 15% tints. */
+    --success-ink: 142 72% 27%;
+    --warning-ink: 26 88% 31%;
     /* The colour of "do this next".
 
        Deliberately NOT the crimson primary. In a surveillance system red is
@@ -105,8 +135,10 @@ textarea::placeholder {
        the eye without claiming anything about the signal underneath. */
     --action: 214 72% 42%;
     --action-foreground: 0 0% 100%;
-    --border: 20 6% 90%;
-    --input: 20 6% 90%;
+    --border: 20 6% 87%;
+    /* Field and outline-button edges sit a step darker than dividers so a
+       control's boundary is findable at a glance. */
+    --input: 20 6% 79%;
     --ring: 358 66% 45%;
     --chart-1: 358 66% 45%;
     --chart-2: 173 58% 39%;
@@ -115,12 +147,12 @@ textarea::placeholder {
     --chart-5: 142 60% 40%;
     --radius: 0.5rem;
     --sidebar-background: 30 9% 98%;
-    --sidebar-foreground: 0 0% 25%;
+    --sidebar-foreground: 0 0% 20%;
     --sidebar-primary: 358 66% 45%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 30 9% 95%;
     --sidebar-accent-foreground: 358 66% 45%;
-    --sidebar-border: 20 6% 90%;
+    --sidebar-border: 20 6% 87%;
     --sidebar-ring: 358 66% 45%;
     /* Uganda flag accents (red / yellow / green), oklch — loader + sparing highlights. */
     --accent-red: 0.55 0.2 25;
@@ -136,25 +168,30 @@ textarea::placeholder {
     --popover-foreground: 0 0% 95%;
     --primary: 356 71% 57%;
     --primary-foreground: 0 0% 100%;
+    --primary-hover: 356 66% 51%;
     --secondary: 20 6% 14%;
+    --secondary-hover: 20 6% 19%;
     --secondary-foreground: 0 0% 95%;
     --muted: 20 6% 14%;
-    --muted-foreground: 20 5% 60%;
+    --muted-foreground: 20 6% 70%;
     --accent: 20 6% 14%;
     --accent-foreground: 0 0% 95%;
     --destructive: 0 62% 45%;
+    --destructive-hover: 0 64% 39%;
     --destructive-foreground: 0 0% 98%;
     --success: 142 60% 45%;
     --success-foreground: 0 0% 10%;
     --warning: 38 92% 55%;
     --warning-foreground: 0 0% 10%;
+    --success-ink: 142 60% 55%;
+    --warning-ink: 38 92% 62%;
     /* Held back from the light value rather than brightened past it: white
        text needs 4.5:1 on the fill, and a lighter blue on near-black loses
        it. */
     --action: 213 70% 48%;
     --action-foreground: 0 0% 100%;
-    --border: 20 6% 16%;
-    --input: 20 6% 16%;
+    --border: 20 6% 20%;
+    --input: 20 6% 28%;
     --ring: 356 71% 57%;
     --chart-1: 356 71% 57%;
     --chart-2: 173 58% 45%;
@@ -182,6 +219,28 @@ textarea::placeholder {
   }
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Browser surfaces nobody draws — themed from the palette so the parts the
+     browser renders by default (selection, caret, native checks, scrollbars,
+     the fallback focus outline) still belong to the app. */
+  html {
+    accent-color: hsl(var(--primary));
+    scrollbar-color: hsl(20 6% 80%) transparent;
+  }
+  ::selection {
+    background-color: hsl(var(--primary) / 0.16);
+  }
+  input,
+  textarea,
+  [contenteditable="true"] {
+    caret-color: hsl(var(--primary));
+  }
+  :focus-visible {
+    outline-color: hsl(var(--ring));
+  }
+  a {
+    text-underline-offset: 3px;
   }
 }
 
@@ -238,7 +297,16 @@ textarea::placeholder {
 svg text,
 .recharts-text,
 .leaflet-container {
-  font-family: var(--font-dm) !important;
+  font-family: var(--font-app) !important;
+}
+/* Axis numbers default to recharts' #666 or whatever grey a chart passed
+   in; one ink for all of them, matching secondary text elsewhere. CSS
+   outranks the SVG fill attribute, so per-chart tick colours fall in line. */
+.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}
+.recharts-legend-item-text {
+  color: hsl(var(--foreground)) !important;
 }
 
 /* ── Data table (components/data-table) ───────────────────────────────────
@@ -252,7 +320,7 @@ svg text,
     --dt-py: 4px;
     --dt-fs: 13px;
     --dt-head-h: 32px;
-    --dt-head-fs: 10px;
+    --dt-head-fs: 11px;
   }
   .dt[data-density="compact"] {
     --dt-px: 6px;
@@ -265,7 +333,7 @@ svg text,
     --dt-py: 8px;
     --dt-fs: 14px;
     --dt-head-h: 38px;
-    --dt-head-fs: 11px;
+    --dt-head-fs: 12px;
   }
 
   .dt-frame {
@@ -299,7 +367,9 @@ svg text,
     height: var(--dt-head-h);
     padding: 0 var(--dt-px);
     background: hsl(var(--muted));
-    color: hsl(var(--muted-foreground));
+    /* Column names are what a reader scans for — foreground ink, held back
+       a little so they don't compete with the data below. */
+    color: hsl(var(--foreground) / 0.82);
     font-size: var(--dt-head-fs);
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -358,7 +428,7 @@ svg text,
   }
   .dt-th:hover .dt-sort-idle,
   .dt-sort-btn:focus-visible .dt-sort-idle {
-    opacity: 0.6;
+    opacity: 1;
   }
   .dt-th-tools {
     display: inline-flex;
@@ -395,7 +465,7 @@ svg text,
   @media (hover: none) {
     .dt-head-menu,
     .dt-sort-idle {
-      opacity: 0.6;
+      opacity: 0.85;
     }
   }
   .dt-resizer {

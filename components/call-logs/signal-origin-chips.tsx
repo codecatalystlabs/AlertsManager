@@ -2,7 +2,6 @@ import React, { memo } from "react";
 import { Layers } from "lucide-react";
 import { signalOriginIcon } from "@/components/signal-origin-badge";
 import {
-	ORIGIN_6767,
 	SIGNAL_ORIGINS,
 	type SignalOriginFilter,
 } from "@/lib/signal-origin";
@@ -38,8 +37,6 @@ export const SignalOriginChips = memo<SignalOriginChipsProps>(
 				hint: o.hint,
 				count: counts ? (counts.origins[o.value] ?? 0) : null,
 				Icon: signalOriginIcon(o.value),
-				activeClassName:
-					o.value === ORIGIN_6767 ? "border-sky-600 bg-sky-600 text-white" : undefined,
 			})),
 		];
 

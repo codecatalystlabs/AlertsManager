@@ -45,10 +45,13 @@ interface EidsrAlertsFiltersProps {
 	onApply: () => void;
 	onClear: () => void;
 	isLoading?: boolean;
+	/** Always-visible control shown left of the toggle (the logged/not-logged
+	    switch), so the closed card is a working row rather than a bare strip. */
+	leading?: React.ReactNode;
 }
 
 export const EidsrAlertsFilters = memo<EidsrAlertsFiltersProps>(
-	({ filters, onFiltersChange, onApply, onClear, isLoading = false }) => {
+	({ filters, onFiltersChange, onApply, onClear, isLoading = false, leading }) => {
 		const localIdActive = filters.localId.trim().length > 0;
 		// Admin-managed list (Administration -> Dropdown Options).
 		const sourceOptions = useSourceOfAlertOptions();
@@ -66,10 +69,10 @@ export const EidsrAlertsFilters = memo<EidsrAlertsFiltersProps>(
 		return (
 			<Card className={LAYOUT.card}>
 				<CardContent>
-					{/* The card carries no always-visible control of its own — no
-					    quick-range bar as on the register — so once it closes it is a
-					    bare strip; the toggle's own "Show filters" label names it. */}
-					<div className="flex items-center justify-end gap-2">
+					{/* The logged/not-logged switch rides on the toggle's row: on its
+					    own the closed card was a bare strip holding one button. */}
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						{leading ?? <span />}
 						<FiltersToggle
 							open={showFilters}
 							onToggle={toggleFilters}
@@ -335,7 +338,7 @@ export const EidsrAlertsFilters = memo<EidsrAlertsFiltersProps>(
 					>
 						<Button
 							size="sm"
-							className="h-8 bg-uganda-red hover:bg-uganda-red/90"
+							className="h-8"
 							onClick={onApply}
 							disabled={isLoading}
 						>

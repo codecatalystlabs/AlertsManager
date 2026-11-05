@@ -16,8 +16,8 @@ import { LAYOUT } from "@/constants/layout";
 /** Single compact KPI/stat card placeholder (matches call-logs/alerts stats). */
 export function StatCardSkeleton({ className }: { className?: string }) {
 	return (
-		// Mirrors the real StatCard box model exactly (px-2 py-1.5, 6x6 icon,
-		// 11px label over a text-base number) so the swap causes no shift.
+		// Mirrors the real StatCard box model exactly (px-2 py-1.5, 7x7 icon,
+		// 12px label over a text-lg number) so the swap causes no shift.
 		<Card
 			className={cn(
 				LAYOUT.card,
@@ -25,10 +25,10 @@ export function StatCardSkeleton({ className }: { className?: string }) {
 				className
 			)}
 		>
-			<Skeleton className="h-6 w-6 shrink-0 rounded" />
+			<Skeleton className="h-7 w-7 shrink-0 rounded-md" />
 			<div className="min-w-0 flex-1 space-y-1">
-				<Skeleton className="h-2.5 w-20" />
-				<Skeleton className="h-4 w-12" />
+				<Skeleton className="h-3 w-20" />
+				<Skeleton className="h-5 w-12" />
 			</div>
 		</Card>
 	);

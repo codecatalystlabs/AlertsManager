@@ -206,9 +206,9 @@ function createColumns(handlers: {
 							/>
 						</Button>
 						<Button
-							variant="ghost"
+							variant="ghost-destructive"
 							size="icon"
-							className="h-8 w-8 text-destructive hover:text-destructive"
+							className="h-8 w-8"
 							title="Delete"
 							onClick={() => handlers.onDelete(m)}
 						>

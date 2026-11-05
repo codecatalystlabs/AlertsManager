@@ -185,6 +185,8 @@ export interface Alert {
     isConfidential?: boolean
     confidentialAt?: string | null
     confidentialBy?: string | null
+    /** Limited to named people of its district (lib/confidential.ts). */
+    confidentialPeopleOnly?: boolean
     /** A locked placeholder: a confidential signal the viewer cannot open. */
     restricted?: boolean
     createdAt?: string
@@ -429,7 +431,9 @@ export class AuthService {
                 // Ensure required fields have default values
                 status: alertData.status || "Pending",
                 response: alertData.response || "Routine",
-                alertCaseAge: alertData.alertCaseAge || 0,
+                // No default: a blank age is "not given" (stored NULL), never
+                // 0, which would record the person as a newborn.
+                alertCaseAge: alertData.alertCaseAge ?? undefined,
                 isHighlighted: alertData.isHighlighted || false,
                 isVerified: alertData.isVerified || false,
                 // Convert boolean to string for alertReportedBefore if needed

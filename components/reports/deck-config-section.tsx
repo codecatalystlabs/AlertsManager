@@ -471,7 +471,7 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 							)}
 						>
 							<div className="flex items-center gap-1.5 px-1.5 py-1.5">
-								<GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground/60" aria-hidden />
+								<GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden />
 								<Switch
 									checked={item.enabled}
 									disabled={disabled}
@@ -492,14 +492,14 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 									<span className={cn("truncate text-xs", !item.enabled && "text-muted-foreground line-through decoration-muted-foreground/40")}>
 										{item.title.trim() || autoTitle(item)}
 									</span>
-									{meta.custom && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px] font-normal">custom</Badge>}
+									{meta.custom && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] font-normal">custom</Badge>}
 									{item.enabled && pages > 1 && (
-										<Badge variant="secondary" className="h-4 shrink-0 px-1 text-[9px] font-normal">{pages} slides</Badge>
+										<Badge variant="secondary" className="h-4 shrink-0 px-1 text-[10px] font-normal">{pages} slides</Badge>
 									)}
 									{item.enabled && needsFocus && (
-										<Badge variant="outline" className="h-4 shrink-0 border-amber-300 px-1 text-[9px] font-normal text-amber-700">needs focus</Badge>
+										<Badge variant="outline" className="h-4 shrink-0 border-amber-300 px-1 text-[10px] font-normal text-amber-700">needs focus</Badge>
 									)}
-									{item.notes.trim() && <span className="shrink-0 text-[9px] text-muted-foreground" title="Has speaker notes">✎</span>}
+									{item.notes.trim() && <span className="shrink-0 text-[10px] text-muted-foreground" title="Has speaker notes">✎</span>}
 								</button>
 								<div className="flex shrink-0 items-center">
 									<button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30" disabled={disabled || i === 0} onClick={() => move(item.id, -1)} aria-label="Move up">
@@ -1223,7 +1223,7 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 									<p className="flex items-center gap-1.5 text-xs font-medium">
 										{t.name}
 										<span className="font-normal text-muted-foreground">· {count} sections</span>
-										{active && <Badge variant="secondary" className="h-4 px-1 text-[9px]">in use</Badge>}
+										{active && <Badge variant="secondary" className="h-4 px-1 text-[10px]">in use</Badge>}
 									</p>
 									<p className="truncate text-[11px] text-muted-foreground" title={t.description}>{t.description}</p>
 								</div>

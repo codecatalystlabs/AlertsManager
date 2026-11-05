@@ -144,7 +144,7 @@ export function TableFooter({
                       key={page}
                       variant={page === pageIndex ? "default" : "outline"}
                       size="icon"
-                      className={cn("h-7 min-w-7 w-auto px-1.5 text-xs tabular-nums", page === pageIndex && "bg-uganda-red hover:bg-uganda-red/90")}
+                      className="h-7 min-w-7 w-auto px-1.5 text-xs tabular-nums"
                       onClick={() => onPage(page)}
                       aria-label={`Go to page ${page + 1}`}
                       aria-current={page === pageIndex ? "page" : undefined}

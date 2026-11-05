@@ -1,10 +1,11 @@
 import React, { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Loader2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { ExcelIcon, CsvIcon } from "@/components/ui/file-type-icons";
 import { CALL_LOGS_CONFIG } from "@/constants/call-logs";
 import type { ExportKind } from "@/hooks/use-call-logs-data";
-import { LAYOUT } from "@/constants/layout";
+import { ExportMenu } from "@/components/ui/export-menu";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface CallLogsHeaderProps {
 	onRefresh: () => void;
@@ -39,79 +40,58 @@ export const CallLogsHeader = memo<CallLogsHeaderProps>(
 		exporting = null,
 		queueLabel = null,
 	}) => {
-		const isExporting = exporting !== null;
 		return (
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-				{/* Heading only. The gloss under it explained the queue to a
-				    first-time reader and then went on repeating itself to the people
-				    who work here daily; the pipeline strip below still names each
-				    gate, and hovering a tile still says what it decides. */}
-				<div>
-					<h1 className={LAYOUT.pageTitle}>
-						{queueLabel ?? CALL_LOGS_CONFIG.PAGE_TITLE}
-					</h1>
-				</div>
-				<div className="flex flex-wrap gap-1.5 justify-end">
-					<Button
-						onClick={onRefresh}
-						variant="outline"
-						size="sm"
-						className="gap-1.5 h-8"
-						disabled={isRefreshing}
-					>
-						<RefreshCw
-							className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""
-								}`}
-						/>
-						{isRefreshing ? "Refreshing..." : "Refresh"}
-					</Button>
-					<Button
-						onClick={onExportCsv}
-						variant="ghost"
-						size="sm"
-						className="gap-1.5 h-8 text-muted-foreground hover:text-foreground"
-						disabled={isExporting || isRefreshing}
-					>
-						{exporting === "csv" ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
-						) : (
-							<CsvIcon className="h-4 w-4" />
-						)}
-						{exporting === "csv" ? "Exporting…" : "Export CSV"}
-					</Button>
-					<Button
-						onClick={onExportExcel}
-						variant="ghost"
-						size="sm"
-						className="gap-1.5 h-8 text-muted-foreground hover:text-foreground"
-						disabled={isExporting || isRefreshing}
-					>
-						{exporting === "excel" ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
-						) : (
-							<ExcelIcon className="h-4 w-4" />
-						)}
-						{exporting === "excel" ? "Exporting…" : "Export Excel"}
-					</Button>
-					{onExportProcessed && (
+			// Heading only. The gloss under it explained the queue to a
+			// first-time reader and then went on repeating itself to the people
+			// who work here daily; the pipeline strip below still names each
+			// gate, and hovering a tile still says what it decides.
+			<PageHeader
+				title={queueLabel ?? CALL_LOGS_CONFIG.PAGE_TITLE}
+				actions={
+					<>
 						<Button
-							onClick={onExportProcessed}
-							variant="ghost"
+							onClick={onRefresh}
+							variant="outline"
 							size="sm"
-							className="gap-1.5 h-8 text-muted-foreground hover:text-foreground"
-							disabled={isExporting || isRefreshing}
-							title="Every signal that has been triaged, verified and risk-assessed — the full case record with each stage's columns, whether or not feedback has been given (Excel)"
+							className="h-8 gap-1.5"
+							disabled={isRefreshing}
 						>
-							{exporting === "processed" ? (
-								<Loader2 className="h-4 w-4 animate-spin" />
-							) : (
-								<ExcelIcon className="h-4 w-4" />
-							)}
-							{exporting === "processed" ? "Exporting…" : "Export All Signals"}
+							<RefreshCw className={isRefreshing ? "animate-spin" : ""} />
+							{isRefreshing ? "Refreshing…" : "Refresh"}
 						</Button>
-					)}
-				</div>
-			</div>
+						<ExportMenu
+							busyKey={exporting}
+							disabled={isRefreshing}
+							items={[
+								{
+									key: "csv",
+									label: "CSV",
+									icon: <CsvIcon className="h-4 w-4" />,
+									onSelect: onExportCsv,
+								},
+								{
+									key: "excel",
+									label: "Excel",
+									icon: <ExcelIcon className="h-4 w-4" />,
+									onSelect: onExportExcel,
+								},
+								...(onExportProcessed
+									? [
+										{
+											key: "processed",
+											label: "All processed signals (Excel)",
+											description:
+												"Every signal triaged, verified and risk-assessed — the full case record with each stage's columns, whether or not feedback has been given.",
+											icon: <ExcelIcon className="h-4 w-4" />,
+											onSelect: onExportProcessed,
+										},
+									]
+									: []),
+							]}
+						/>
+					</>
+				}
+			/>
 		);
 	}
 );

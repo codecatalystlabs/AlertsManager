@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import {
 	Card,
 	CardContent,
@@ -60,7 +60,7 @@ export default function LoginPage() {
 			const response = await AuthService.login({ username, password });
 
 			if (response.token) {
-				setSuccess("Login successful! Redirecting...");
+				setSuccess("Signed in. Opening your dashboard…");
 				// Land on the first page this account may open.
 				router.replace(firstOpenPath(response.user ?? null));
 			} else {
@@ -78,11 +78,11 @@ export default function LoginPage() {
 	};
 
 	if (isReady && isAuthenticated) {
-		return <AuthLoading message="Redirecting to dashboard..." />;
+		return <AuthLoading message="Opening your dashboard…" />;
 	}
 
 	return (
-		<div className="min-h-screen  bg-cover bg-center flex items-center justify-center relative">
+		<div className="relative flex min-h-screen items-center justify-center bg-cover bg-center">
 			{/* Background Image */}
 			<div className="absolute inset-0 z-0">
 				<Image
@@ -95,98 +95,85 @@ export default function LoginPage() {
 			</div>
 
 			{/* Login Form */}
-			<Card className="w-full max-w-sm mx-4 z-10 shadow-2xl border-0 bg-white/95 backdrop-blur-sm">
-				<CardHeader className="flex flex-row items-center">
-					<div className="mx-auto rounded-full flex items-center justify-center">
-						<Image
-							src="/logo.png"
-							alt="Uganda Health Ministry Logo"
-							width={150}
-							height={150}
-						/>
-					</div>
-				
+			<Card className="z-10 mx-4 w-full max-w-sm border-0 bg-white/95 shadow-2xl backdrop-blur-sm">
+				{/* Stacked, not side by side: a 150px logo beside the title
+				    squeezed the title into a sliver on phones. */}
+				<CardHeader className="items-center space-y-2 px-6 pb-2 pt-6 text-center">
+					<Image
+						src="/logo.png"
+						alt="Uganda Ministry of Health logo"
+						width={84}
+						height={84}
+						priority
+					/>
 					<div>
-
-					<CardTitle className="text-gray-600">
-						Ministry of Health Uganda 
-					</CardTitle>
-					<CardDescription className="text-gray-600">
-					  Alert Management Portal
-
+						<CardTitle className="text-lg text-foreground">
+							Ministry of Health Uganda
+						</CardTitle>
+						<CardDescription className="mt-0.5 text-sm">
+							Alert Management Portal
 						</CardDescription>
 					</div>
 				</CardHeader>
-				<CardContent>
-					<form
-						onSubmit={handleSubmit}
-						className="space-y-4"
-					>
+				<CardContent className="px-6 pb-6">
+					<form onSubmit={handleSubmit} className="space-y-4">
 						{error && (
-							<Alert className="surface-danger">
-								<AlertCircle className="h-4 w-4 text-destructive" />
-								<AlertDescription className="text-destructive">
+							<Alert role="alert" className="surface-danger">
+								<AlertCircle className="h-4 w-4 text-destructive" aria-hidden />
+								<AlertDescription className="font-medium text-destructive">
 									{error}
 								</AlertDescription>
 							</Alert>
 						)}
 
 						{success && (
-							<Alert className="surface-success">
-								<CheckCircle2 className="h-4 w-4 text-success" />
-								<AlertDescription className="text-success">
+							<Alert role="status" className="surface-success">
+								<CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
+								<AlertDescription className="font-medium text-foreground">
 									{success}
 								</AlertDescription>
 							</Alert>
 						)}
 
-						<div className="space-y-2">
-							<Label
-								htmlFor="username"
-								className="text-uganda-black font-medium"
-							>
-								Username
-							</Label>
+						<Field
+							label="Username"
+							htmlFor="username"
+							hint="Your username, not your email address."
+						>
 							<Input
-								id="username"
 								type="text"
-								placeholder="Enter your username"
 								value={username}
-								onChange={(e) =>
-									setUsername(e.target.value)
-								}
+								onChange={(e) => setUsername(e.target.value)}
 								required
 								disabled={isLoading}
-								className="h-10 border-gray-300 focus:border-uganda-yellow focus:ring-uganda-yellow"
+								autoComplete="username"
+								autoCapitalize="none"
+								autoCorrect="off"
+								spellCheck={false}
+								className="h-10"
 							/>
-						</div>
-						<div className="space-y-2">
-							<Label
-								htmlFor="password"
-								className="text-uganda-black font-medium"
-							>
-								Password
-							</Label>
+						</Field>
+						<Field label="Password" htmlFor="password">
 							<PasswordInput
-								id="password"
-								placeholder="Enter your password"
 								value={password}
-								onChange={(e) =>
-									setPassword(e.target.value)
-								}
+								onChange={(e) => setPassword(e.target.value)}
 								required
 								disabled={isLoading}
-								className="h-10 border-gray-300 focus:border-uganda-yellow focus:ring-uganda-yellow"
+								autoComplete="current-password"
+								className="h-10"
 							/>
-						</div>
+						</Field>
+						{/* Enabled whenever it is not busy: the fields are
+						    `required`, so the browser still stops an empty
+						    submit — and a password manager's autofill, which
+						    doesn't always fire onChange, no longer leaves the
+						    button looking dead. */}
 						<Button
 							type="submit"
-							className="w-full bg-gradient-to-r from-uganda-red to-uganda-yellow hover:from-uganda-red/90 hover:to-uganda-yellow/90 text-white font-semibold py-2 px-4 rounded-md transition-all duration-200"
-							disabled={
-								isLoading || !username || !password
-							}
+							className="h-10 w-full font-semibold"
+							disabled={isLoading}
 						>
-							{isLoading ? "Signing In..." : "Sign In"}
+							{isLoading ? "Signing In…" : "Sign In"}
 						</Button>
 					</form>
 				</CardContent>

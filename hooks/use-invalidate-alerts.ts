@@ -21,6 +21,8 @@ const ALERTS_KEY_ROOTS = new Set([
 	// A signal's timeline: marking it confidential (or any lifecycle step)
 	// adds an event the open details dialog should show at once.
 	"alert-history",
+	// Who may open a confidential signal (the details dialog's notice).
+	"confidential-access",
 ]);
 
 function isAlertsKey(key: unknown): boolean {

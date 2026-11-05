@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import { Label } from "@/components/ui/label";
 import { FieldHint } from "@/components/field-hint";
+import { FieldMessage, RequiredMark } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -47,6 +48,8 @@ export interface CaseLocationSelectProps {
   hideRegion?: boolean;
   /** Guidance shown from an info button on each level's label. */
   hints?: { region?: string; district?: string; subcounty?: string };
+  /** Per-level validation messages, shown under the select and announced with it. */
+  errors?: { region?: string; district?: string; subcounty?: string };
 }
 
 /**
@@ -62,12 +65,24 @@ export function CaseLocationSelect({
   onChange,
   disabled,
   triggerClassName,
-  labelClassName = "text-sm font-medium text-gray-700",
-  fieldClassName = "space-y-2",
+  labelClassName,
+  fieldClassName = "space-y-1.5",
   idPrefix = "case-location",
   hideRegion = false,
   hints,
+  errors,
 }: CaseLocationSelectProps) {
+  // All three levels are required wherever this picker is used; the mark and
+  // aria-required come from here so no caller types "*" into a label.
+  const a11y = (level: "region" | "district" | "subcounty") => ({
+    "aria-required": true as const,
+    "aria-invalid": errors?.[level] ? (true as const) : undefined,
+    "aria-describedby": errors?.[level] ? `${idPrefix}-${level}-error` : undefined,
+  });
+  const levelError = (level: "region" | "district" | "subcounty") =>
+    errors?.[level] ? (
+      <FieldMessage id={`${idPrefix}-${level}-error`}>{errors[level]}</FieldMessage>
+    ) : null;
   const {
     data: regions = [],
     isLoading: regionsLoading,
@@ -141,7 +156,8 @@ export function CaseLocationSelect({
         <div className={fieldClassName}>
           <div className="flex items-center gap-1.5">
             <Label htmlFor={`${idPrefix}-region`} className={labelClassName}>
-              Region *
+              Region
+              <RequiredMark />
             </Label>
             {hints?.region ? <FieldHint text={hints.region} /> : null}
           </div>
@@ -156,10 +172,11 @@ export function CaseLocationSelect({
             <SelectTrigger
               id={`${idPrefix}-region`}
               className={triggerClassName}
+              {...a11y("region")}
             >
               <SelectValue
                 placeholder={
-                  regionsLoading ? "Loading regions..." : "Select region"
+                  regionsLoading ? "Loading regions…" : "Select region"
                 }
               />
             </SelectTrigger>
@@ -171,8 +188,9 @@ export function CaseLocationSelect({
               ))}
             </SelectContent>
           </Select>
+          {levelError("region")}
           {errorMessage(regionsError) ? (
-            <p className="text-xs text-destructive">
+            <p className="text-xs font-medium text-destructive">
               {errorMessage(regionsError)}
             </p>
           ) : null}
@@ -183,7 +201,8 @@ export function CaseLocationSelect({
       <div className={fieldClassName}>
         <div className="flex items-center gap-1.5">
           <Label htmlFor={`${idPrefix}-district`} className={labelClassName}>
-            District *
+            District
+            <RequiredMark />
           </Label>
           {hints?.district ? <FieldHint text={hints.district} /> : null}
         </div>
@@ -208,13 +227,14 @@ export function CaseLocationSelect({
           <SelectTrigger
             id={`${idPrefix}-district`}
             className={triggerClassName}
+            {...a11y("district")}
           >
             <SelectValue
               placeholder={
                 !hideRegion && !value.region
                   ? "Select a region first"
                   : districtsLoading
-                    ? "Loading districts..."
+                    ? "Loading districts…"
                     : "Select district"
               }
             />
@@ -227,8 +247,9 @@ export function CaseLocationSelect({
             ))}
           </SelectContent>
         </Select>
+        {levelError("district")}
         {errorMessage(districtsError) ? (
-          <p className="text-xs text-destructive">
+          <p className="text-xs font-medium text-destructive">
             {errorMessage(districtsError)}
           </p>
         ) : null}
@@ -238,7 +259,8 @@ export function CaseLocationSelect({
       <div className={fieldClassName}>
         <div className="flex items-center gap-1.5">
           <Label htmlFor={`${idPrefix}-subcounty`} className={labelClassName}>
-            Division/Subcounty *
+            Division / subcounty
+            <RequiredMark />
           </Label>
           {hints?.subcounty ? <FieldHint text={hints.subcounty} /> : null}
         </div>
@@ -250,13 +272,14 @@ export function CaseLocationSelect({
           <SelectTrigger
             id={`${idPrefix}-subcounty`}
             className={triggerClassName}
+            {...a11y("subcounty")}
           >
             <SelectValue
               placeholder={
                 !value.district
                   ? "Select a district first"
                   : subcountiesLoading
-                    ? "Loading divisions..."
+                    ? "Loading divisions…"
                     : "Select division/subcounty"
               }
             />
@@ -269,8 +292,9 @@ export function CaseLocationSelect({
             ))}
           </SelectContent>
         </Select>
+        {levelError("subcounty")}
         {errorMessage(subcountiesError) ? (
-          <p className="text-xs text-destructive">
+          <p className="text-xs font-medium text-destructive">
             {errorMessage(subcountiesError)}
           </p>
         ) : null}

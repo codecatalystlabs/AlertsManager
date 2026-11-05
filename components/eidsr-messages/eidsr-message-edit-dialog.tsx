@@ -3,17 +3,18 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
-	DialogFooter,
+	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2 } from "lucide-react";
+import { Field, FormFooter, FormSection } from "@/components/ui/field";
+import { AlertCircle, Loader2 } from "lucide-react";
 import type { EidsrMessage } from "@/lib/eidsr-message-normalize";
 import {
 	eidsrMessageToEditForm,
@@ -152,160 +153,197 @@ export function EidsrMessageEditDialog({
 
 	return (
 		<Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+			<DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col">
 				<DialogHeader>
-					<DialogTitle>
-						Edit 6767 record #{message?.id}
-					</DialogTitle>
+					<DialogTitle>Edit 6767 record #{message?.id}</DialogTitle>
+					<DialogDescription>
+						Correct the details of this SMS (6767) record. Text fields are
+						saved exactly as typed.
+					</DialogDescription>
 				</DialogHeader>
 
-				{loading && (
-					<div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-						<Loader2 className="h-4 w-4 animate-spin" />
-						Loading record from API…
-					</div>
-				)}
+				<DialogBody className="space-y-5">
+					{loading && (
+						<p
+							role="status"
+							className="flex items-center gap-2 py-4 text-sm text-muted-foreground"
+						>
+							<Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+							Loading the full record…
+						</p>
+					)}
 
-				{error && (
-					<Alert variant="destructive">
-						<AlertDescription>{error}</AlertDescription>
-					</Alert>
-				)}
+					{!loading && (
+						<>
+							<FormSection title="Report">
+								<div className="grid gap-4 sm:grid-cols-2">
+									<Field label="Reporter">
+										<Input
+											value={form.personReporting}
+											onChange={(e) =>
+												update("personReporting", e.target.value)
+											}
+											autoComplete="off"
+										/>
+									</Field>
+									<Field label="Phone">
+										<Input
+											type="tel"
+											inputMode="tel"
+											autoComplete="off"
+											value={form.contactNumber}
+											onChange={(e) =>
+												update("contactNumber", e.target.value)
+											}
+										/>
+									</Field>
+									<Field
+										label="Status"
+										hint="Saved exactly as typed. Keep the spelling the record already uses."
+									>
+										<Input
+											value={form.status}
+											onChange={(e) => update("status", e.target.value)}
+											autoComplete="off"
+											spellCheck={false}
+										/>
+									</Field>
+									<Field label="Source of alert">
+										<Input
+											value={form.sourceOfAlert}
+											onChange={(e) =>
+												update("sourceOfAlert", e.target.value)
+											}
+											autoComplete="off"
+										/>
+									</Field>
+								</div>
+							</FormSection>
 
-				{!loading && (
-					<div className="grid gap-3">
-						<div className="grid gap-1.5">
-							<Label>Reporter</Label>
-							<Input
-								value={form.personReporting}
-								onChange={(e) =>
-									update("personReporting", e.target.value)
-								}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Phone</Label>
-							<Input
-								value={form.contactNumber}
-								onChange={(e) =>
-									update("contactNumber", e.target.value)
-								}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Status</Label>
-							<Input
-								value={form.status}
-								onChange={(e) => update("status", e.target.value)}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Source of alert</Label>
-							<Input
-								value={form.sourceOfAlert}
-								onChange={(e) =>
-									update("sourceOfAlert", e.target.value)
-								}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Case name / disease</Label>
-							<Input
-								value={form.alertCaseName}
-								onChange={(e) =>
-									update("alertCaseName", e.target.value)
-								}
-							/>
-						</div>
-						<div className="grid grid-cols-2 gap-3">
-							<div className="grid gap-1.5">
-								<Label>Age</Label>
-								<Input
-									type="number"
-									min={0}
-									value={form.alertCaseAge}
-									onChange={(e) =>
-										update("alertCaseAge", e.target.value)
-									}
-								/>
-							</div>
-							<div className="grid gap-1.5">
-								<Label>Sex</Label>
-								<Input
-									value={form.alertCaseSex}
-									onChange={(e) =>
-										update("alertCaseSex", e.target.value)
-									}
-								/>
-							</div>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Location / district</Label>
-							<DistrictSelect
-								value={form.alertCaseDistrict}
-								onValueChange={(v) =>
-									update("alertCaseDistrict", v)
-								}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Village</Label>
-							<Input
-								value={form.village}
-								onChange={(e) => update("village", e.target.value)}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Sub-county</Label>
-							<Input
-								value={form.subCounty}
-								onChange={(e) => update("subCounty", e.target.value)}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Symptoms / notes</Label>
-							<Textarea
-								value={form.symptoms}
-								onChange={(e) => update("symptoms", e.target.value)}
-								rows={2}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Actions</Label>
-							<Input
-								value={form.actions}
-								onChange={(e) => update("actions", e.target.value)}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Feedback</Label>
-							<Input
-								value={form.feedback}
-								onChange={(e) => update("feedback", e.target.value)}
-							/>
-						</div>
-						<div className="grid gap-1.5">
-							<Label>Message text</Label>
-							<Textarea
-								value={form.messageText}
-								onChange={(e) =>
-									update("messageText", e.target.value)
-								}
-								rows={4}
-							/>
-						</div>
-					</div>
-				)}
+							<FormSection title="Case" divided>
+								<div className="grid gap-4 sm:grid-cols-2">
+									<Field label="Case name / disease" className="sm:col-span-2">
+										<Input
+											value={form.alertCaseName}
+											onChange={(e) =>
+												update("alertCaseName", e.target.value)
+											}
+											autoComplete="off"
+										/>
+									</Field>
+									<Field label="Age" hint="Numbers only.">
+										<Input
+											type="number"
+											inputMode="numeric"
+											min={0}
+											value={form.alertCaseAge}
+											onChange={(e) =>
+												update("alertCaseAge", e.target.value)
+											}
+										/>
+									</Field>
+									<Field
+										label="Sex"
+										hint="Saved exactly as typed, e.g. Male or Female."
+									>
+										<Input
+											value={form.alertCaseSex}
+											onChange={(e) =>
+												update("alertCaseSex", e.target.value)
+											}
+											autoComplete="off"
+										/>
+									</Field>
+								</div>
+							</FormSection>
 
-				<DialogFooter>
-					<Button variant="outline" onClick={onClose} disabled={saving}>
-						Cancel
-					</Button>
-					<Button onClick={handleSubmit} disabled={saving || loading}>
-						{saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-						Save changes
-					</Button>
-				</DialogFooter>
+							<FormSection title="Location" divided>
+								<div className="grid gap-4 sm:grid-cols-2">
+									<Field label="Location / district" className="sm:col-span-2">
+										{(control) => (
+											<DistrictSelect
+												id={control.id}
+												value={form.alertCaseDistrict}
+												onValueChange={(v) =>
+													update("alertCaseDistrict", v)
+												}
+											/>
+										)}
+									</Field>
+									<Field label="Village">
+										<Input
+											value={form.village}
+											onChange={(e) => update("village", e.target.value)}
+											autoComplete="off"
+										/>
+									</Field>
+									<Field label="Sub-county">
+										<Input
+											value={form.subCounty}
+											onChange={(e) => update("subCounty", e.target.value)}
+											autoComplete="off"
+										/>
+									</Field>
+								</div>
+							</FormSection>
+
+							<FormSection title="Notes" divided>
+								<Field label="Symptoms / notes">
+									<Textarea
+										value={form.symptoms}
+										onChange={(e) => update("symptoms", e.target.value)}
+										rows={2}
+									/>
+								</Field>
+								<Field label="Actions">
+									<Input
+										value={form.actions}
+										onChange={(e) => update("actions", e.target.value)}
+										autoComplete="off"
+									/>
+								</Field>
+								<Field label="Feedback">
+									<Input
+										value={form.feedback}
+										onChange={(e) => update("feedback", e.target.value)}
+										autoComplete="off"
+									/>
+								</Field>
+								<Field label="Message text">
+									<Textarea
+										value={form.messageText}
+										onChange={(e) =>
+											update("messageText", e.target.value)
+										}
+										rows={4}
+									/>
+								</Field>
+							</FormSection>
+						</>
+					)}
+				</DialogBody>
+
+				<div className="space-y-3">
+					{error && (
+						<Alert variant="destructive">
+							<AlertCircle aria-hidden className="h-4 w-4" />
+							<AlertDescription>{error}</AlertDescription>
+						</Alert>
+					)}
+					<FormFooter
+						status={
+							loading ? "You can save once the record has loaded." : undefined
+						}
+					>
+						<Button variant="outline" onClick={onClose} disabled={saving}>
+							Cancel
+						</Button>
+						<Button onClick={handleSubmit} disabled={saving || loading}>
+							{saving && <Loader2 aria-hidden className="animate-spin" />}
+							{saving ? "Saving…" : "Save changes"}
+						</Button>
+					</FormFooter>
+				</div>
 			</DialogContent>
 		</Dialog>
 	);

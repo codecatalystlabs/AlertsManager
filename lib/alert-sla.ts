@@ -69,9 +69,9 @@ export interface AlertSla {
  * Low-priority one.
  */
 export const SLA_FILTER_OPTIONS: { value: AlertSlaColor; label: string }[] = [
-	{ value: "green", label: "Green — within its deadline" },
-	{ value: "orange", label: "Orange — deadline passed" },
-	{ value: "red", label: "Red — past twice the deadline" },
+	{ value: "green", label: "Within its deadline" },
+	{ value: "orange", label: "Deadline passed" },
+	{ value: "red", label: "Past twice the deadline" },
 ];
 
 /**
@@ -82,26 +82,6 @@ export const SLA_STATUS_LABEL: Record<AlertSlaColor, string> = {
 	green: "Within deadline",
 	orange: "Deadline passed",
 	red: "Past twice deadline",
-};
-
-/** Legend/filter swatch for each colour. */
-export const SLA_DOT_CLASS: Record<AlertSlaColor, string> = {
-	green: "bg-emerald-500",
-	orange: "bg-orange-500",
-	red: "bg-red-500",
-};
-
-/**
- * Row tints. Soft enough to keep text readable and to not fight the hover/selected
- * states, and paired with a left border so the colour still reads for anyone who
- * can't distinguish the fills.
- */
-const SLA_ROW_CLASS: Record<AlertSlaColor, string> = {
-	green:
-		"border-l-4 border-l-emerald-500 bg-emerald-50/60 hover:bg-emerald-50 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30",
-	orange:
-		"border-l-4 border-l-orange-500 bg-orange-50/60 hover:bg-orange-50 dark:bg-orange-950/20 dark:hover:bg-orange-950/30",
-	red: "border-l-4 border-l-red-500 bg-red-50/60 hover:bg-red-50 dark:bg-red-950/20 dark:hover:bg-red-950/30",
 };
 
 /**
@@ -202,12 +182,6 @@ export function computeAlertSla(alert: SlaSource, now: Date = new Date()): Alert
 		running,
 		deadlineMinutes: verificationDeadlineMinutes(alert.priority),
 	};
-}
-
-/** The row tint for an alert, or undefined when the SLA can't be computed. */
-export function alertSlaRowClass(alert: SlaSource, now?: Date): string | undefined {
-	const sla = computeAlertSla(alert, now);
-	return sla ? SLA_ROW_CLASS[sla.color] : undefined;
 }
 
 /** "1h 25m" / "3d 4h" — the elapsed time, for tooltips and labels. */

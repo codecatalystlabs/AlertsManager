@@ -273,6 +273,7 @@ export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, 
     error,
     onRefresh,
     emptyState,
+    emptyMessage,
     initialState,
     className,
   } = props
@@ -1322,7 +1323,9 @@ export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, 
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
             {filtersActive ? <SearchX className="h-5 w-5" /> : <Inbox className="h-5 w-5" />}
           </span>
-          <p className="text-sm font-medium">{filtersActive ? "Nothing matches these filters" : "No results."}</p>
+          <p className="text-sm font-medium">
+            {filtersActive ? "Nothing matches these filters" : (emptyMessage ?? "Nothing to show yet.")}
+          </p>
           {filtersActive && (
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={clearEverything}>
               Clear filters

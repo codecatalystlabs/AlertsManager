@@ -1,6 +1,6 @@
 import { canTakeStep, type SignalActions } from "@/lib/access";
 import { lockRestrictedColumns } from "@/components/confidential";
-import { isRestricted, restrictedHint } from "@/lib/confidential";
+import { isPeopleOnly, isRestricted, restrictedHint } from "@/lib/confidential";
 import { altCode } from "@/lib/alt-code";
 import { type ColumnDef } from "@tanstack/react-table";
 import { AlertLog } from "@/hooks/use-call-logs-data";
@@ -15,7 +15,6 @@ import {
 	MoreHorizontal,
 	Eye,
 	Edit,
-	Shield,
 	ShieldQuestion,
 	ShieldAlert,
 	MessageCircleReply,
@@ -24,6 +23,9 @@ import {
 	Check,
 	Lock,
 	LockOpen,
+	Users,
+	Copy,
+	Trash2,
 } from "lucide-react";
 import { alertResponse } from "@/constants";
 import {
@@ -31,16 +33,13 @@ import {
 	type AlertPdfData,
 } from "@/lib/alert-pdf";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { SignalOriginBadge } from "@/components/signal-origin-badge";
 import { receivedColumn, signalColumn } from "@/components/signal-columns";
 import { hiddenByDefault } from "@/lib/table-columns";
 import { DiscardLevelBadge } from "@/components/triage";
-import { verificationBlockedReason } from "@/lib/alert-triage";
 import { nextAction, type NextActionKey } from "@/lib/next-action";
 import {
-	VERIFICATION_ESCALATED_FIELD,
 	VERIFICATION_LEVEL_DESK,
 	VERIFICATION_LEVEL_FIELD,
 	type VerificationLevel,
@@ -283,6 +282,8 @@ export interface CallLogsTableCallbacks {
 	 */
 	onToggleConfidential?: (alert: AlertLog) => void;
 	canMarkConfidential?: (alert: AlertLog) => boolean;
+	/** "Who can see it": choose the people a confidential signal is limited to. */
+	onChooseViewers?: (alert: AlertLog) => void;
 }
 
 /** Resolve a response code (e.g. "ViralHemorrhagicFever") to its display name. */
@@ -662,11 +663,14 @@ const buildCallLogsTableColumns = (
 							<DropdownMenuLabel>Actions</DropdownMenuLabel>
 							<DropdownMenuItem
 								onClick={() =>
-									navigator.clipboard.writeText(
-										alertItem.id.toString()
+									// The ID people see and quote is ALT…, not the
+									// bare database number.
+									void navigator.clipboard.writeText(
+										altCode(alertItem.id)
 									)
 								}
 							>
+								<Copy className="mr-2 h-4 w-4" />
 								Copy signal ID
 							</DropdownMenuItem>
 							<DropdownMenuSeparator />
@@ -703,6 +707,18 @@ const buildCallLogsTableColumns = (
 										{alertItem.isConfidential
 											? "Remove confidential mark"
 											: "Mark confidential"}
+									</DropdownMenuItem>
+								)}
+							{callbacks.onChooseViewers &&
+								alertItem.isConfidential &&
+								callbacks.canMarkConfidential?.(alertItem) && (
+									<DropdownMenuItem
+										onClick={() =>
+											callbacks.onChooseViewers?.(alertItem)
+										}
+									>
+										<Users className="h-4 w-4 mr-2" />
+										Who can see it…
 									</DropdownMenuItem>
 								)}
 							{/* Only once the signal has actually REACHED step 7. A confirmed
@@ -756,56 +772,25 @@ const buildCallLogsTableColumns = (
 						    scored signal, but a row on the register still has work
 						    due on it, and a report written mid-pipeline states a
 						    conclusion nobody has reached yet. */}
-							{callbacks.can.triage && !alertItem.isVerified && (
-								<DropdownMenuItem
-									onClick={() =>
-										callbacks.onTriageAlert(alertItem)
-									}
-								>
-									<ShieldQuestion className="h-4 w-4 mr-2" />
-									{alertItem.priority || alertItem.triageDecision ? "Re-triage" : "Triage"}
-								</DropdownMenuItem>
-							)}
-							{/* Triage is a MANDATORY gate: the server rejects verification
-						    of a signal that has not been forwarded. Disabling the
-						    action here says so before the click rather than after,
-						    with the reason in the tooltip. */}
-							{callbacks.can.verify && !alertItem.isVerified &&
+							{/* Triage and verification live on the row's next-step
+						    button, so the menu does not repeat them (it used to
+						    show "Triage" beside the row's own Triage button, plus a
+						    greyed "Verify — triage first"). The one move the button
+						    never offers is revisiting a triage that already sent
+						    the signal forward — that stays here. */}
+							{callbacks.can.triage &&
+								!alertItem.isVerified &&
+								!isRestricted(alertItem) &&
 								(() => {
-									const blocked = verificationBlockedReason(
-										alertItem.triageDecision,
-										alertItem.priority
-									);
-									// Once the desk has escalated, the desk is finished
-									// with this signal — the only verification left to
-									// record is the visit's.
-									const escalated =
-										(alertItem.verificationOutcome ?? "").trim() ===
-										VERIFICATION_ESCALATED_FIELD;
+									const step = nextAction(alertItem).key;
+									if (step === "triage" || step === "retriage") return null;
+									if (!alertItem.priority && !alertItem.triageDecision) return null;
 									return (
 										<DropdownMenuItem
-											disabled={Boolean(blocked)}
-											title={blocked || undefined}
-											onClick={() =>
-												callbacks.onVerifyAlert(
-													alertItem,
-													escalated
-														? VERIFICATION_LEVEL_FIELD
-														: VERIFICATION_LEVEL_DESK
-												)
-											}
-											className={
-												blocked
-													? undefined
-													: "text-green-600 focus:text-green-600"
-											}
+											onClick={() => callbacks.onTriageAlert(alertItem)}
 										>
-											<Shield className="h-4 w-4 mr-2" />
-											{blocked
-												? "Verify — triage first"
-												: escalated
-												? "Record field verification"
-												: "Verify signal"}
+											<ShieldQuestion className="h-4 w-4 mr-2" />
+											Re-triage
 										</DropdownMenuItem>
 									);
 								})()}
@@ -813,11 +798,12 @@ const buildCallLogsTableColumns = (
 								<>
 									<DropdownMenuSeparator />
 									<DropdownMenuItem
-										className="text-red-600 focus:text-red-600"
+										className="text-destructive focus:text-destructive"
 										onClick={() =>
 											callbacks.onDeleteAlert(alertItem.id)
 										}
 									>
+										<Trash2 className="mr-2 h-4 w-4" />
 										Delete signal
 									</DropdownMenuItem>
 								</>
@@ -900,7 +886,7 @@ function NextStepButton({
 		return (
 			<span
 				className="whitespace-nowrap text-xs text-muted-foreground"
-				title={restrictedHint(alert.alertCaseDistrict)}
+				title={restrictedHint(alert.alertCaseDistrict, isPeopleOnly(alert))}
 			>
 				{waiting}
 			</span>
@@ -967,11 +953,10 @@ function NextStepButton({
 					Desk done
 				</span>
 				<Button
-					size="sm"
-					variant="default"
+					size="xs"
 					title={escalationTitle(alert)}
 					onClick={() => run["field-verify"]()}
-					className="h-6 px-2 text-[11px] font-semibold shadow-sm shadow-primary/20 hover:shadow focus-visible:ring-primary"
+					className="font-semibold"
 				>
 					Field verify
 				</Button>
@@ -991,20 +976,18 @@ function NextStepButton({
 		return (
 			<div className="flex items-center gap-1">
 				<Button
-					size="sm"
-					variant="default"
+					size="xs"
 					title="Verify from the desk — by phone, or from the records."
 					onClick={() => run.verify()}
-					className="h-6 px-2 text-[11px] font-semibold shadow-sm shadow-primary/20 hover:shadow focus-visible:ring-primary"
+					className="font-semibold"
 				>
 					Desk verify
 				</Button>
 				<Button
-					size="sm"
+					size="xs"
 					variant="outline"
 					title="Record a field verification — a visit that answers the same question on site."
 					onClick={() => run["field-verify"]()}
-					className="h-6 border-input px-2 text-[11px] font-medium text-foreground shadow-sm"
 				>
 					Field verify
 				</Button>
@@ -1026,16 +1009,11 @@ function NextStepButton({
 	// work waiting — but it is a bordered, raised button too, not text.
 	return (
 		<Button
-			size="sm"
+			size="xs"
 			variant={action.actionable ? "default" : "outline"}
 			title={action.hint}
 			onClick={() => run[action.key]()}
-			className={cn(
-				"h-6 px-2 text-[11px] shadow-sm",
-				action.actionable
-					? "font-semibold shadow-primary/20 hover:shadow focus-visible:ring-primary"
-					: "border-input font-medium text-foreground"
-			)}
+			className={action.actionable ? "font-semibold" : undefined}
 		>
 			{action.label}
 		</Button>

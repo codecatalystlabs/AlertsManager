@@ -223,7 +223,7 @@ function ChipButton({
 			{icon}
 			<span className="shrink-0 text-muted-foreground">{label}</span>
 			<span className="truncate font-semibold">{value}</span>
-			<ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+			<ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
 			{changed && (
 				<span
 					className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-uganda-yellow ring-2 ring-background"

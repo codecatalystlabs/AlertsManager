@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+	AlertCircle,
 	Building2,
 	ChevronLeft,
 	ChevronRight,
@@ -15,6 +16,8 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,11 +25,19 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import {
+	Field,
+	FormFooter,
+	FormSection,
+	RequiredLegend,
+	type FieldControlProps,
+} from "@/components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -307,26 +318,26 @@ export default function FacilitiesPage() {
 		setForm((prev) => ({ ...prev, ...patch }));
 
 	return (
-		<div className="space-y-3">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div className="min-w-0">
-					<h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
-						<Building2 className="h-4 w-4 text-uganda-red" />
-						Health Facilities
-					</h2>
-					<p className="text-xs text-muted-foreground">
+		<div className="space-y-2.5">
+			<PageHeader
+				title="Health Facilities"
+				icon={Building2}
+				description={
+					<>
 						The national Master Facility List — the reference list behind
 						every facility picker.
 						{!isAdmin && " Read-only: your role cannot change it."}
-					</p>
-				</div>
-				{isAdmin && (
-					<Button size="sm" className="h-8 gap-1.5" onClick={openCreate}>
-						<Plus className="h-4 w-4" />
-						Add facility
-					</Button>
-				)}
-			</div>
+					</>
+				}
+				actions={
+					isAdmin && (
+						<Button size="sm" className="h-8 gap-1.5" onClick={openCreate}>
+							<Plus />
+							Add facility
+						</Button>
+					)
+				}
+			/>
 
 			{error && (
 				<Alert variant="destructive">
@@ -346,13 +357,14 @@ export default function FacilitiesPage() {
 					</div>
 
 					<div className="flex flex-wrap items-center gap-2 pt-1.5">
-						<div className="relative">
-							<Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+						<div className="relative w-full sm:w-auto">
+							<Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
 							<Input
 								value={search}
 								onChange={(e) => setSearch(e.target.value)}
 								placeholder="Search name or uid…"
-								className="h-8 w-56 pl-7 text-xs"
+								aria-label="Search facilities by name or uid"
+								className="h-8 w-full pl-7 text-xs sm:w-56"
 							/>
 						</div>
 
@@ -360,18 +372,21 @@ export default function FacilitiesPage() {
 							value={region}
 							onChange={changeRegion}
 							placeholder="All regions"
+							label="Region"
 							options={facets?.regions ?? []}
 						/>
 						<FilterSelect
 							value={district}
 							onChange={changeDistrict}
 							placeholder="All districts"
+							label="District"
 							options={facets?.districts ?? []}
 						/>
 						<FilterSelect
 							value={subcounty}
 							onChange={setSubcounty}
-							placeholder={district === "all" ? "Select a district" : "All divisions"}
+							placeholder={district === "all" ? "Pick district first" : "All divisions"}
+							label="Division"
 							options={facets?.subCounties ?? []}
 							disabled={district === "all"}
 						/>
@@ -379,12 +394,14 @@ export default function FacilitiesPage() {
 							value={level}
 							onChange={setLevel}
 							placeholder="All levels"
+							label="Level"
 							options={facets?.levels ?? []}
 						/>
 						<FilterSelect
 							value={ownership}
 							onChange={setOwnership}
 							placeholder="All ownership"
+							label="Ownership"
 							options={facets?.ownerships ?? []}
 							labelFor={(v) => FACILITY_OWNERSHIP_LABELS[v] ?? v}
 						/>
@@ -392,6 +409,7 @@ export default function FacilitiesPage() {
 							value={status}
 							onChange={setStatus}
 							placeholder="Any status"
+							label="Status"
 							options={facets?.statuses ?? []}
 						/>
 					</div>
@@ -428,7 +446,7 @@ export default function FacilitiesPage() {
 									</TableRow>
 								) : (
 									facilities.map((f) => (
-										<TableRow key={f.id} className={f.active ? undefined : "opacity-60"}>
+										<TableRow key={f.id} className={f.active ? undefined : "opacity-75"}>
 											<TableCell>
 												<div className="font-medium">{f.name}</div>
 												<div className="text-[11px] text-muted-foreground">
@@ -451,11 +469,15 @@ export default function FacilitiesPage() {
 											<TableCell>{f.region || "—"}</TableCell>
 											<TableCell>
 												<div className="flex flex-col gap-0.5">
+													{/* Functional is the normal state, so it must not wear the
+													    crimson that means "act now" everywhere else. */}
 													<Badge
-														variant={
-															f.status === "Functional" ? "default" : "secondary"
-														}
-														className="w-fit text-[10px]"
+														variant="secondary"
+														className={cn(
+															"w-fit text-[10px]",
+															f.status === "Functional" &&
+																"border-success/30 bg-success/10 text-emerald-800 hover:bg-success/10"
+														)}
 													>
 														{f.status || "Unknown"}
 													</Badge>
@@ -477,6 +499,7 @@ export default function FacilitiesPage() {
 															variant="ghost"
 															className="h-6 w-6 p-0"
 															title="Edit"
+															aria-label={`Edit ${f.name}`}
 															onClick={() => openEdit(f)}
 														>
 															<Edit className="h-3.5 w-3.5" />
@@ -486,6 +509,7 @@ export default function FacilitiesPage() {
 															variant="ghost"
 															className="h-6 w-6 p-0"
 															title={f.active ? "Retire" : "Restore"}
+															aria-label={`${f.active ? "Retire" : "Restore"} ${f.name}`}
 															onClick={() => void toggleActive(f)}
 														>
 															{f.active ? (
@@ -496,9 +520,10 @@ export default function FacilitiesPage() {
 														</Button>
 														<Button
 															size="sm"
-															variant="ghost"
-															className="h-6 w-6 p-0 text-destructive"
+															variant="ghost-destructive"
+															className="h-6 w-6 p-0"
 															title="Delete"
+															aria-label={`Delete ${f.name}`}
 															onClick={() => setDeleting(f)}
 														>
 															<Trash2 className="h-3.5 w-3.5" />
@@ -548,7 +573,7 @@ export default function FacilitiesPage() {
 			</Card>
 
 			<Dialog open={formOpen} onOpenChange={setFormOpen}>
-				<DialogContent className="max-w-3xl">
+				<DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? "Edit facility" : "Add facility"}
@@ -556,126 +581,174 @@ export default function FacilitiesPage() {
 						<DialogDescription>
 							{editing
 								? "Changes take effect in every facility picker immediately."
-								: "The uid is the facility's business key — facility names are not unique, so it is required."}
+								: "The UID is the facility's business key. Facility names are not unique, so it is required."}
 						</DialogDescription>
 					</DialogHeader>
 
-					{formError && (
-						<Alert variant="destructive">
-							<AlertDescription>{formError}</AlertDescription>
-						</Alert>
-					)}
+					<DialogBody className="space-y-5">
+						<RequiredLegend />
 
-					<div className="grid gap-3 sm:grid-cols-2">
-						<Field label="Name" required>
-							<Input
-								value={form.name ?? ""}
-								onChange={(e) => set({ name: e.target.value })}
-								className="h-8 text-xs"
-							/>
-						</Field>
-						<Field
-							label="UID"
-							required
-							hint="DHIS2 organisation-unit uid; unique across the list"
-						>
-							<Input
-								value={form.uid ?? ""}
-								onChange={(e) => set({ uid: e.target.value })}
-								className="h-8 font-mono text-xs"
-							/>
-						</Field>
-						<Field label="Short name">
-							<Input
-								value={form.shortName ?? ""}
-								onChange={(e) => set({ shortName: e.target.value })}
-								className="h-8 text-xs"
-							/>
-						</Field>
-						<Field label="Level">
-							<VocabSelect
-								value={form.level ?? ""}
-								onChange={(v) => set({ level: v })}
-								options={[...FACILITY_LEVELS]}
-								labelFor={levelLabel}
-							/>
-						</Field>
-						<Field label="Ownership">
-							<VocabSelect
-								value={form.ownership ?? ""}
-								onChange={(v) => set({ ownership: v })}
-								options={[...FACILITY_OWNERSHIPS]}
-								labelFor={(v) => `${v} — ${FACILITY_OWNERSHIP_LABELS[v] ?? v}`}
-							/>
-						</Field>
-						<Field label="Region">
-							<Input
-								value={form.region ?? ""}
-								onChange={(e) => set({ region: e.target.value })}
-								className="h-8 text-xs"
-							/>
-						</Field>
-						<Field label="District">
-							<Input
-								value={form.district ?? ""}
-								onChange={(e) => set({ district: e.target.value })}
-								className="h-8 text-xs"
-							/>
-						</Field>
-						<Field label="Subcounty">
-							<Input
-								value={form.subCounty ?? ""}
-								onChange={(e) => set({ subCounty: e.target.value })}
-								className="h-8 text-xs"
-							/>
-						</Field>
-						<Field label="Operational status">
-							<VocabSelect
-								value={form.status ?? ""}
-								onChange={(v) => set({ status: v })}
-								options={[...FACILITY_STATUSES]}
-							/>
-						</Field>
-						<Field
-							label="Routine reporting"
-							hint="A facility can be functional but non-reporting"
-						>
-							<VocabSelect
-								value={form.reporting ?? ""}
-								onChange={(v) => set({ reporting: v })}
-								options={[...FACILITY_REPORTING]}
-							/>
-						</Field>
-					</div>
+						<FormSection title="Identity">
+							<div className="grid gap-4 sm:grid-cols-2">
+								<Field label="Name" required>
+									<Input
+										value={form.name ?? ""}
+										onChange={(e) => set({ name: e.target.value })}
+									/>
+								</Field>
+								<Field
+									label="UID"
+									required
+									hint="DHIS2 organisation-unit UID; unique across the list."
+								>
+									<Input
+										value={form.uid ?? ""}
+										onChange={(e) => set({ uid: e.target.value })}
+										autoCapitalize="none"
+										autoCorrect="off"
+										spellCheck={false}
+										className="font-mono"
+									/>
+								</Field>
+								<Field label="Short name" optional>
+									<Input
+										value={form.shortName ?? ""}
+										onChange={(e) => set({ shortName: e.target.value })}
+									/>
+								</Field>
+								<Field label="Level" optional>
+									{(control) => (
+										<VocabSelect
+											control={control}
+											value={form.level ?? ""}
+											onChange={(v) => set({ level: v })}
+											options={[...FACILITY_LEVELS]}
+											labelFor={levelLabel}
+										/>
+									)}
+								</Field>
+								<Field label="Ownership" optional>
+									{(control) => (
+										<VocabSelect
+											control={control}
+											value={form.ownership ?? ""}
+											onChange={(v) => set({ ownership: v })}
+											options={[...FACILITY_OWNERSHIPS]}
+											labelFor={(v) => `${v} — ${FACILITY_OWNERSHIP_LABELS[v] ?? v}`}
+										/>
+									)}
+								</Field>
+							</div>
+						</FormSection>
 
-					<div className="flex items-center gap-2 pt-1">
-						<Switch
-							id="facility-active"
-							checked={form.active !== false}
-							onCheckedChange={(v) => set({ active: v })}
-						/>
-						<Label htmlFor="facility-active" className="text-xs">
-							Selectable in facility pickers
-						</Label>
-					</div>
+						<FormSection title="Location" divided>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<Field label="Region" optional>
+									<Input
+										value={form.region ?? ""}
+										onChange={(e) => set({ region: e.target.value })}
+									/>
+								</Field>
+								<Field label="District" optional>
+									<Input
+										value={form.district ?? ""}
+										onChange={(e) => set({ district: e.target.value })}
+									/>
+								</Field>
+								<Field label="Subcounty" optional>
+									<Input
+										value={form.subCounty ?? ""}
+										onChange={(e) => set({ subCounty: e.target.value })}
+									/>
+								</Field>
+							</div>
+						</FormSection>
 
-					<div className="flex justify-end gap-2 pt-2">
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => setFormOpen(false)}
-							disabled={saving}
+						<FormSection title="Status" divided>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<Field label="Operational status" optional>
+									{(control) => (
+										<VocabSelect
+											control={control}
+											value={form.status ?? ""}
+											onChange={(v) => set({ status: v })}
+											options={[...FACILITY_STATUSES]}
+										/>
+									)}
+								</Field>
+								<Field
+									label="Routine reporting"
+									optional
+									hint="A facility can be functional but non-reporting."
+								>
+									{(control) => (
+										<VocabSelect
+											control={control}
+											value={form.reporting ?? ""}
+											onChange={(v) => set({ reporting: v })}
+											options={[...FACILITY_REPORTING]}
+										/>
+									)}
+								</Field>
+							</div>
+
+							<div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+								<div className="min-w-0 space-y-1">
+									<Label htmlFor="facility-active">
+										Selectable in facility pickers
+									</Label>
+									<p
+										id="facility-active-hint"
+										className="text-xs leading-snug text-muted-foreground text-pretty"
+									>
+										Turn off to retire the facility: it stays on the alerts
+										that already name it but leaves every picker.
+									</p>
+								</div>
+								<Switch
+									id="facility-active"
+									aria-describedby="facility-active-hint"
+									checked={form.active !== false}
+									onCheckedChange={(v) => set({ active: v })}
+								/>
+							</div>
+						</FormSection>
+					</DialogBody>
+
+					<div className="space-y-3">
+						{formError && (
+							<Alert variant="destructive">
+								<AlertCircle aria-hidden className="h-4 w-4" />
+								<AlertDescription>{formError}</AlertDescription>
+							</Alert>
+						)}
+						<FormFooter
+							status={
+								!form.name?.trim() || !form.uid?.trim()
+									? `Enter the facility's ${[
+											!form.name?.trim() && "name",
+											!form.uid?.trim() && "UID",
+										]
+											.filter(Boolean)
+											.join(" and ")} to save.`
+									: undefined
+							}
 						>
-							Cancel
-						</Button>
-						<Button
-							size="sm"
-							onClick={() => void handleSave()}
-							disabled={saving || !form.name?.trim() || !form.uid?.trim()}
-						>
-							{saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-							{editing ? "Save changes" : "Add facility"}
-						</Button>
+							<Button
+								variant="outline"
+								onClick={() => setFormOpen(false)}
+								disabled={saving}
+							>
+								Cancel
+							</Button>
+							<Button
+								onClick={() => void handleSave()}
+								disabled={saving || !form.name?.trim() || !form.uid?.trim()}
+							>
+								{saving && <Loader2 aria-hidden className="animate-spin" />}
+								{saving ? "Saving…" : editing ? "Save changes" : "Add facility"}
+							</Button>
+						</FormFooter>
 					</div>
 				</DialogContent>
 			</Dialog>
@@ -704,17 +777,20 @@ function FilterSelect({
 	options,
 	labelFor,
 	disabled,
+	label,
 }: {
 	value: string;
 	onChange: (v: string) => void;
 	placeholder: string;
+	/** Accessible name — once a value is picked the placeholder is gone. */
+	label: string;
 	options: string[];
 	labelFor?: (v: string) => string;
 	disabled?: boolean;
 }) {
 	return (
 		<Select value={value} onValueChange={onChange} disabled={disabled}>
-			<SelectTrigger className="h-8 w-[150px] text-xs">
+			<SelectTrigger aria-label={label} className="h-8 w-[calc(50%-0.25rem)] text-xs sm:w-[140px]">
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
 			<SelectContent>
@@ -739,18 +815,21 @@ function VocabSelect({
 	onChange,
 	options,
 	labelFor,
+	control,
 }: {
 	value: string;
 	onChange: (v: string) => void;
 	options: string[];
 	labelFor?: (v: string) => string;
+	/** id + aria wiring from the surrounding <Field>. */
+	control?: FieldControlProps;
 }) {
 	return (
 		<Select
 			value={value || NONE}
 			onValueChange={(v) => onChange(v === NONE ? "" : v)}
 		>
-			<SelectTrigger className="h-8 text-xs">
+			<SelectTrigger {...control}>
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -762,28 +841,5 @@ function VocabSelect({
 				))}
 			</SelectContent>
 		</Select>
-	);
-}
-
-function Field({
-	label,
-	required,
-	hint,
-	children,
-}: {
-	label: string;
-	required?: boolean;
-	hint?: string;
-	children: React.ReactNode;
-}) {
-	return (
-		<div className="space-y-1">
-			<Label className="text-xs">
-				{label}
-				{required && <span className="text-destructive"> *</span>}
-			</Label>
-			{children}
-			{hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-		</div>
 	);
 }

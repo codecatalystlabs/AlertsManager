@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,21 @@ import { cn } from "@/lib/utils";
 interface SummaryItem {
 	label: string;
 	value: string;
+	/** Free text that reads as a paragraph: takes the card's full width and
+	 *  keeps the reporter's line breaks. */
+	wide?: boolean;
 }
+
+/** First-strong isolate: a part keeps its own direction when joined, so an
+ *  Arabic name never drags the phone number after it into right-to-left. */
+const isolate = (s: string) => `\u2068${s}\u2069`;
+
+const COUNT = new Intl.NumberFormat("en-UG");
+/** "1234567" → "1,234,567"; anything that is not a plain count stays as typed. */
+const count = (s: string) => (/^\d+$/.test(s) ? COUNT.format(Number(s)) : s);
+
+/** Past this a "short" fact reads as a sentence and gets the full width. */
+const LONG_VALUE = 48;
 
 function text(value: unknown): string {
 	if (value == null) return "";
@@ -35,10 +49,12 @@ export function buildSignalSummary(alert: unknown): SummaryItem[] {
 		text(a.alertCaseDistrict),
 	]
 		.filter(Boolean)
+		.map(isolate)
 		.join(", ");
 
 	const reporter = [text(a.personReporting), text(a.contactNumber)]
 		.filter(Boolean)
+		.map(isolate)
 		.join(" · ");
 
 	const items: SummaryItem[] = [
@@ -47,17 +63,24 @@ export function buildSignalSummary(alert: unknown): SummaryItem[] {
 		{ label: "Location", value: place },
 		{ label: "Reported by", value: reporter },
 		{ label: "Source", value: text(a.sourceOfAlert) },
-		{ label: "Number affected", value: text(a.numberAffected) },
-		{ label: "Symptoms", value: text(a.symptoms) },
+		{ label: "Number affected", value: count(text(a.numberAffected)) },
+		{ label: "Symptoms", value: text(a.symptoms), wide: true },
 		{
 			label: "Description",
 			value:
 				text(a.briefDescription) || text(a.history) || text(a.narrative),
+			wide: true,
 		},
-		{ label: "Additional information", value: text(a.additionalInformation) },
+		{
+			label: "Additional information",
+			value: text(a.additionalInformation),
+			wide: true,
+		},
 	];
 
-	return items.filter((i) => i.value);
+	return items
+		.filter((i) => i.value)
+		.map((i) => ({ ...i, wide: i.wide || i.value.length > LONG_VALUE }));
 }
 
 /**
@@ -80,26 +103,40 @@ export function SignalSummaryCard({
 	className?: string;
 }) {
 	const items = useMemo(() => buildSignalSummary(alert), [alert]);
+	const headingId = `ss${useId().replace(/:/g, "")}`;
 	if (items.length === 0) return null;
 
+	// Carbon read-only fields: label (12/16, secondary) above value (14/18),
+	// short facts flowing into as many columns as the dialog is wide, free
+	// text full-width underneath. A fill, not a border, marks it read-only.
 	return (
-		<div className={cn("rounded-lg border bg-muted/40 p-3", className)}>
-			<h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+		<section
+			aria-labelledby={headingId}
+			className={cn("rounded-lg bg-muted/60 px-4 py-3.5", className)}
+		>
+			<h3 id={headingId} className="text-sm font-semibold leading-[18px] text-foreground">
 				The signal
 			</h3>
-			<dl className="mt-2 space-y-1.5 text-sm">
+			<dl className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-8 gap-y-3">
 				{items.map((item) => (
 					<div
 						key={item.label}
-						className="grid grid-cols-[9rem_1fr] gap-2"
+						className={cn("min-w-0", item.wide && "col-span-full")}
 					>
-						<dt className="text-xs uppercase tracking-wide text-muted-foreground">
+						<dt className="text-xs leading-4 tracking-[0.32px] text-muted-foreground">
 							{item.label}
 						</dt>
-						<dd className="break-words">{item.value}</dd>
+						<dd
+							className={cn(
+								"mt-1 break-words text-sm leading-[18px] text-foreground",
+								item.wide && "max-w-[75ch] whitespace-pre-line text-pretty",
+							)}
+						>
+							{item.value}
+						</dd>
 					</div>
 				))}
 			</dl>
-		</div>
+		</section>
 	);
 }

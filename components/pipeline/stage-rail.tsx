@@ -24,10 +24,10 @@ import { Check, CircleDashed, CircleSlash, Lock } from "lucide-react";
 const STATE_STYLE: Record<StageState, string> = {
 	done: "border-success/40 bg-success/10 text-success",
 	current: "border-uganda-red bg-uganda-red/5 text-uganda-black ring-1 ring-uganda-red",
-	pending: "border-gray-200 bg-white text-gray-400",
+	pending: "border-gray-200 bg-white text-muted-foreground",
 	skipped: "border-warning/40 bg-warning/10 text-warning",
-	blocked: "border-gray-200 bg-gray-50 text-gray-400",
-	locked: "border-gray-200 bg-gray-50 text-gray-400",
+	blocked: "border-gray-200 bg-gray-50 text-muted-foreground",
+	locked: "border-gray-200 bg-gray-50 text-muted-foreground",
 };
 
 function StateIcon({ state }: { state: StageState }) {

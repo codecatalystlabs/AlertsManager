@@ -22,6 +22,7 @@ import {
 	type LucideIcon,
 	Lock,
 	LockOpen,
+	Users,
 } from "lucide-react";
 
 import {
@@ -31,7 +32,7 @@ import {
 	type AlertHistoryEvent,
 } from "@/lib/fetch-alert-history";
 import { cn } from "@/lib/utils";
-import { districtAccounts } from "@/lib/confidential";
+import { districtAccounts, viewerSentence } from "@/lib/confidential";
 
 interface SignalTimelineProps {
 	/** Alert id; when undefined the timeline simply renders empty (no fetch). */
@@ -66,6 +67,12 @@ function styleFor(action: string, detail?: AlertHistoryDetail): ActionStyle {
 			return { label: "Marked confidential", icon: Lock, tone: "text-foreground border-foreground/40 bg-muted" };
 		case "confidential_cleared":
 			return { label: "Confidential mark removed", icon: LockOpen, tone: "text-foreground border-foreground/40 bg-muted" };
+		case "confidential_access_changed":
+			return {
+				label: detail?.peopleOnly ? "Limited to chosen people" : "Open to the whole district again",
+				icon: Users,
+				tone: "text-foreground border-foreground/40 bg-muted",
+			};
 		case "lab_requested":
 			return { label: "Lab test requested", icon: FlaskConical, tone: "text-indigo-600 border-indigo-500 bg-indigo-50" };
 		case "lab_request_sent":
@@ -186,6 +193,19 @@ function summarise(event: AlertHistoryEvent): string {
 		case "confidential_cleared":
 			parts.push("visible to national and regional accounts again");
 			break;
+		case "confidential_access_changed": {
+			const names = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+			const added = names(d.added);
+			const removed = names(d.removed);
+			if (d.reason === "moved") {
+				parts.push(`list cleared: moved${d.from ? ` from ${d.from}` : ""}${d.to ? ` to ${d.to}` : ""}`);
+				break;
+			}
+			if (added.length) parts.push(`added ${viewerSentence(added, 5)}`);
+			if (removed.length) parts.push(`removed ${viewerSentence(removed, 5)}`);
+			if (d.voidedLinks) parts.push("open verification links cancelled");
+			break;
+		}
 		case "lab_requested":
 			if (Array.isArray(d.tests) && d.tests.length) parts.push(d.tests.join(", "));
 			if (d.sample) parts.push(String(d.sample));

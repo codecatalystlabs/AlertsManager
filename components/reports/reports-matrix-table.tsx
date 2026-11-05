@@ -183,7 +183,7 @@ export const ReportsMatrixTable = memo<ReportsMatrixTableProps>(
 																	"h-3.5 w-3.5",
 																	districtFilter.trim()
 																		? "text-uganda-red"
-																		: "text-slate-500"
+																		: "text-muted-foreground"
 																)}
 															/>
 														</Button>
@@ -276,7 +276,7 @@ export const ReportsMatrixTable = memo<ReportsMatrixTableProps>(
 											<TableCell
 												className={cn(
 													"h-8 px-2 font-medium sticky left-0 z-10 bg-inherit border-r border-slate-200 whitespace-nowrap",
-													isMissingLabel(row.label) ? "italic text-slate-500" : "text-slate-900"
+													isMissingLabel(row.label) ? "italic text-muted-foreground" : "text-slate-900"
 												)}
 											>
 												{row.label}
@@ -290,7 +290,7 @@ export const ReportsMatrixTable = memo<ReportsMatrixTableProps>(
 															"h-8 px-2 text-center tabular-nums border-r border-slate-50 last:border-r-0",
 															value > 0
 																? "text-slate-900 font-medium"
-																: "text-slate-400"
+																: "text-muted-foreground"
 														)}
 													>
 														{value}

@@ -1,5 +1,6 @@
 "use client";
 
+import { FlagStripe } from "@/components/flag-stripe";
 import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -38,7 +39,7 @@ import {
 	type PermissionGroup,
 } from "@/lib/access-api";
 import { groupHeld } from "@/components/access/permission-labels";
-import { FieldError } from "@/components/access/access-bits";
+import { Field, FieldMessage } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { userFullName, userInitials } from "@/lib/user-name";
 
@@ -95,9 +96,9 @@ function ReadOnlyField({
 }) {
 	return (
 		<div className="flex min-w-0 gap-3 rounded-md border bg-white px-3 py-2.5">
-			<Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+			<Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
 			<div className="min-w-0">
-				<p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+				<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
 					{label}
 				</p>
 				<p className="truncate text-sm font-medium text-slate-900">
@@ -108,19 +109,29 @@ function ReadOnlyField({
 	);
 }
 
+const PROFILE_AUTOCOMPLETE: Partial<Record<keyof ProfileForm, string>> = {
+	firstName: "given-name",
+	lastName: "family-name",
+	otherName: "additional-name",
+	email: "email",
+	affiliation: "organization",
+};
+
+/**
+ * The input for one details row while editing. The row's own label is the
+ * field's <label> (see DetailRow), so this renders just the control and its
+ * error — before, edit mode printed the name three times: row label, field
+ * label and placeholder.
+ */
 function EditableField({
 	id,
-	label,
 	value,
-	placeholder,
 	type = "text",
 	error,
 	onChange,
 }: {
 	id: keyof ProfileForm;
-	label: string;
 	value: string;
-	placeholder: string;
 	type?: string;
 	/** The server's message for this field, if it refused it. */
 	error?: string;
@@ -128,19 +139,17 @@ function EditableField({
 }) {
 	return (
 		<div className="space-y-1.5">
-			<Label htmlFor={id} className="text-xs font-semibold text-slate-700">
-				{label}
-			</Label>
 			<Input
 				id={id}
 				type={type}
 				value={value}
 				onChange={(event) => onChange(id, event.target.value)}
-				placeholder={placeholder}
+				autoComplete={PROFILE_AUTOCOMPLETE[id]}
 				className="h-9"
-				aria-invalid={Boolean(error)}
+				aria-invalid={error ? true : undefined}
+				aria-describedby={error ? `${id}-error` : undefined}
 			/>
-			<FieldError message={error} />
+			{error && <FieldMessage id={`${id}-error`}>{error}</FieldMessage>}
 		</div>
 	);
 }
@@ -264,7 +273,7 @@ export default function ProfilePage() {
 
 	if (loading) {
 		return (
-			<div className="mx-auto w-full max-w-6xl p-4">
+			<div className="mx-auto w-full max-w-6xl">
 				<div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
 					<div className="h-64 animate-pulse rounded-md border bg-slate-100" />
 					<div className="h-64 animate-pulse rounded-md border bg-slate-100" />
@@ -278,7 +287,7 @@ export default function ProfilePage() {
 			<div className="mx-auto w-full max-w-3xl p-4">
 				<Card className="surface-danger">
 					<CardContent className="flex items-start gap-3">
-						<AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
+						<AlertCircle className="mt-0.5 h-5 w-5 text-destructive" aria-hidden />
 						<div>
 							<h1 className="font-semibold text-destructive">
 								Profile unavailable
@@ -304,19 +313,15 @@ export default function ProfilePage() {
 	].filter(Boolean) as string[];
 
 	return (
-		<div className="mx-auto w-full max-w-6xl p-4">
+		<div className="mx-auto w-full max-w-6xl">
 			<div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
 				{/* ---- Credential card ---- */}
-				<aside className="space-y-4 lg:sticky lg:top-4">
+				<aside className="space-y-4 lg:sticky lg:top-16">
 					<div className="overflow-hidden rounded-2xl bg-slate-950 text-white shadow-lg">
-						<div className="flex h-1.5">
-							<span className="flex-1 bg-slate-900" />
-							<span className="flex-1 bg-uganda-yellow" />
-							<span className="flex-1 bg-uganda-red" />
-						</div>
+						<FlagStripe className="h-1.5 [&>span:first-child]:bg-slate-900" />
 						<div className="p-5">
 							<div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em]">
-								<span className="text-slate-500">Health alert credential</span>
+								<span className="text-slate-300">Health alert credential</span>
 								<span className="text-uganda-yellow">
 									MOH-UG-{String(user.id).padStart(4, "0")}
 								</span>
@@ -342,7 +347,7 @@ export default function ProfilePage() {
 									<h1 className="truncate text-lg font-semibold leading-tight tracking-tight">
 										{fullName}
 									</h1>
-									<p className="mt-0.5 truncate font-mono text-xs text-slate-400">
+									<p className="mt-0.5 truncate font-mono text-xs text-slate-300">
 										@{user.username}
 									</p>
 								</div>
@@ -356,7 +361,7 @@ export default function ProfilePage() {
 									["Since", formatDate(user.createdAt), "text-white"],
 								].map(([k, v, tone]) => (
 									<div key={k} className="bg-slate-900 px-3 py-2.5">
-										<dt className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+										<dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
 											{k}
 										</dt>
 										<dd className={cn("mt-0.5 truncate font-semibold", tone)}>{v}</dd>
@@ -364,8 +369,8 @@ export default function ProfilePage() {
 								))}
 							</dl>
 
-							<p className="mt-4 flex items-start gap-1.5 text-[11px] leading-snug text-slate-500">
-								<Lock className="mt-0.5 h-3 w-3 shrink-0" />
+							<p className="mt-4 flex items-start gap-1.5 text-[11px] leading-snug text-slate-300">
+								<Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
 								Role, jurisdiction and username are managed by a system administrator.
 							</p>
 						</div>
@@ -384,9 +389,9 @@ export default function ProfilePage() {
 							)}
 						>
 							{error ? (
-								<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+								<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
 							) : (
-								<Check className="mt-0.5 h-4 w-4 shrink-0" />
+								<Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
 							)}
 							<span>{error || success}</span>
 						</div>
@@ -400,49 +405,53 @@ export default function ProfilePage() {
 						</TabsList>
 
 						<TabsContent value="profile" className="mt-0 space-y-4">
-							<section className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+							<form
+								aria-labelledby="personal-details-heading"
+								className="overflow-hidden rounded-2xl border bg-white shadow-sm"
+								onSubmit={(e) => {
+									e.preventDefault();
+									if (isEditing && !saving) void handleSave();
+								}}
+							>
 								<div className="flex items-center justify-between gap-3 border-b px-5 py-4">
 									<div>
-										<h2 className="text-base font-semibold text-slate-950">Personal details</h2>
-										<p className="text-xs text-slate-500">How colleagues and the system identify you.</p>
+										<h2 id="personal-details-heading" className="text-base font-semibold text-slate-950">Personal details</h2>
+										<p className="text-xs text-muted-foreground">How colleagues and the system identify you.</p>
 									</div>
 									{isEditing ? (
 										<div className="flex gap-2">
 											<Button type="button" variant="outline" size="sm" onClick={handleCancel} disabled={saving}>
-												<X className="h-4 w-4" />
+												<X className="h-4 w-4" aria-hidden />
 												Cancel
 											</Button>
-											<Button type="button" size="sm" onClick={handleSave} disabled={saving}>
-												{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-												Save
+											<Button type="submit" size="sm" disabled={saving}>
+												{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+												{saving ? "Saving…" : "Save changes"}
 											</Button>
 										</div>
 									) : (
 										<Button type="button" variant="outline" size="sm" onClick={handleEdit}>
-											<Edit3 className="h-4 w-4" />
+											<Edit3 className="h-4 w-4" aria-hidden />
 											Edit
 										</Button>
 									)}
 								</div>
 
 								<div className="divide-y">
-									<DetailRow label="First name" value={user.firstName} editing={isEditing}
-										input={<EditableField id="firstName" error={fieldErrors.firstName} label="First name" value={form.firstName} placeholder="First name" onChange={handleFieldChange} />} />
-									<DetailRow label="Last name" value={user.lastName} editing={isEditing}
-										input={<EditableField id="lastName" error={fieldErrors.lastName} label="Last name" value={form.lastName} placeholder="Last name" onChange={handleFieldChange} />} />
-									<DetailRow label="Other name" value={user.otherName} optional editing={isEditing}
-										input={<EditableField id="otherName" error={fieldErrors.otherName} label="Other name" value={form.otherName} placeholder="Other name" onChange={handleFieldChange} />} />
-									<DetailRow label="Email" value={user.email} editing={isEditing}
-										input={<EditableField id="email" type="email" error={fieldErrors.email} label="Email address" value={form.email} placeholder="Email address" onChange={handleFieldChange} />} />
-									<DetailRow label="Affiliation" value={user.affiliation} editing={isEditing}
-										input={<EditableField id="affiliation" error={fieldErrors.affiliation} label="Affiliation" value={form.affiliation} placeholder="Affiliation" onChange={handleFieldChange} />} />
+									<DetailRow label="First name" fieldId="firstName" value={user.firstName} editing={isEditing}
+										input={<EditableField id="firstName" error={fieldErrors.firstName} value={form.firstName} onChange={handleFieldChange} />} />
+									<DetailRow label="Last name" fieldId="lastName" value={user.lastName} editing={isEditing}
+										input={<EditableField id="lastName" error={fieldErrors.lastName} value={form.lastName} onChange={handleFieldChange} />} />
+									<DetailRow label="Other name" fieldId="otherName" value={user.otherName} optional editing={isEditing}
+										input={<EditableField id="otherName" error={fieldErrors.otherName} value={form.otherName} onChange={handleFieldChange} />} />
+									<DetailRow label="Email" fieldId="email" value={user.email} editing={isEditing}
+										input={<EditableField id="email" type="email" error={fieldErrors.email} value={form.email} onChange={handleFieldChange} />} />
+									<DetailRow label="Affiliation" fieldId="affiliation" value={user.affiliation} editing={isEditing}
+										input={<EditableField id="affiliation" error={fieldErrors.affiliation} value={form.affiliation} onChange={handleFieldChange} />} />
 									<DetailRow label="User type" value={user.userType} locked="Set by admin" />
 									<DetailRow label="Username" value={user.username ? `@${user.username}` : ""} locked="Set by admin" mono />
 								</div>
-								<p className="border-t bg-slate-50/60 px-5 py-2.5 text-[11px] text-slate-500">
-									Email changes require re-verification.
-								</p>
-							</section>
+							</form>
 
 							<YourAccessCard user={user} />
 						</TabsContent>
@@ -454,7 +463,7 @@ export default function ProfilePage() {
 						<TabsContent value="activity" className="mt-0">
 							<section className="rounded-2xl border bg-white p-5 shadow-sm">
 								<h2 className="text-base font-semibold text-slate-950">Account activity</h2>
-								<p className="text-xs text-slate-500">Key moments in the life of this account.</p>
+								<p className="text-xs text-muted-foreground">Key moments in the life of this account.</p>
 								<ol className="relative mt-5 space-y-5 border-l border-slate-200 pl-6">
 									{[
 										["Last sign-in", user.lastLoginAt ? formatDate(user.lastLoginAt) : "Not recorded", KeyRound],
@@ -465,10 +474,10 @@ export default function ProfilePage() {
 										return (
 											<li key={label as string} className="relative">
 												<span className="absolute -left-[2.15rem] flex h-6 w-6 items-center justify-center rounded-full border bg-white">
-													<I className="h-3 w-3 text-slate-500" />
+													<I className="h-3 w-3 text-muted-foreground" />
 												</span>
 												<p className="text-sm font-medium text-slate-900">{label as string}</p>
-												<p className="text-xs text-slate-500">{when as string}</p>
+												<p className="text-xs text-muted-foreground">{when as string}</p>
 											</li>
 										);
 									})}
@@ -485,6 +494,7 @@ export default function ProfilePage() {
 /** One labelled row of the details list: read-only text, or an input while editing. */
 function DetailRow({
 	label,
+	fieldId,
 	value,
 	optional,
 	locked,
@@ -493,6 +503,8 @@ function DetailRow({
 	input,
 }: {
 	label: string;
+	/** The input's id while editing — makes the row label its <label>. */
+	fieldId?: string;
 	value?: string;
 	optional?: boolean;
 	locked?: string;
@@ -503,18 +515,22 @@ function DetailRow({
 	const showInput = editing && input;
 	return (
 		<div className={cn("grid items-center gap-1 px-5 sm:grid-cols-[9rem_1fr_auto] sm:gap-4", showInput ? "py-3" : "py-3.5")}>
-			<span className="text-xs text-slate-500">{label}</span>
+			{showInput && fieldId ? (
+				<Label htmlFor={fieldId}>{label}</Label>
+			) : (
+				<span className="text-xs font-medium text-muted-foreground">{label}</span>
+			)}
 			<div className="min-w-0">
 				{showInput ? (
 					input
 				) : value ? (
 					<span className={cn("block truncate text-sm font-semibold text-slate-900", mono && "font-mono")}>{value}</span>
 				) : (
-					<span className="text-sm italic text-slate-400">{locked ? "Not assigned" : "Not added"}</span>
+					<span className="text-sm italic text-muted-foreground">{locked ? "Not assigned" : "Not added"}</span>
 				)}
 			</div>
-			{(locked || optional) && !showInput && (
-				<span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+			{(locked || optional) && (
+				<span className="text-[11px] font-medium text-muted-foreground">
 					{locked ?? "Optional"}
 				</span>
 			)}
@@ -555,7 +571,7 @@ function CompletenessCard({
 					<p className="text-sm font-semibold text-slate-950">
 						{completeness === 100 ? "Profile complete" : "Finish your profile"}
 					</p>
-					<p className="text-xs text-slate-500">
+					<p className="text-xs text-muted-foreground">
 						Complete profiles help district teams reach you during an outbreak.
 					</p>
 				</div>
@@ -601,18 +617,18 @@ function YourAccessCard({ user }: { user: User }) {
 		<Card className="shadow-sm">
 			<CardContent>
 				<div className="mb-3 flex items-center gap-2">
-					<ShieldCheck className="h-4 w-4 text-success" />
+					<ShieldCheck className="h-4 w-4 text-success" aria-hidden />
 					<h2 className="text-sm font-semibold text-slate-950">Your access</h2>
 				</div>
 				<div className="space-y-3">
 					<div>
-						<p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Role</p>
+						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Role</p>
 						<Badge className={cn("mt-1 border", roleBadgeClass(user))}>
 							{user.role?.name || "No role"}
 						</Badge>
 					</div>
 					<div>
-						<p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
 							{isDistrictScoped(user) ? "District" : "Area"}
 						</p>
 						<p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-900">
@@ -620,25 +636,25 @@ function YourAccessCard({ user }: { user: User }) {
 							{areaLabel(user)}
 						</p>
 						{scoped && (
-							<p className="mt-0.5 text-xs text-slate-500">
+							<p className="mt-0.5 text-xs text-muted-foreground">
 								You see signals, feeds and reports for this area only.
 							</p>
 						)}
 					</div>
 					<div>
-						<p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
 							What you can do
 						</p>
 						{user.isSuperAdmin ? (
 							<p className="mt-1 text-sm text-slate-900">All permissions (built-in administrator)</p>
 						) : held.length === 0 ? (
-							<p className="mt-1 text-sm text-slate-500">No permissions.</p>
+							<p className="mt-1 text-sm text-muted-foreground">No permissions.</p>
 						) : (
 							<dl className="mt-1 space-y-1.5">
 								{held.map((g) => (
 									<div key={g.group}>
 										<dt className="text-xs font-medium text-slate-700">{g.group}</dt>
-										<dd className="text-xs text-slate-500">{g.labels.join(" · ")}</dd>
+										<dd className="text-xs text-muted-foreground">{g.labels.join(" · ")}</dd>
 									</div>
 								))}
 							</dl>
@@ -686,13 +702,16 @@ function ChangePasswordCard() {
 		}
 	};
 
-	const field = (id: string, label: string, value: string, set: (v: string) => void, autoComplete: string) => (
-		<div className="space-y-1">
-			<Label htmlFor={id} className="text-xs font-semibold text-slate-700">
-				{label}
-			</Label>
+	const field = (
+		id: string,
+		label: string,
+		value: string,
+		set: (v: string) => void,
+		autoComplete: string,
+		hint?: string
+	) => (
+		<Field label={label} htmlFor={id} error={errors[id] ? `${errors[id].replace(/\.$/, "")}.` : undefined} hint={hint}>
 			<PasswordInput
-				id={id}
 				autoComplete={autoComplete}
 				value={value}
 				onChange={(ev) => {
@@ -700,17 +719,16 @@ function ChangePasswordCard() {
 					setDone(false);
 				}}
 				className="h-9"
-				aria-invalid={Boolean(errors[id])}
 			/>
-			<FieldError message={errors[id]} />
-		</div>
+		</Field>
 	);
+
 
 	return (
 		<Card className="shadow-sm">
 			<CardContent>
 				<div className="mb-3 flex items-center gap-2">
-					<KeyRound className="h-4 w-4 text-slate-500" />
+					<KeyRound className="h-4 w-4 text-muted-foreground" />
 					<h2 className="text-sm font-semibold text-slate-950">Change password</h2>
 				</div>
 				<form
@@ -721,19 +739,18 @@ function ChangePasswordCard() {
 					}}
 				>
 					{field("currentPassword", "Current password", current, setCurrent, "current-password")}
-					{field("newPassword", "New password", next, setNext, "new-password")}
+					{field("newPassword", "New password", next, setNext, "new-password", `At least ${MIN_PASSWORD} characters.`)}
 					{field("confirm", "Confirm new password", confirm, setConfirm, "new-password")}
-					<p className="text-xs text-slate-500">At least {MIN_PASSWORD} characters.</p>
-					<FieldError message={errors.form} />
+					{errors.form && <FieldMessage>{errors.form}</FieldMessage>}
 					{done && (
-						<p className="flex items-center gap-1.5 text-xs text-success">
-							<Check className="h-3.5 w-3.5" />
+						<p role="status" className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+							<Check className="h-3.5 w-3.5" aria-hidden />
 							Password changed.
 						</p>
 					)}
 					<Button type="submit" size="sm" className="w-full" disabled={saving}>
-						{saving && <Loader2 className="h-4 w-4 animate-spin" />}
-						Change password
+						{saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+						{saving ? "Changing password…" : "Change password"}
 					</Button>
 				</form>
 			</CardContent>

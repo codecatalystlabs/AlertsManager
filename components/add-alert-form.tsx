@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,21 +12,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
-  CalendarIcon,
-  UserIcon,
-  MapPinIcon,
+  AlertCircle,
   AlertTriangleIcon,
-  type LucideIcon,
+  CalendarIcon,
+  CheckCircle2,
+  FileText,
+  HeartPulse,
+  MapPinIcon,
+  UserIcon,
 } from "lucide-react";
+import {
+  ChoiceGroup,
+  Field,
+  FieldGroup,
+  FormErrorSummary,
+  FormSection,
+  RequiredLegend,
+  focusFirstInvalid,
+} from "@/components/ui/field";
 import { FieldHint } from "@/components/field-hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { canFlagConfidential } from "@/lib/access";
 import { districtAccounts } from "@/lib/confidential";
+import { ConfidentialPeoplePicker } from "@/components/confidential-access";
 import { Lock } from "lucide-react";
 import { alertEntryStatus } from "@/constants";
 import { CaseLocationSelect } from "@/components/case-location-select";
@@ -151,6 +162,9 @@ export interface AlertFormValues {
    * API ignores it from anyone else.
    */
   confidential: boolean;
+  /** With `confidential`: limit it to `confidentialViewerIds` (and the creator). */
+  confidentialPeopleOnly: boolean;
+  confidentialViewerIds: number[];
 }
 
 export function createEmptyAlertFormValues(): AlertFormValues {
@@ -178,6 +192,8 @@ export function createEmptyAlertFormValues(): AlertFormValues {
     nextOfKinName: "",
     nextOfKinPhone: "",
     confidential: false,
+    confidentialPeopleOnly: false,
+    confidentialViewerIds: [],
   };
 }
 
@@ -272,6 +288,12 @@ export function buildAlertPayload(
     isVerified: false,
     // Never from the public form, whatever the values say.
     isConfidential: !isPublic && values.confidential === true,
+    confidentialPeopleOnly:
+      !isPublic && values.confidential === true && values.confidentialPeopleOnly === true,
+    confidentialViewerIds:
+      !isPublic && values.confidential === true && values.confidentialPeopleOnly === true
+        ? values.confidentialViewerIds
+        : [],
   };
 }
 
@@ -310,173 +332,119 @@ const PUBLIC_REQUIRED_FIELDS: (keyof AlertFormValues)[] = [
   "caseDescription",
 ];
 
-function validateAlertForm(
+/** Required fields still blank — the same rule as before, now per field. */
+function missingRequiredFields(
   values: AlertFormValues,
   audience: AlertFormAudience,
-): string | null {
+): (keyof AlertFormValues)[] {
   const required =
     audience === "public" ? PUBLIC_REQUIRED_FIELDS : STAFF_REQUIRED_FIELDS;
-  if (required.some((field) => !values[field])) {
-    return "Please fill in all required fields";
-  }
-  return null;
+  return required.filter((field) => !values[field]);
 }
+
+/** What to tell the person for each required field left blank. */
+const MISSING_MESSAGE: Record<
+  AlertFormAudience,
+  Partial<Record<keyof AlertFormValues, string>>
+> = {
+  public: {
+    personReporting: "Enter your name.",
+    contactNumber: "Enter a phone number we can call you back on.",
+    region: "Choose the region.",
+    district: "Choose the district where it is happening.",
+    subcounty: "Choose the division or subcounty.",
+    caseDescription: "Describe what you have seen or heard.",
+  },
+  staff: {
+    date: "Enter the date the signal was detected.",
+    time: "Enter the time it was detected.",
+    status: "Choose the patient's status — Alive, Dead or Unknown.",
+    personReporting: "Enter the reporter's name.",
+    contactNumber: "Enter the reporter's phone number.",
+    sourceOfAlert: "Choose where the signal came from.",
+    region: "Choose the region.",
+    district: "Choose the district.",
+    subcounty: "Choose the division or subcounty.",
+    caseDescription: "Describe the signal.",
+  },
+};
 
 /** Wording that differs between the public self-report page and the staff page. */
 const AUDIENCE_STRINGS = {
   public: {
-    reporterName: "Your Name",
-    reporterNamePlaceholder: "Enter your full name",
-    reporterPhone: "Your Phone Number",
-    sourcePlaceholder: "Community, health facility, school...",
-    channelPlaceholder: "Select how you are reporting",
+    reporterName: "Your name",
+    reporterNamePlaceholder: "Your full name",
+    reporterPhone: "Your phone number",
+    sourceLabel: "Where did you see or hear it?",
+    sourcePlaceholder: "Community, health facility, school…",
+    channelLabel: "How are you reporting?",
+    channelPlaceholder: "Choose how you are reporting",
+    descriptionLabel: "What is happening?",
+    descriptionPlaceholder: "What have you seen or heard? When did it start? How many people are affected?",
   },
   staff: {
-    reporterName: "Reporter Name",
-    reporterNamePlaceholder: "Enter reporter's full name",
-    reporterPhone: "Contact Number",
-    sourcePlaceholder: "Select signal source",
-    channelPlaceholder: "Select channel of reporting",
+    reporterName: "Reporter name",
+    reporterNamePlaceholder: "Reporter's full name",
+    reporterPhone: "Reporter phone",
+    sourceLabel: "Source of signal",
+    sourcePlaceholder: "Choose the signal source",
+    channelLabel: "Channel of reporting",
+    channelPlaceholder: "Choose the channel",
+    descriptionLabel: "Signal description",
+    descriptionPlaceholder: "What happened, when it started, who is affected, and anything else that helps verification",
   },
 } as const;
 
-// Compact density: 32px controls, 4px label gap, tight grid gaps. Kept here
-// rather than in the Input/Select primitives, which the rest of the app still
-// renders at their default size.
-const FIELD_CLASS =
-  "h-8 py-1 border-gray-300 focus:border-uganda-yellow focus:ring-uganda-yellow/20";
-const TEXTAREA_CLASS =
-  "border-gray-300 focus:border-uganda-yellow focus:ring-uganda-yellow/20";
-const SELECT_CLASS = "h-8 py-1 border-gray-300 focus:ring-uganda-yellow/20";
-const FIELD_WRAP = "space-y-1";
-const LABEL_CLASS = "text-xs font-medium text-gray-700";
-const GRID = "grid grid-cols-1 gap-x-3 gap-y-2";
-const RADIO_CLASS = "border-uganda-red text-uganda-red";
-
-function SectionHeading({
-  icon: Icon,
-  title,
-  required,
-}: {
-  icon: LucideIcon;
-  title: string;
-  required?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Icon className="h-4 w-4 text-uganda-red" />
-      <h3 className="text-sm font-semibold text-uganda-black">
-        {title}
-        {required && (
-          <>
-            {" "}
-            <span className="text-uganda-red">*</span>
-          </>
-        )}
-      </h3>
-    </div>
-  );
-}
-
-function FieldLabel({
-  htmlFor,
-  optional,
-  hint,
-  children,
-}: {
-  htmlFor?: string;
-  optional?: boolean;
-  /** Plain-language explanation shown from an info button next to the label. */
-  hint?: string;
-  children: ReactNode;
-}) {
-  const label = (
-    <Label
-      htmlFor={htmlFor}
-      className={`text-xs font-medium ${optional ? "text-gray-600" : "text-gray-700"
-        }`}
-    >
-      {children}
-      {optional && (
-        <>
-          {" "}
-          <span className="font-normal text-gray-400">(optional)</span>
-        </>
-      )}
-    </Label>
-  );
-
-  if (!hint) return label;
-
-  return (
-    <div className="flex items-center gap-1">
-      {label}
-      <FieldHint text={hint} />
-    </div>
-  );
-}
+// Compact density: 36px controls (was 32px — too small a target for a form
+// filled in on phones and at a call desk), tight grid gaps. Kept here rather
+// than in the Input/Select primitives, which the rest of the app renders at
+// their default size. Focus and border colours come from the primitives.
+const FIELD_CLASS = "h-9 py-1";
+const SELECT_CLASS = "h-9 py-1";
+const GRID = "grid grid-cols-1 gap-x-3 gap-y-3";
 
 function TextField({
   id,
   label,
   value,
   onChange,
+  required,
   optional,
-  hint,
+  tip,
+  note,
+  error,
   ...inputProps
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
+  required?: boolean;
   optional?: boolean;
-  hint?: string;
-} & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange">) {
+  /** EBS guidance from the info button beside the label. */
+  tip?: string;
+  /** Short guidance printed under the field. */
+  note?: ReactNode;
+  error?: string;
+} & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange" | "required">) {
   return (
-    <div className={FIELD_WRAP}>
-      <FieldLabel htmlFor={id} optional={optional} hint={hint}>
-        {label}
-      </FieldLabel>
+    <Field
+      htmlFor={id}
+      label={label}
+      required={required}
+      optional={optional}
+      hint={note}
+      error={error}
+      labelAside={tip ? <FieldHint text={tip} /> : undefined}
+    >
       <Input
-        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        required={!optional}
+        required={required}
         className={FIELD_CLASS}
         {...inputProps}
       />
-    </div>
-  );
-}
-
-function RadioRow({
-  value,
-  onChange,
-  options,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; id: string; label: string }[];
-}) {
-  return (
-    <RadioGroup
-      value={value}
-      onValueChange={onChange}
-      className="flex h-8 items-center gap-3"
-    >
-      {options.map((option) => (
-        <div key={option.value} className="flex items-center gap-1.5">
-          <RadioGroupItem
-            value={option.value}
-            id={option.id}
-            className={RADIO_CLASS}
-          />
-          <Label htmlFor={option.id} className="text-sm">
-            {option.label}
-          </Label>
-        </div>
-      ))}
-    </RadioGroup>
+    </Field>
   );
 }
 
@@ -520,6 +488,14 @@ export function AddAlertForm({
     type: "success" | "error" | null;
     message: string;
   }>({ type: null, message: "" });
+  // Field errors appear only after a submit attempt, then track the values
+  // live so each one clears the moment its field is filled.
+  const [showErrors, setShowErrors] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Ids are per instance: the add form and the edit dialog can be mounted
+  // together, and bare "yes"/"male" ids would collide.
+  const uid = useId().replace(/:/g, "");
+  const locationPrefix = `loc${uid}`;
 
   const setField = <K extends keyof AlertFormValues>(
     field: K,
@@ -528,6 +504,17 @@ export function AddAlertForm({
     setValues((prev) => ({ ...prev, [field]: value }));
   };
 
+  const missing = useMemo(
+    () => missingRequiredFields(values, audience),
+    [values, audience],
+  );
+  const errorFor = (field: keyof AlertFormValues) =>
+    showErrors && missing.includes(field)
+      ? MISSING_MESSAGE[audience][field]
+      : undefined;
+  const required = (field: keyof AlertFormValues) =>
+    (audience === "public" ? PUBLIC_REQUIRED_FIELDS : STAFF_REQUIRED_FIELDS).includes(field);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -535,8 +522,17 @@ export function AddAlertForm({
     onSubmitStart?.();
 
     try {
-      const validationError = validateAlertForm(values, audience);
-      if (validationError) throw new Error(validationError);
+      if (missing.length > 0) {
+        setShowErrors(true);
+        // Take the person to the first blank field rather than leaving them
+        // to hunt for it from a message at the bottom.
+        requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+        throw new Error(
+          missing.length === 1
+            ? "One required field is still empty."
+            : `${missing.length} required fields are still empty.`,
+        );
+      }
 
       const createdId = await submitAlert(
         buildAlertPayload(
@@ -548,13 +544,14 @@ export function AddAlertForm({
       onSuccess?.(values, createdId);
       setSubmitStatus({ type: "success", message: successMessage });
       setValues(createEmptyAlertFormValues());
+      setShowErrors(false);
     } catch (err) {
       setSubmitStatus({
         type: "error",
         message:
           err instanceof Error
             ? err.message
-            : "An error occurred while submitting the alert. Please try again.",
+            : "The alert could not be sent. Check your connection and try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -569,27 +566,38 @@ export function AddAlertForm({
   const reporterNameField = (
     <TextField
       id="personReporting"
-      hint={FIELD_HINTS.personReporting}
-      label={`${strings.reporterName} *`}
+      tip={FIELD_HINTS.personReporting}
+      label={strings.reporterName}
+      required={required("personReporting")}
+      error={errorFor("personReporting")}
       value={values.personReporting}
       onChange={(v) => setField("personReporting", v)}
       placeholder={strings.reporterNamePlaceholder}
+      // The public reporter is filling in their own details; at the desk the
+      // name is someone else's, so the browser must not offer the officer's.
+      autoComplete={isPublic ? "name" : "off"}
     />
   );
 
   const reporterPhoneField = (
     <TextField
       id="contactNumber"
-      hint={FIELD_HINTS.contactNumber}
-      label={`${strings.reporterPhone} *`}
+      tip={FIELD_HINTS.contactNumber}
+      label={strings.reporterPhone}
+      required={required("contactNumber")}
+      error={errorFor("contactNumber")}
       value={values.contactNumber}
       onChange={(v) => setField("contactNumber", v)}
-      placeholder="e.g., 0701234567"
+      placeholder="e.g. 0701 234567"
+      type="tel"
+      inputMode="tel"
+      autoComplete={isPublic ? "tel" : "off"}
     />
   );
 
   const locationSelect = (
     <CaseLocationSelect
+      idPrefix={locationPrefix}
       value={{
         region: values.region,
         district: values.district,
@@ -604,35 +612,38 @@ export function AddAlertForm({
         }))
       }
       triggerClassName={SELECT_CLASS}
-      labelClassName={LABEL_CLASS}
-      fieldClassName={FIELD_WRAP}
       hints={{
         region: FIELD_HINTS.region,
         district: FIELD_HINTS.district,
         subcounty: FIELD_HINTS.subcounty,
+      }}
+      errors={{
+        region: errorFor("region"),
+        district: errorFor("district"),
+        subcounty: errorFor("subcounty"),
       }}
     />
   );
 
   const villageParishFields = (
     <>
-        <TextField
-          id="parish"
-          hint={FIELD_HINTS.parish}
-          label="Parish"
-          optional
-          value={values.parish}
-          onChange={(v) => setField("parish", v)}
-          placeholder="Enter parish name"
-        />
+      <TextField
+        id="parish"
+        tip={FIELD_HINTS.parish}
+        label="Parish"
+        optional
+        value={values.parish}
+        onChange={(v) => setField("parish", v)}
+        placeholder="Parish name"
+      />
       <TextField
         id="village"
-        hint={FIELD_HINTS.village}
+        tip={FIELD_HINTS.village}
         label="Village"
         optional
         value={values.village}
         onChange={(v) => setField("village", v)}
-        placeholder="Enter village name"
+        placeholder="Village name"
       />
     </>
   );
@@ -641,42 +652,45 @@ export function AddAlertForm({
   // a community reporter (who is usually the "Community" source themselves).
   const facilitySelected = /health facility/i.test(values.sourceOfAlert);
   const sourceField = (
-    <div className={FIELD_WRAP}>
-      <FieldLabel
-        htmlFor="sourceOfAlert"
-        optional={isPublic}
-        hint={FIELD_HINTS.sourceOfAlert}
-      >
-        {isPublic ? "Source of signal" : "Source of signal *"}
-      </FieldLabel>
-      <MultiSelect
-        id="sourceOfAlert"
-        options={sourceOptions.map((source) => ({
-          value: source,
-          label: source,
-        }))}
-        values={
-          values.sourceOfAlert
-            ? values.sourceOfAlert
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-            : []
-        }
-        onChange={(vals) => setField("sourceOfAlert", vals.join(", "))}
-        placeholder={strings.sourcePlaceholder}
-        searchPlaceholder="Search sources..."
-        className="min-h-8 py-1 border-gray-300 focus-visible:ring-uganda-yellow/20"
-      />
-    </div>
+    <Field
+      htmlFor="sourceOfAlert"
+      label={strings.sourceLabel}
+      required={required("sourceOfAlert")}
+      optional={!required("sourceOfAlert")}
+      error={errorFor("sourceOfAlert")}
+      labelAside={<FieldHint text={FIELD_HINTS.sourceOfAlert} />}
+    >
+      {(control) => (
+        <MultiSelect
+          {...control}
+          options={sourceOptions.map((source) => ({
+            value: source,
+            label: source,
+          }))}
+          values={
+            values.sourceOfAlert
+              ? values.sourceOfAlert
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean)
+              : []
+          }
+          onChange={(vals) => setField("sourceOfAlert", vals.join(", "))}
+          placeholder={strings.sourcePlaceholder}
+          searchPlaceholder="Search sources…"
+          className="min-h-9"
+        />
+      )}
+    </Field>
   );
 
   // Shown once "Health facility" is a chosen source: pick the facility from the
   // national Master Facility List (same picker as the risk assessment). Optional.
   const facilityField = facilitySelected ? (
-    <div className={`${FIELD_WRAP} col-span-full`}>
+    <div className="col-span-full space-y-1.5">
       <FacilityPicker
-        label="Health facility (optional)"
+        label="Health facility"
+        optional
         value={values.facility}
         onChange={(name) => setField("facility", name)}
         defaultDistrict={values.district}
@@ -688,258 +702,261 @@ export function AddAlertForm({
   // Optional for both audiences. A blank public answer falls back to
   // PUBLIC_DEFAULTS.channelOfReporting, since the web form knows its own medium.
   const channelField = (
-    <div className={FIELD_WRAP}>
-      <FieldLabel
-        htmlFor="channelOfReporting"
-        optional
-        hint={FIELD_HINTS.channelOfReporting}
-      >
-        Channel of Reporting
-      </FieldLabel>
-      <Select
-        value={values.channelOfReporting}
-        onValueChange={(v) => setField("channelOfReporting", v)}
-      >
-        <SelectTrigger
-          id="channelOfReporting"
-          className={SELECT_CLASS}
+    <Field
+      htmlFor="channelOfReporting"
+      label={strings.channelLabel}
+      optional
+      labelAside={<FieldHint text={FIELD_HINTS.channelOfReporting} />}
+    >
+      {(control) => (
+        <Select
+          value={values.channelOfReporting}
+          onValueChange={(v) => setField("channelOfReporting", v)}
         >
-          <SelectValue placeholder={strings.channelPlaceholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {channelOptions.map((channel) => (
-            <SelectItem key={channel} value={channel}>
-              {channel}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+          <SelectTrigger {...control} className={SELECT_CLASS}>
+            <SelectValue placeholder={strings.channelPlaceholder} />
+          </SelectTrigger>
+          <SelectContent>
+            {channelOptions.map((channel) => (
+              <SelectItem key={channel} value={channel}>
+                {channel}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
+  );
+
+  const statusOptions = alertEntryStatus.map((status) => ({
+    value: status.name,
+    label: status.name,
+  }));
+  // The person's condition — Alive / Dead / Unknown. It was labelled "Signal
+  // Status", which read like a workflow state (pending, verified…).
+  const statusField = (
+    <Field
+      htmlFor="status"
+      label={isPublic ? "Is the person alive?" : "Patient status"}
+      required={required("status")}
+      optional={!required("status")}
+      error={errorFor("status")}
+      labelAside={<FieldHint text={FIELD_HINTS.status} />}
+    >
+      {(control) => (
+        <Select value={values.status} onValueChange={(v) => setField("status", v)}>
+          <SelectTrigger {...control} className={SELECT_CLASS}>
+            <SelectValue placeholder="Alive, dead or unknown" />
+          </SelectTrigger>
+          <SelectContent>
+            {statusOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
   );
 
   // Staff intake only — EBS triage question 1 is a desk decision, so the public
   // form does not ask it. Public reports post alertReportedBefore: "No".
   const reportedBeforeField = (
-    <div className={FIELD_WRAP}>
-      <FieldLabel optional hint={FIELD_HINTS.alertReportedBefore}>
-        Signal reported before?
-      </FieldLabel>
-      <RadioRow
+    <FieldGroup
+      legend="Reported before?"
+      optional
+      legendAside={<FieldHint text={FIELD_HINTS.alertReportedBefore} />}
+    >
+      <ChoiceGroup
+        name={`reportedBefore${uid}`}
         value={values.alertReportedBefore}
-        onChange={(v) =>
-          setField(
-            "alertReportedBefore",
-            v as AlertFormValues["alertReportedBefore"],
-          )
+        onValueChange={(v) =>
+          setField("alertReportedBefore", v as AlertFormValues["alertReportedBefore"])
         }
+        onClear={() => setField("alertReportedBefore", "")}
         options={[
-          { value: "yes", id: "yes", label: "Yes" },
-          { value: "no", id: "no", label: "No" },
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
         ]}
       />
-    </div>
+    </FieldGroup>
   );
 
   // Patient identity is optional on BOTH forms — see PUBLIC_REQUIRED_FIELDS for
   // why: a signal is an event, often with no one patient to name, and the call
-  // centre is told no more than a community reporter. `optional` also clears
-  // the native `required` on the inputs, so the browser doesn't block an
-  // otherwise complete report.
+  // centre is told no more than a community reporter.
   const patientFields = (
     <>
       <TextField
         id="caseName"
-        hint={FIELD_HINTS.caseName}
-        label={isPublic ? "Name" : "Patient Name"}
+        tip={FIELD_HINTS.caseName}
+        label={isPublic ? "Name of the person affected" : "Patient name"}
         optional
         value={values.caseName}
         onChange={(v) => setField("caseName", v)}
-        placeholder="Patient's full name"
+        placeholder="Full name, if known"
+        autoComplete="off"
       />
       <TextField
         id="caseAge"
-        hint={FIELD_HINTS.caseAge}
-        label={isPublic ? "Age" : "Patient Age"}
+        tip={FIELD_HINTS.caseAge}
+        label={isPublic ? "Their age" : "Patient age"}
         optional
         type="number"
+        inputMode="numeric"
         min="0"
         max="150"
         value={values.caseAge}
         onChange={(v) => setField("caseAge", v)}
-        placeholder="Age in years"
+        placeholder="Years"
       />
       <TextField
         id="numberAffected"
-        hint={FIELD_HINTS.numberAffected}
-        label="Number Affected"
+        tip={FIELD_HINTS.numberAffected}
+        label="Number affected"
         optional
         type="number"
+        inputMode="numeric"
         min="0"
         max="1000000"
         value={values.numberAffected}
         onChange={(v) => setField("numberAffected", v)}
         placeholder="e.g. 3"
+        note="People or animals. An estimate is fine."
       />
-      <div className={FIELD_WRAP}>
-        <FieldLabel optional hint={FIELD_HINTS.caseSex}>
-          {isPublic ? "Sex" : "Patient Sex"}
-        </FieldLabel>
-        <RadioRow
+      <FieldGroup
+        legend={isPublic ? "Their sex" : "Patient sex"}
+        optional
+        legendAside={<FieldHint text={FIELD_HINTS.caseSex} />}
+      >
+        <ChoiceGroup
+          name={`caseSex${uid}`}
           value={values.caseSex}
-          onChange={(v) => setField("caseSex", v)}
+          onValueChange={(v) => setField("caseSex", v)}
+          onClear={() => setField("caseSex", "")}
           options={[
-            { value: "Male", id: "male", label: "Male" },
-            { value: "Female", id: "female", label: "Female" },
+            { value: "Male", label: "Male" },
+            { value: "Female", label: "Female" },
           ]}
         />
-      </div>
-      {/* Staff intake asks for this up in Basic Information; on the public form
-          it belongs with the person it describes. Optional either way — a
-          reporter who cannot say leaves it blank or answers Unknown. */}
-      {isPublic && (
-        <div className={FIELD_WRAP}>
-          <FieldLabel htmlFor="status" optional hint={FIELD_HINTS.status}>
-            Status
-          </FieldLabel>
-          <Select
-            value={values.status}
-            onValueChange={(v) => setField("status", v)}
-          >
-            <SelectTrigger
-              id="status"
-              className={SELECT_CLASS}
-            >
-              <SelectValue placeholder="Alive, dead or unknown" />
-            </SelectTrigger>
-            <SelectContent>
-              {alertEntryStatus.map((status) => (
-                <SelectItem key={status.name} value={status.name}>
-                  {status.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      </FieldGroup>
+      {/* Staff intake asks for this up in Basic information; on the public form
+          it belongs with the person it describes. */}
+      {isPublic && statusField}
       <TextField
         id="nextOfKinName"
-        hint={FIELD_HINTS.nextOfKinName}
-        label="Next of Kin Name"
+        tip={FIELD_HINTS.nextOfKinName}
+        label="Next of kin name"
         optional
         value={values.nextOfKinName}
         onChange={(v) => setField("nextOfKinName", v)}
-        placeholder="Next of kin's full name"
+        placeholder="Full name"
+        autoComplete="off"
       />
       <TextField
         id="nextOfKinPhone"
-        hint={FIELD_HINTS.nextOfKinPhone}
-        label="Next of Kin Phone"
+        tip={FIELD_HINTS.nextOfKinPhone}
+        label="Next of kin phone"
         optional
         value={values.nextOfKinPhone}
         onChange={(v) => setField("nextOfKinPhone", v)}
-        placeholder="e.g., 0701234567"
+        placeholder="e.g. 0701 234567"
+        type="tel"
+        inputMode="tel"
+        autoComplete="off"
       />
     </>
   );
 
   const descriptionField = (
-    <div className={FIELD_WRAP}>
-      <FieldLabel htmlFor="caseDescription" hint={FIELD_HINTS.caseDescription}>
-        {isPublic ? "Describe what is happening(presentation , sex, age ,signs and symptoms,date of onset) *" : "Signal Description(suspected case,sex,age,signs and symptoms,date of onset) *"}
-      </FieldLabel>
+    <Field
+      htmlFor="caseDescription"
+      label={strings.descriptionLabel}
+      required={required("caseDescription")}
+      error={errorFor("caseDescription")}
+      labelAside={<FieldHint text={FIELD_HINTS.caseDescription} />}
+      hint={
+        isPublic
+          ? "Say what the signs are, when they started, and the age and sex of anyone affected."
+          : "Include the suspected condition, signs and symptoms, date of onset, and the age and sex of those affected."
+      }
+    >
       <Textarea
-        id="caseDescription"
         value={values.caseDescription}
         onChange={(e) => setField("caseDescription", e.target.value)}
         required
         rows={4}
-        placeholder={
-          isPublic
-            ? "What have you seen or  heard? When did it start? number affected?"
-            : "Describe what happened, when it started, who is affected, and any other relevant details"
-        }
-        className={`min-h-24 ${TEXTAREA_CLASS}`}
+        placeholder={strings.descriptionPlaceholder}
+        className="min-h-28"
       />
-    </div>
+    </Field>
   );
 
+  const problems = showErrors
+    ? missing.map((field) => ({
+        message: MISSING_MESSAGE[audience][field] ?? `${field} is required.`,
+        fieldId:
+          field === "region" || field === "district" || field === "subcounty"
+            ? `${locationPrefix}-${field}`
+            : field,
+      }))
+    : [];
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+      <RequiredLegend />
       {isPublic ? (
         <>
-          {/* Reporter's Details */}
-          <div className="space-y-2">
-            <SectionHeading icon={UserIcon} title="Reporter's Details" />
+          <FormSection icon={UserIcon} title="Your details" description="So the district team can call you back about this report.">
             <div className={`${GRID} sm:grid-cols-2`}>
               {reporterNameField}
               {reporterPhoneField}
             </div>
-          </div>
+          </FormSection>
 
-          <Separator />
-
-          {/* Location */}
-          <div className="space-y-2">
-            <SectionHeading icon={MapPinIcon} title="Signal Location" />
-            <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-5`}>
+          <FormSection icon={MapPinIcon} title="Where it is happening" divided>
+            <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-3`}>
               {locationSelect}
               {villageParishFields}
             </div>
-          </div>
-
-          <Separator />
+          </FormSection>
 
           {/* What are you reporting? One section, three blocks, in the order a
               reporter can answer them: the short pickers, then whoever is
               affected, then the free-text description — the big textarea closes
-              the section.
-
-              The person affected used to be a section of its own. It is not a
-              separate question: a heading promised a second thing to fill in,
-              when it is the same report seen from another angle, and every
-              field in it is optional. Hairline rules group the block instead,
-              which is how the staff form has always carried these fields. */}
-          <div className="space-y-2">
-            <SectionHeading
-              icon={AlertTriangleIcon}
-              title="Signal Information"
-            />
+              the section. The person affected is not a separate question, so
+              it is a sub-block, not a section of its own. */}
+          <FormSection icon={AlertTriangleIcon} title="What you are reporting" divided>
             <div className={`${GRID} sm:grid-cols-2`}>
               {sourceField}
               {channelField}
               {facilityField}
             </div>
 
-            {/* The reassurance outlives the heading it sat under: without it the
-                row reads as five more things to find out before reporting. */}
-            <div className="space-y-1.5 border-t border-gray-200 pt-2">
-              <p className="text-xs text-gray-600">
-                Only fill in the person&apos;s details if you know them. You can
-                send the report without them.
+            <div className="space-y-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">The person affected.</span>{" "}
+                Only fill these in if you know them — you can send the report without them.
               </p>
               <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-4`}>
                 {patientFields}
               </div>
             </div>
 
-            <div className="border-t border-gray-200 pt-2">
-              {descriptionField}
-            </div>
-          </div>
+            {descriptionField}
+          </FormSection>
         </>
       ) : (
         <>
-          {/* Basic Information */}
-          <div className="space-y-2">
-            <SectionHeading icon={CalendarIcon} title="Basic Information" />
-            {/* items-end: "Signal reported before? (optional)" wraps to two
-                lines in a fifth-width column; bottom-aligning keeps its radios
-                level with the inputs beside it. */}
-            <div className={`${GRID} items-end sm:grid-cols-2 lg:grid-cols-5`}>
+          <FormSection icon={CalendarIcon} title="Basic information">
+            <div className={`${GRID} items-start sm:grid-cols-2 lg:grid-cols-5`}>
               <TextField
                 id="date"
-                hint={FIELD_HINTS.date}
-                label="Date *"
+                tip={FIELD_HINTS.date}
+                label="Date detected"
+                required={required("date")}
+                error={errorFor("date")}
                 type="date"
                 max={getLocalDateString()}
                 value={values.date}
@@ -947,58 +964,34 @@ export function AddAlertForm({
               />
               <TextField
                 id="time"
-                hint={FIELD_HINTS.time}
-                label="Time *"
+                tip={FIELD_HINTS.time}
+                label="Time detected"
+                required={required("time")}
+                error={errorFor("time")}
                 type="time"
                 value={values.time}
                 onChange={(v) => setField("time", v)}
               />
-              <div className={FIELD_WRAP}>
-                <FieldLabel htmlFor="status" hint={FIELD_HINTS.status}>
-                  Signal Status *
-                </FieldLabel>
-                <Select
-                  value={values.status}
-                  onValueChange={(v) => setField("status", v)}
-                >
-                  <SelectTrigger id="status" className={SELECT_CLASS}>
-                    <SelectValue placeholder="Select signal status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {alertEntryStatus?.map((status) => (
-                      <SelectItem key={status.name} value={status.name}>
-                        {status.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {statusField}
               <TextField
                 id="callTaker"
-                hint={FIELD_HINTS.callTaker}
-                label="Call Taker Name"
+                tip={FIELD_HINTS.callTaker}
+                label="Call taker"
                 optional
                 value={values.callTaker}
                 onChange={(v) => setField("callTaker", v)}
-                placeholder="Enter call taker's name"
+                placeholder="Your name"
               />
               {reportedBeforeField}
             </div>
-          </div>
+          </FormSection>
 
-          <Separator />
-
-          {/* Reporter Information */}
-          <div className="space-y-2">
-            <SectionHeading
-              icon={UserIcon}
-              title="Person Reporting the Signal"
-            />
-            <p className="text-xs text-gray-600">
-              Details of whoever is reporting this signal — the community
-              member, VHT or health worker on the line. Not you: your name goes
-              in Call Taker Name above.
-            </p>
+          <FormSection
+            icon={UserIcon}
+            title="Person reporting the signal"
+            description="Whoever is reporting this signal — the community member, VHT or health worker on the line. Not you: your name goes in Call taker above."
+            divided
+          >
             <div className={`${GRID} sm:grid-cols-2 xl:grid-cols-4`}>
               {reporterNameField}
               {reporterPhoneField}
@@ -1006,92 +999,95 @@ export function AddAlertForm({
               {channelField}
               {facilityField}
             </div>
-          </div>
+          </FormSection>
 
-          <Separator />
-
-          {/* Location Information */}
-          <div className="space-y-2">
-            <SectionHeading icon={MapPinIcon} title="Signal Location" />
+          <FormSection icon={MapPinIcon} title="Signal location" divided>
             <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-5`}>
               {locationSelect}
               {villageParishFields}
             </div>
-          </div>
+          </FormSection>
 
-          <Separator />
-
-          {/* Case Information */}
-          <div className="space-y-2">
-            <SectionHeading
-              icon={AlertTriangleIcon}
-              title="Signal Information"
-            />
+          <FormSection
+            icon={HeartPulse}
+            title="Person affected"
+            description="All optional — a signal is an event, and often no single patient can be named yet."
+            divided
+          >
             <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-3`}>
               {patientFields}
             </div>
-          </div>
+          </FormSection>
 
-          <Separator />
-
-          {descriptionField}
+          <FormSection icon={FileText} title="What happened" divided>
+            {descriptionField}
+          </FormSection>
         </>
       )}
 
       {!isPublic && canMarkConfidential && (
-        <div className="flex items-start gap-2.5 rounded-md border border-foreground/15 bg-muted px-3 py-2.5">
-          <Checkbox
-            id="alert-confidential"
-            checked={values.confidential}
-            onCheckedChange={(checked) => setField("confidential", checked === true)}
-            className="mt-0.5"
-            aria-describedby="alert-confidential-hint"
-          />
-          <div className="min-w-0 space-y-0.5">
-            <Label
-              htmlFor="alert-confidential"
-              className="flex cursor-pointer items-center gap-1.5 text-sm font-medium"
-            >
-              <Lock className="h-3.5 w-3.5" aria-hidden />
-              Mark confidential
-            </Label>
-            <p id="alert-confidential-hint" className="text-xs text-muted-foreground">
-              Only {districtAccounts(values.district)} will see this signal. National and
-              regional accounts see a locked row that still counts in every total. You can
-              remove the mark later.
-            </p>
+        <div className="space-y-2.5 rounded-lg border border-foreground/15 bg-muted px-3 py-2.5">
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id={`alert-confidential${uid}`}
+              checked={values.confidential}
+              onCheckedChange={(checked) => setField("confidential", checked === true)}
+              className="mt-0.5"
+              aria-describedby={`alert-confidential-hint${uid}`}
+            />
+            <div className="min-w-0 space-y-0.5">
+              <Label
+                htmlFor={`alert-confidential${uid}`}
+                className="flex cursor-pointer items-center gap-1.5"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden />
+                Mark confidential
+              </Label>
+              <p id={`alert-confidential-hint${uid}`} className="text-xs text-muted-foreground">
+                {values.confidential && values.confidentialPeopleOnly
+                  ? "Only the people you choose below will see this signal."
+                  : `Only ${districtAccounts(values.district)} will see this signal.`}{" "}
+                National and regional accounts see a locked row that still counts in every
+                total. You can change this or remove the mark later.
+              </p>
+            </div>
           </div>
+          {values.confidential && (
+            <div className="pl-6">
+              <ConfidentialPeoplePicker
+                district={values.district}
+                peopleOnly={values.confidentialPeopleOnly}
+                onPeopleOnlyChange={(on) => setField("confidentialPeopleOnly", on)}
+                selected={new Set(values.confidentialViewerIds)}
+                onSelectedChange={(next) => setField("confidentialViewerIds", [...next])}
+                disabled={isSubmitting}
+              />
+            </div>
+          )}
         </div>
       )}
 
-      {/* Status Messages */}
-      {submitStatus.type && (
-        <div>
-          <Alert
-            className={
-              submitStatus.type === "success"
-                ? "surface-success"
-                : "surface-danger"
-            }
-          >
-            <AlertTriangleIcon
-              className={`h-4 w-4 ${submitStatus.type === "success"
-                ? "text-success"
-                : "text-destructive"
-                }`}
-            />
-            <AlertDescription
-              className={
-                submitStatus.type === "success"
-                  ? "text-success"
-                  : "text-destructive"
-              }
-            >
+      {/* Beside the submit button, where the person is looking when it fails. */}
+      <FormErrorSummary problems={problems} title="Fill in these fields to send the report" />
+
+      {submitStatus.type === "success" && (
+        <div role="status">
+          <Alert className="surface-success">
+            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
+            <AlertDescription className="font-medium text-foreground">
               {submitStatus.message}
             </AlertDescription>
           </Alert>
-          {submitStatus.type === "success" && successExtra}
+          {successExtra}
         </div>
+      )}
+      {submitStatus.type === "error" && problems.length === 0 && (
+        <Alert role="alert" className="surface-danger">
+          <AlertCircle className="h-4 w-4 text-destructive" aria-hidden />
+          <AlertDescription className="font-medium text-destructive">
+            {submitStatus.message}
+          </AlertDescription>
+        </Alert>
       )}
 
       {renderActions(isSubmitting)}

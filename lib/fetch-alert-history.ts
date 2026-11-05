@@ -53,6 +53,16 @@ export async function fetchAlertHistory(
 export interface AlertHistoryDetail {
 	/** confidential_set: "creation" when the signal was marked as it was logged. */
 	at?: string;
+	/** confidential_access_changed: limited to chosen people (else the whole
+	 *  district), who was added and removed, and whether open verification
+	 *  links were cancelled. reason "moved" + from/to: the list was cleared
+	 *  because the signal changed district. */
+	peopleOnly?: boolean;
+	added?: string[];
+	removed?: string[];
+	voidedLinks?: boolean;
+	from?: string;
+	to?: string;
 	/** data_cleanup: the rule a data migration applied, and each field it
 	 *  changed with its old and new value. */
 	rule?: string;

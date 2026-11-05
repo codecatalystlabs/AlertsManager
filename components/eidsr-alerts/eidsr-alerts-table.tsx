@@ -96,14 +96,28 @@ function baseColumns(handlers: {
 	/** What the account's role allows (lib/access). */
 	canMove: boolean;
 	canEdit: boolean;
+	/** Start of the sync just finished here; its arrivals get a "New" tag. */
+	highlightSince?: string | null;
 }): ColumnDef<EidsrMessage>[] {
 	return [
 		{
 			accessorKey: "id",
 			header: "ID",
 			enableColumnFilter: false,
+			// This sync's arrivals are tagged, not tinted: the tag keeps "what
+			// just came in" findable after paging without colouring the row.
 			cell: ({ row }) => (
-				<span className="font-medium">{row.original.id}</span>
+				<span className="inline-flex items-center gap-1.5">
+					<span className="font-medium tabular-nums">{row.original.id}</span>
+					{arrivedInSync(row.original, handlers.highlightSince) && (
+						<span
+							className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-primary"
+							title="Arrived in the sync that just finished"
+						>
+							New
+						</span>
+					)}
+				</span>
 			),
 		},
 		// WHEN, then WHAT, then WHERE — the column standard (lib/table-columns.ts).
@@ -305,8 +319,9 @@ export const EidsrAlertsTable = memo<EidsrAlertsTableProps>(
 					onMove,
 					canMove,
 					canEdit,
+					highlightSince,
 				}),
-			[onView, onEdit, onMove, canMove, canEdit]
+			[onView, onEdit, onMove, canMove, canEdit, highlightSince]
 		);
 		// This table is server-paginated, so header filters run server-side
 		// (manualFiltering): onColumnFiltersChange routes them to the hook, which
@@ -344,16 +359,8 @@ export const EidsrAlertsTable = memo<EidsrAlertsTableProps>(
 						onPageChange={(pageIndex) => onPageChange(pageIndex + 1)}
 						onPageSizeChange={onPageSizeChange}
 						isLoading={isLoading}
-						// This sync's arrivals get a left accent, so "what just came
-						// in" stays findable after paging or re-sorting.
 						getRowClassName={(row) =>
-							isRestricted(row.original)
-								? LOCKED_ROW_CLASS
-								: arrivedInSync(row.original, highlightSince)
-								? // On the first cell: a box-shadow on the <tr> itself is not
-									// painted under border-collapse.
-									"bg-primary/[0.04] [&>td:first-child]:shadow-[inset_3px_0_0_hsl(var(--primary))]"
-								: undefined
+							isRestricted(row.original) ? LOCKED_ROW_CLASS : undefined
 						}
 					/>
 				</CardContent>

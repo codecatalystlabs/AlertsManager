@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import {
+	Field,
+	FieldGroup,
+	FormErrorSummary,
+	FormFooter,
+	FormSection,
+	RequiredLegend,
+	focusFirstInvalid,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import {
 	Select,
@@ -36,7 +44,6 @@ import {
 	type UserInput,
 } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
-import { FieldError } from "@/components/access/access-bits";
 
 /** User types offered by the form; an account's own value is kept if it differs. */
 const USER_TYPES = ["District", "REOC", "MoH", "MoH Call Centre", "EMS"] as const;
@@ -104,6 +111,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
+	const bodyRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		if (!open) return;
@@ -180,7 +188,11 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		const e = validate();
 		setErrors(e);
 		setFormError(null);
-		if (Object.keys(e).length > 0) return;
+		if (Object.keys(e).length > 0) {
+			// Take the person to the first problem once the errors render.
+			requestAnimationFrame(() => focusFirstInvalid(bodyRef.current));
+			return;
+		}
 
 		const input: UserInput = {
 			username: form.username.trim(),
@@ -222,242 +234,320 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		}
 	};
 
-	const text = (key: keyof FormState, label: string, props: React.ComponentProps<typeof Input> = {}) => (
-		<div className="space-y-1">
-			<Label htmlFor={`user-${key}`} className="text-xs">
-				{label}
-			</Label>
+	const text = (
+		key: keyof FormState,
+		label: string,
+		mark: "required" | "optional",
+		props: React.ComponentProps<typeof Input> = {}
+	) => (
+		<Field
+			label={label}
+			htmlFor={`user-${key}`}
+			required={mark === "required"}
+			optional={mark === "optional"}
+			error={errors[key]}
+		>
 			<Input
-				id={`user-${key}`}
 				value={String(form[key] ?? "")}
 				onChange={(ev) => set(key, ev.target.value as never)}
-				className="h-8"
-				aria-invalid={Boolean(errors[key])}
 				{...props}
 			/>
-			<FieldError message={errors[key]} />
-		</div>
+		</Field>
 	);
+
+	/** Labels for the summary beside Save, in the order the fields appear. */
+	const ERROR_FIELDS: { key: string; label: string; id?: string }[] = [
+		{ key: "username", label: "Username", id: "user-username" },
+		{ key: "email", label: "Email", id: "user-email" },
+		{ key: "firstName", label: "First name", id: "user-firstName" },
+		{ key: "lastName", label: "Last name", id: "user-lastName" },
+		{ key: "otherName", label: "Other name", id: "user-otherName" },
+		{ key: "affiliation", label: "Affiliation", id: "user-affiliation" },
+		{ key: "userType", label: "User type", id: "user-userType" },
+		{ key: "roleId", label: "Role", id: "user-roleId" },
+		{ key: "region", label: "Region", id: "user-region" },
+		{ key: "district", label: "District", id: "user-district" },
+		{ key: "districts", label: form.region ? "Additional districts" : "Districts" },
+		{ key: "password", label: "Password", id: "user-password" },
+	];
+	const known = new Set(ERROR_FIELDS.map((f) => f.key));
+	const problems = [
+		...ERROR_FIELDS.filter((f) => errors[f.key]).map((f) => ({
+			// Client messages already name their field; a bare server message
+			// ("already taken") gets the field's name in front.
+			message: errors[f.key].toLowerCase().includes(f.label.toLowerCase())
+				? errors[f.key]
+				: `${f.label}: ${errors[f.key]}`,
+			fieldId: f.id,
+		})),
+		...Object.entries(errors)
+			.filter(([k, v]) => v && !known.has(k))
+			.map(([, v]) => ({ message: v })),
+	];
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+			<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-4xl">
 				<DialogHeader>
 					<DialogTitle>{isEdit ? `Edit ${user.username}` : "New account"}</DialogTitle>
 					<DialogDescription>
 						{isEdit
-							? "Changes to the role or area apply on the account's next request — no need to sign out."
+							? "Changes to the role or area apply on the account's next request. There is no need to sign out."
 							: "The account can sign in as soon as it is created."}
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="grid gap-3 sm:grid-cols-2">
-					{text("username", "Username", { autoComplete: "off", placeholder: "e.g. jdoe" })}
-					{text("email", "Email", { type: "email", placeholder: "name@health.go.ug" })}
-					{text("firstName", "First name")}
-					{text("lastName", "Last name")}
-					{text("otherName", "Other name (optional)")}
-					{text("affiliation", "Affiliation (optional)", { placeholder: "e.g. MoH Call Centre" })}
+				<DialogBody>
+					<div ref={bodyRef} className="space-y-5">
+						<RequiredLegend />
 
-					<div className="space-y-1">
-						<Label className="text-xs">User type (optional)</Label>
-						<Select
-							value={form.userType.trim() || NO_USER_TYPE}
-							onValueChange={(v) => set("userType", v === NO_USER_TYPE ? "" : v)}
+						<FormSection title="Identity">
+							<div className="grid gap-4 sm:grid-cols-2">
+								{text("username", "Username", "required", {
+									autoComplete: "off",
+									autoCapitalize: "none",
+									autoCorrect: "off",
+									spellCheck: false,
+									placeholder: "e.g. jdoe",
+								})}
+								{text("email", "Email", "required", {
+									type: "email",
+									inputMode: "email",
+									// Someone else's address: the browser must not offer the
+									// administrator's own.
+									autoComplete: "off",
+									autoCapitalize: "none",
+									spellCheck: false,
+									placeholder: "name@health.go.ug",
+								})}
+								{text("firstName", "First name", "required")}
+								{text("lastName", "Last name", "required")}
+								{text("otherName", "Other name", "optional")}
+								{text("affiliation", "Affiliation", "optional", { placeholder: "e.g. MoH Call Centre" })}
+
+								<Field label="User type" htmlFor="user-userType" optional error={errors.userType}>
+									{(control) => (
+										<Select
+											value={form.userType.trim() || NO_USER_TYPE}
+											onValueChange={(v) => set("userType", v === NO_USER_TYPE ? "" : v)}
+										>
+											<SelectTrigger {...control}>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value={NO_USER_TYPE}>Not specified</SelectItem>
+												{userTypes.map((t) => (
+													<SelectItem key={t} value={t}>
+														{t}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
+							</div>
+						</FormSection>
+
+						<FormSection
+							title="Access"
+							divided
+							description={
+								isSelf ? (
+									<span className="inline-flex items-center gap-1">
+										<Lock aria-hidden className="h-3 w-3" />
+										This is your own account: ask another administrator to change its role or area.
+									</span>
+								) : undefined
+							}
 						>
-							<SelectTrigger className="h-8">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={NO_USER_TYPE}>Not specified</SelectItem>
-								{userTypes.map((t) => (
-									<SelectItem key={t} value={t}>
-										{t}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<FieldError message={errors.userType} />
-					</div>
-				</div>
+							<div className="grid gap-4 sm:grid-cols-2">
+								<Field
+									label="Role"
+									htmlFor="user-roleId"
+									required
+									error={errors.roleId}
+									hint={
+										assignable.length < roles.length && !isSelf
+											? "Roles with permissions you do not hold are not listed."
+											: undefined
+									}
+								>
+									{(control) => (
+										<Select
+											value={form.roleId ? String(form.roleId) : ""}
+											onValueChange={(v) => set("roleId", Number(v))}
+											disabled={isSelf}
+										>
+											<SelectTrigger {...control}>
+												<SelectValue placeholder="Choose a role" />
+											</SelectTrigger>
+											<SelectContent>
+												{assignable.map((r) => (
+													<SelectItem key={r.id} value={String(r.id)}>
+														{r.name} · {SCOPE_LABEL[r.scope] ?? r.scope}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
 
-				<div className="space-y-3 rounded-md border bg-muted/30 p-3">
-					<div className="flex items-center justify-between gap-2">
-						<h3 className="text-sm font-semibold">Access</h3>
-						{isSelf && (
-							<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-								<Lock className="h-3 w-3" />
-								Your own role and area: ask another administrator
-							</span>
-						)}
-					</div>
-					<div className="grid gap-3 sm:grid-cols-2">
-						<div className="space-y-1">
-							<Label className="text-xs">Role</Label>
-							<Select
-								value={form.roleId ? String(form.roleId) : ""}
-								onValueChange={(v) => set("roleId", Number(v))}
-								disabled={isSelf}
-							>
-								<SelectTrigger className="h-8" aria-invalid={Boolean(errors.roleId)}>
-									<SelectValue placeholder="Choose a role" />
-								</SelectTrigger>
-								<SelectContent>
-									{assignable.map((r) => (
-										<SelectItem key={r.id} value={String(r.id)}>
-											{r.name} · {SCOPE_LABEL[r.scope] ?? r.scope}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							{assignable.length < roles.length && !isSelf && (
-								<p className="text-[11px] text-muted-foreground">
-									Roles with permissions you do not hold are not listed.
+								{role?.scope === "region" && (
+									<Field
+										label="Region"
+										htmlFor="user-region"
+										error={errors.region}
+										hint="Choose a region, districts below, or both."
+									>
+										{(control) => (
+											<Select
+												value={form.region || NO_REGION}
+												onValueChange={(v) => set("region", v === NO_REGION ? "" : v)}
+												disabled={isSelf}
+											>
+												<SelectTrigger {...control}>
+													<SelectValue placeholder="Choose the region" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value={NO_REGION}>No region (districts only)</SelectItem>
+													{regions.map((r) => (
+														<SelectItem key={r} value={r}>
+															{r}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										)}
+									</Field>
+								)}
+								{role?.scope === "district" && (
+									<Field label="District" htmlFor="user-district" required error={errors.district}>
+										{(control) => (
+											<Select value={form.district} onValueChange={(v) => set("district", v)} disabled={isSelf}>
+												<SelectTrigger {...control}>
+													<SelectValue placeholder="Choose the district" />
+												</SelectTrigger>
+												<SelectContent>
+													{districts.map((d) => (
+														<SelectItem key={d} value={d}>
+															{d}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										)}
+									</Field>
+								)}
+								{role?.scope === "national" && (
+									<p className="self-end pb-2.5 text-xs text-muted-foreground">
+										A national role sees all of Uganda.
+									</p>
+								)}
+							</div>
+							{role?.scope === "region" && (
+								<FieldGroup
+									legend={form.region ? "Additional districts" : "Districts"}
+									error={errors.districts}
+								>
+									<div className="space-y-2">
+										<MultiSelect
+											options={extraDistrictOptions}
+											selected={form.districts}
+											onChange={(v) => set("districts", v)}
+											allLabel={form.region ? "None: the region only" : "Choose districts"}
+											searchPlaceholder="Search districts…"
+											ariaLabel={form.region ? "Additional districts" : "Districts"}
+											disabled={isSelf}
+											modal
+											className="h-10 w-full text-sm sm:w-72"
+											contentClassName="w-[280px]"
+										/>
+										{form.districts.length > 0 && (
+											<ul className="flex flex-wrap gap-1.5" aria-label="Chosen districts">
+												{form.districts.map((d) => (
+													<li
+														key={d}
+														className="inline-flex items-center gap-1 rounded-md border bg-background py-0.5 pl-2 pr-0.5 text-xs"
+													>
+														{d}
+														{!isSelf && (
+															<button
+																type="button"
+																onClick={() => set("districts", form.districts.filter((x) => x !== d))}
+																className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+																aria-label={`Remove ${d}`}
+															>
+																<X aria-hidden className="h-3 w-3" />
+															</button>
+														)}
+													</li>
+												))}
+											</ul>
+										)}
+									</div>
+								</FieldGroup>
+							)}
+							{role && role.scope !== "national" && (
+								<p className="text-xs text-muted-foreground">
+									The account will only see signals, feeds and reports for{" "}
+									{role.scope === "district"
+										? "this district"
+										: form.region && form.districts.length
+											? "this region and these districts"
+											: form.districts.length
+												? "these districts"
+												: "this region"}
+									.
 								</p>
 							)}
-							<FieldError message={errors.roleId} />
-						</div>
+						</FormSection>
 
-						{role?.scope === "region" && (
-							<div className="space-y-1">
-								<Label className="text-xs">Region</Label>
-								<Select
-									value={form.region || NO_REGION}
-									onValueChange={(v) => set("region", v === NO_REGION ? "" : v)}
-									disabled={isSelf}
+						{!isSelf && (
+							<FormSection title="Password" divided>
+								<Field
+									label={isEdit ? "Set a new password" : "Password"}
+									htmlFor="user-password"
+									optional
+									error={errors.password}
+									hint={
+										isEdit
+											? `At least ${MIN_PASSWORD} characters.`
+											: "Blank = default password 123456789. The user can change it from their profile."
+									}
 								>
-									<SelectTrigger className="h-8" aria-invalid={Boolean(errors.region)}>
-										<SelectValue placeholder="Choose the region" />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value={NO_REGION}>No region (districts only)</SelectItem>
-										{regions.map((r) => (
-											<SelectItem key={r} value={r}>
-												{r}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-								<FieldError message={errors.region} />
-							</div>
-						)}
-						{role?.scope === "district" && (
-							<div className="space-y-1">
-								<Label className="text-xs">District</Label>
-								<Select value={form.district} onValueChange={(v) => set("district", v)} disabled={isSelf}>
-									<SelectTrigger className="h-8" aria-invalid={Boolean(errors.district)}>
-										<SelectValue placeholder="Choose the district" />
-									</SelectTrigger>
-									<SelectContent>
-										{districts.map((d) => (
-											<SelectItem key={d} value={d}>
-												{d}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-								<FieldError message={errors.district} />
-							</div>
-						)}
-						{role?.scope === "national" && (
-							<p className="self-end pb-1.5 text-xs text-muted-foreground">
-								A national role sees all of Uganda.
-							</p>
+									<PasswordInput
+										autoComplete="new-password"
+										value={form.password}
+										onChange={(ev) => set("password", ev.target.value)}
+										placeholder={isEdit ? "Leave blank to keep the current password" : "Leave blank to use the default: 123456789"}
+										className="sm:max-w-sm"
+									/>
+								</Field>
+							</FormSection>
 						)}
 					</div>
-					{role?.scope === "region" && (
-						<div className="space-y-1.5">
-							<Label className="block text-xs">{form.region ? "Additional districts" : "Districts"}</Label>
-							<MultiSelect
-								options={extraDistrictOptions}
-								selected={form.districts}
-								onChange={(v) => set("districts", v)}
-								allLabel={form.region ? "None — the region only" : "Choose districts"}
-								searchPlaceholder="Search districts…"
-								ariaLabel={form.region ? "Additional districts" : "Districts"}
-								disabled={isSelf}
-								modal
-								className="w-full sm:w-72"
-								contentClassName="w-[280px]"
-							/>
-							{form.districts.length > 0 && (
-								<div className="flex flex-wrap gap-1">
-									{form.districts.map((d) => (
-										<span
-											key={d}
-											className="inline-flex items-center gap-1 rounded-sm border bg-background px-1.5 py-0.5 text-[11px]"
-										>
-											{d}
-											{!isSelf && (
-												<button
-													type="button"
-													onClick={() => set("districts", form.districts.filter((x) => x !== d))}
-													className="text-muted-foreground hover:text-foreground"
-													aria-label={`Remove ${d}`}
-												>
-													<X className="h-3 w-3" />
-												</button>
-											)}
-										</span>
-									))}
-								</div>
-							)}
-							<FieldError message={errors.districts} />
-						</div>
-					)}
-					{role && role.scope !== "national" && (
-						<p className="text-[11px] text-muted-foreground">
-							The account will only see signals, feeds and reports for{" "}
-							{role.scope === "district"
-								? "this district"
-								: form.region && form.districts.length
-									? "this region and these districts"
-									: form.districts.length
-										? "these districts"
-										: "this region"}
-							.
+				</DialogBody>
+
+				<div className="space-y-3">
+					<FormErrorSummary problems={problems} />
+					{formError && (
+						<p
+							role="alert"
+							className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+						>
+							{formError}
 						</p>
 					)}
+					<FormFooter>
+						<Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+							Cancel
+						</Button>
+						<Button onClick={handleSubmit} disabled={saving}>
+							{saving && <Loader2 aria-hidden className="animate-spin" />}
+							{saving ? "Saving…" : isEdit ? "Save changes" : "Create account"}
+						</Button>
+					</FormFooter>
 				</div>
-
-				{!isSelf && (
-					<div className="space-y-1">
-						<Label htmlFor="user-password" className="text-xs">
-							{isEdit ? "Set a new password (optional)" : "Password (optional)"}
-						</Label>
-						<PasswordInput
-							id="user-password"
-							autoComplete="new-password"
-							value={form.password}
-							onChange={(ev) => set("password", ev.target.value)}
-							placeholder={isEdit ? "Leave blank to keep the current password" : "Leave blank to use the default: 123456789"}
-							className="h-8"
-							aria-invalid={Boolean(errors.password)}
-						/>
-						<p className="text-[11px] text-muted-foreground">
-							{isEdit
-								? `At least ${MIN_PASSWORD} characters.`
-								: "Blank = default password 123456789. The user can change it from their profile."}
-						</p>
-						<FieldError message={errors.password} />
-					</div>
-				)}
-
-				{formError && (
-					<p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-						{formError}
-					</p>
-				)}
-
-				<DialogFooter>
-					<Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={saving}>
-						Cancel
-					</Button>
-					<Button size="sm" className="bg-uganda-red hover:bg-uganda-red/90" onClick={handleSubmit} disabled={saving}>
-						{saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-						{isEdit ? "Save changes" : "Create account"}
-					</Button>
-				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

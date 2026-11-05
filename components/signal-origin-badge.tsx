@@ -22,19 +22,14 @@ import {
 	type SignalOrigin,
 } from "@/lib/signal-origin";
 
+// One neutral chip for every feed: the icon and the label already say which
+// feed it is, and four tints in one column read as four kinds of status.
+const FEED_CHIP = "border-border bg-muted/60 text-foreground";
+
 const ORIGIN_STYLE: Record<SignalOrigin, { icon: LucideIcon; className: string }> = {
-	[ORIGIN_6767]: {
-		icon: MessageSquareText,
-		className: "border-sky-200 bg-sky-50 text-sky-700",
-	},
-	[ORIGIN_ECHIS]: {
-		icon: Stethoscope,
-		className: "border-emerald-200 bg-emerald-50 text-emerald-700",
-	},
-	[ORIGIN_POE]: {
-		icon: PlaneLanding,
-		className: "border-violet-200 bg-violet-50 text-violet-700",
-	},
+	[ORIGIN_6767]: { icon: MessageSquareText, className: FEED_CHIP },
+	[ORIGIN_ECHIS]: { icon: Stethoscope, className: FEED_CHIP },
+	[ORIGIN_POE]: { icon: PlaneLanding, className: FEED_CHIP },
 	[ORIGIN_DIRECT]: {
 		icon: PenLine,
 		className: "border-border bg-transparent text-muted-foreground",

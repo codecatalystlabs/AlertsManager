@@ -3,17 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Field, FormFooter } from "@/components/ui/field";
 import { Loader2, Send } from "lucide-react";
 import { DistrictSelect } from "@/components/district-select";
 import { useToast } from "@/hooks/use-toast";
@@ -158,16 +158,16 @@ export function ForwardToDistrictDialog({
 			open={isOpen}
 			onOpenChange={(open) => !open && !submitting && onClose()}
 		>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>{repeat ? "Forward again" : title}</DialogTitle>
+					<DialogTitle className="pr-6">{repeat ? "Forward again" : title}</DialogTitle>
 					<DialogDescription>
 						{description ??
-							`Send this ${sourceLabel} to a district as a signal in the Signal Register. It will not appear in Alerts Management until verified there.`}
+							`Send this ${sourceLabel} to a district as a signal in the Signal Register. It starts untriaged there, and reaches Alerts Management only once it has been confirmed, risk-assessed and fed back to the reporter.`}
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="space-y-4">
+				<DialogBody className="space-y-4">
 					{repeat ? (
 						<Alert className="surface-warning">
 							<AlertDescription className="space-y-1 text-warning">
@@ -205,61 +205,63 @@ export function ForwardToDistrictDialog({
 						</Alert>
 					)}
 
-					{error && (
-						<Alert variant="destructive">
-							<AlertDescription>{error}</AlertDescription>
-						</Alert>
-					)}
+					<Field
+						label="District"
+						htmlFor="forward-district"
+						required
+						hint={locationHint ? `Reported location: ${locationHint}` : undefined}
+					>
+						{(control) => (
+							<DistrictSelect
+								{...control}
+								value={district}
+								onValueChange={setDistrict}
+								placeholder="Select the district to forward to"
+								disabled={submitting}
+							/>
+						)}
+					</Field>
 
-					<div className="space-y-1.5">
-						<Label htmlFor="forward-district">
-							District <span className="text-uganda-red">*</span>
-						</Label>
-						<DistrictSelect
-							id="forward-district"
-							value={district}
-							onValueChange={setDistrict}
-							placeholder="Select the district to forward to"
-							disabled={submitting}
-						/>
-						{locationHint ? (
-							<p className="text-xs text-muted-foreground">
-								Reported location: {locationHint}
-							</p>
-						) : null}
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="forward-note">
-							Note to district (optional)
-						</Label>
+					<Field label="Note to district" htmlFor="forward-note" optional>
 						<Textarea
-							id="forward-note"
 							value={note}
 							onChange={(e) => setNote(e.target.value)}
 							placeholder="Any instructions or context for the receiving district…"
 							rows={3}
 							disabled={submitting}
 						/>
-					</div>
-				</div>
+					</Field>
+				</DialogBody>
 
-				<DialogFooter>
-					<Button variant="outline" onClick={onClose} disabled={submitting}>
-						Cancel
-					</Button>
-					<Button
-						onClick={handleSubmit}
-						disabled={submitting || !district.trim()}
+				<div className="space-y-3">
+					{error && (
+						<Alert variant="destructive" className="surface-danger py-3">
+							<AlertDescription>{error}</AlertDescription>
+						</Alert>
+					)}
+					<FormFooter
+						status={
+							!submitting && !district.trim()
+								? "Choose a district to continue."
+								: undefined
+						}
 					>
-						{submitting ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
-						) : (
-							<Send className="h-4 w-4" />
-						)}
-						{repeat ? "Forward again" : submitLabel}
-					</Button>
-				</DialogFooter>
+						<Button variant="outline" onClick={onClose} disabled={submitting}>
+							Cancel
+						</Button>
+						<Button
+							onClick={handleSubmit}
+							disabled={submitting || !district.trim()}
+						>
+							{submitting ? (
+								<Loader2 aria-hidden className="animate-spin" />
+							) : (
+								<Send aria-hidden />
+							)}
+							{repeat ? "Forward again" : submitLabel}
+						</Button>
+					</FormFooter>
+				</div>
 			</DialogContent>
 		</Dialog>
 	);

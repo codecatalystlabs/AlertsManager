@@ -431,7 +431,7 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 						{canManage && (
 							<Button
 								size="sm"
-								className="ml-auto h-8 gap-1.5 bg-uganda-red hover:bg-uganda-red/90"
+								className="ml-auto h-8 gap-1.5"
 								onClick={() => {
 									setEditing(null);
 									setFormOpen(true);
@@ -467,7 +467,7 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 								setPage(1);
 							}}
 							isLoading={loading}
-							getRowClassName={(row) => (row.original.isActive ? undefined : "opacity-60")}
+							getRowClassName={(row) => (row.original.isActive ? undefined : "opacity-75")}
 						/>
 					)}
 				</CardContent>

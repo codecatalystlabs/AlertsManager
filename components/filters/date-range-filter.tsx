@@ -67,19 +67,30 @@ export function DateRangePresetBar({
 		setStepHint(step);
 		onChange(target);
 	};
-	const chip = (preset: DateRangePreset) => (
-		<Button
-			key={preset.key}
-			type="button"
-			variant={activePreset === preset.key ? "default" : "outline"}
-			aria-pressed={activePreset === preset.key}
-			title={describeDateRangePreset(preset.key)}
-			onClick={() => choose(preset)}
-			className="h-7 px-2 text-[11px]"
-		>
-			{preset.label}
-		</Button>
-	);
+	// Segments of a tab-style track rather than twelve outlined buttons: the
+	// presets are one choice, and the lit one should be the only thing on the
+	// row that looks pressed.
+	const chip = (preset: DateRangePreset) => {
+		const active = activePreset === preset.key;
+		return (
+			<button
+				key={preset.key}
+				type="button"
+				aria-pressed={active}
+				title={describeDateRangePreset(preset.key)}
+				onClick={() => choose(preset)}
+				className={cn(
+					"h-6 shrink-0 whitespace-nowrap rounded-[5px] px-2 text-[11px] font-medium transition-colors",
+					"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					active
+						? "bg-background text-foreground shadow-sm ring-1 ring-border"
+						: "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+				)}
+			>
+				{preset.label}
+			</button>
+		);
+	};
 
 	const clear = () => {
 		setPicked(null);
@@ -88,21 +99,24 @@ export function DateRangePresetBar({
 	};
 
 	return (
-		<div className="space-y-1.5">
-			<div className="flex flex-wrap items-center gap-1.5">
-				<span className="mr-1 text-[11px] text-muted-foreground">Quick range:</span>
-				<div role="group" aria-label="Rolling ranges ending today" className="flex flex-wrap items-center gap-1.5">
+		// min-w-0 flex-1: as a flex item beside the filters toggle it must be
+		// allowed to shrink, or the sideways-scrolling row widens the page.
+		<div className="min-w-0 flex-1 space-y-1.5">
+			{/* One line that scrolls sideways on a phone instead of stacking the
+			    presets six rows deep above the list. */}
+			<div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+				<span className="mr-0.5 shrink-0 text-[11px] text-muted-foreground">Quick range</span>
+				<div role="group" aria-label="Rolling ranges ending today" className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
 					{ROLLING.map(chip)}
 				</div>
-				<span aria-hidden className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
-				<div role="group" aria-label="Reporting periods" className="flex flex-wrap items-center gap-1.5">
+				<div role="group" aria-label="Reporting periods" className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
 					{PERIODS.map(chip)}
 				</div>
 			</div>
 			{/* The range in words, steppable back and forward by its own unit. */}
 			{(fromDate || toDate) && (
 				<div className="flex flex-wrap items-center gap-1.5">
-					<span className="mr-1 text-[11px] text-muted-foreground">Period:</span>
+					<span className="mr-0.5 text-[11px] text-muted-foreground">Period</span>
 					<div
 						role="group"
 						aria-label="Step the range"
@@ -119,7 +133,7 @@ export function DateRangePresetBar({
 								title={prev ? `Previous: ${describeDateRange(prev.fromDate, prev.toDate, step)}` : undefined}
 								onClick={() => go(prev)}
 							>
-								<ChevronLeft className="h-3.5 w-3.5" />
+								<ChevronLeft className="h-3.5 w-3.5" aria-hidden />
 							</Button>
 						)}
 						<span
@@ -139,7 +153,7 @@ export function DateRangePresetBar({
 								title={next ? `Next: ${describeDateRange(next.fromDate, next.toDate, step)}` : "Already up to today"}
 								onClick={() => go(next)}
 							>
-								<ChevronRight className="h-3.5 w-3.5" />
+								<ChevronRight className="h-3.5 w-3.5" aria-hidden />
 							</Button>
 						)}
 						<Button
@@ -151,7 +165,7 @@ export function DateRangePresetBar({
 							title="Clear dates"
 							onClick={clear}
 						>
-							<X className="h-3.5 w-3.5" />
+							<X className="h-3.5 w-3.5" aria-hidden />
 						</Button>
 					</div>
 				</div>

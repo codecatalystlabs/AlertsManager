@@ -1,20 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import hotToast from "react-hot-toast";
 
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+	ChoiceGroup,
+	Field,
+	FieldGroup,
+	FormFooter,
+	RequiredLegend,
+} from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { altCode } from "@/lib/alt-code";
 import { AuthService } from "@/lib/auth";
 import { getClientApiBaseUrl } from "@/lib/api-config";
@@ -31,7 +36,7 @@ import {
 import { normalizeSignalCode, signalSummary } from "@/lib/ebs-signals";
 import { SignalSummaryCard } from "@/components/signal-summary";
 import { SignalPicker } from "./signal-picker";
-import { ArrowRight, CircleSlash, Loader2, ShieldQuestion } from "lucide-react";
+import { Loader2, ShieldQuestion } from "lucide-react";
 
 const API_BASE_URL = getClientApiBaseUrl();
 
@@ -189,15 +194,27 @@ export function TriageDialog({
 		normalizePriority(currentPriority),
 	);
 
+	// Why the button is (or is not) ready, said next to it. Chosen from the same
+	// conditions as canSubmit, never a second set of rules; once the path is
+	// complete it states where the answers lead, before they are committed.
+	const footerStatus =
+		reportedBefore === null
+			? "Answer question 1 to continue."
+			: decision === null
+				? "Answer question 2 to continue."
+				: continues && !signalChosen
+					? "Choose the EBS signal this report matches to forward it for verification."
+					: TRIAGE_DECISION_GUIDANCE[decision];
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2 text-base">
-						<ShieldQuestion className="h-4 w-4 text-uganda-red" />
+			<DialogContent className="flex max-h-[92dvh] max-w-2xl flex-col">
+				<DialogHeader className="text-left">
+					<DialogTitle className="flex items-center gap-2">
+						<ShieldQuestion aria-hidden className="h-5 w-5 shrink-0 text-primary" />
 						{retriage ? "Re-triage" : "Triage"} {altCode(alertId)}
 					</DialogTitle>
-					<DialogDescription className="text-xs">
+					<DialogDescription>
 						Two questions decide whether this signal is worth the cost of
 						verification. Every outcome is recorded — a discarded signal stays
 						on the register.
@@ -205,7 +222,7 @@ export function TriageDialog({
 							<>
 								{" "}
 								Currently:{" "}
-								<span className="font-semibold">
+								<span className="font-semibold text-foreground">
 									{triageDecisionLabel(currentDecision)}
 								</span>
 								.
@@ -221,138 +238,120 @@ export function TriageDialog({
 				    decided the report is worth verifying has no reason to hunt for
 				    its Annex line. The list only appears (and is only required) on
 				    the forward path. */}
-				<div className="space-y-4">
-					{/* What is being triaged, read-only — the same card the
-					    verification dialog opens with. Question 1 asks whether this
-					    signal has been reported before, which is unanswerable from a
-					    reference number alone: the operator needs the case, the
-					    place and the reporter in front of them. */}
-					<SignalSummaryCard alert={alert} />
+				<DialogBody>
+					<div className="space-y-6 py-1">
+						<RequiredLegend />
 
-					<Question
-						step={1}
-						prompt="Has this signal been reported before?"
-						hint="Only a signal someone is already working counts. A signal reported twice that nobody has picked up is not a duplicate — it is untriaged."
-						value={reportedBefore}
-						onChange={(v) => {
-							setReportedBefore(v);
-							if (v) setGenuineThreat(null);
-						}}
-						yesLeadsOff
-					/>
+						{/* What is being triaged, read-only — the same card the
+						    verification dialog opens with. Question 1 asks whether this
+						    signal has been reported before, which is unanswerable from a
+						    reference number alone: the operator needs the case, the
+						    place and the reporter in front of them. */}
+						<SignalSummaryCard alert={alert} />
 
-					{reportedBefore === false && (
 						<Question
-							step={2}
-							prompt="Does it represent a genuine or potential threat to public health?"
-							hint="Triage decides whether verification is warranted — not whether the report is true."
-							value={genuineThreat}
-							onChange={setGenuineThreat}
-							noLeadsOff
+							step={1}
+							prompt="Has this signal been reported before?"
+							hint="Only a signal someone is already working counts. A signal reported twice that nobody has picked up is not a duplicate — it is untriaged."
+							value={reportedBefore}
+							onChange={(v) => {
+								setReportedBefore(v);
+								if (v) setGenuineThreat(null);
+							}}
 						/>
-					)}
 
-					{/* Only on the way FORWARD. A signal leaving the pipeline is
-					    being discarded or logged, not classified — asking an
-					    operator to name the Annex line of a report nobody will
-					    verify is work for a code that answers nothing. Any code
-					    already on the row is still submitted untouched. */}
-					{continues && (
-						<div className="space-y-2 border-t border-gray-100 pt-4">
-							<SignalPicker value={signalCode} onChange={setSignalCode} />
-							{!signalChosen && (
-								<p className="text-[11px] font-medium text-amber-700">
-									Choose the EBS signal this report matches to forward it for
-									verification.
-								</p>
-							)}
-						</div>
-					)}
-
-					{/* {decision === TRIAGE_DISCARDED && (
-						<div className="space-y-1">
-							<Label htmlFor="triage-duplicate-of" className="text-xs">
-								Duplicate of{" "}
-								<span className="text-muted-foreground">
-									(optional signal ID)
-								</span>
-							</Label>
-							<Input
-								id="triage-duplicate-of"
-								inputMode="numeric"
-								value={duplicateOf}
-								onChange={(e) => setDuplicateOf(e.target.value)}
-								placeholder="e.g. 6142"
-								className="h-8 text-xs"
+						{reportedBefore === false && (
+							<Question
+								step={2}
+								prompt="Does it represent a genuine or potential threat to public health?"
+								hint="Triage decides whether verification is warranted — not whether the report is true."
+								value={genuineThreat}
+								onChange={setGenuineThreat}
 							/>
-							<p className="text-[11px] text-muted-foreground">
-								Links this signal to the one it repeats, so the reporting
-								cluster is visible instead of just the discard.
-							</p>
-						</div>
-					)} */}
+						)}
 
-					{decision !== null && (
-						<div className="space-y-1">
-							<Label htmlFor="triage-reason" className="text-xs">
-								{isExit ? (
-									<>
-										Reason for discarding?{" "}
-										<span className="text-muted-foreground">(optional)</span>
-									</>
-								) : (
-									<>
-										Triage note{" "}
-										<span className="text-muted-foreground">(optional)</span>
-									</>
-								)}
-							</Label>
-							<Textarea
-								id="triage-reason"
-								value={isExit ? reason : note}
-								onChange={(e) =>
-									isExit
-										? setReason(e.target.value)
-										: setNote(e.target.value)
-								}
-								placeholder={
-									isExit
-										? "e.g. same cluster as ALT6142, RRT already deployed"
-										: "e.g. cluster of 3 in one village, bleeding reported"
-								}
-								className="min-h-[64px] text-xs"
-							/>
-							<p className="text-[11px] text-muted-foreground">
-								{isExit
-									? "Optional, but a stated reason is what separates a discard from a signal nobody looked at."
-									: "Kept on the signal's traceability timeline, so a later re-triage does not erase the original reasoning."}
-							</p>
-						</div>
-					)}
-				</div>
+						{/* Only on the way FORWARD. A signal leaving the pipeline is
+						    being discarded or logged, not classified — asking an
+						    operator to name the Annex line of a report nobody will
+						    verify is work for a code that answers nothing. Any code
+						    already on the row is still submitted untouched. */}
+						{continues && (
+							<div className="border-t border-border pt-5">
+								<SignalPicker value={signalCode} onChange={setSignalCode} />
+							</div>
+						)}
 
-				<div className="flex justify-end gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => onOpenChange(false)}
-					>
+						{/* {decision === TRIAGE_DISCARDED && (
+							<Field
+								label="Duplicate of"
+								htmlFor="triage-duplicate-of"
+								optional
+								hint="The signal ID this one repeats. Links the two, so the reporting cluster is visible instead of just the discard."
+							>
+								<Input
+									inputMode="numeric"
+									value={duplicateOf}
+									onChange={(e) => setDuplicateOf(e.target.value)}
+									placeholder="e.g. 6142"
+									className="sm:w-48"
+								/>
+							</Field>
+						)} */}
+
+						{decision !== null && (
+							<Field
+								htmlFor="triage-reason"
+								label={
+									decision === TRIAGE_DISCARDED
+										? "Reason for discarding"
+										: decision === TRIAGE_LOGGED
+											? "Reason for logging"
+											: "Triage note"
+								}
+								optional
+								hint={
+									isExit
+										? "A stated reason is what separates a decision from a signal nobody looked at."
+										: "Kept on the signal's traceability timeline, so a later re-triage does not erase the original reasoning."
+								}
+							>
+								<Textarea
+									value={isExit ? reason : note}
+									onChange={(e) =>
+										isExit
+											? setReason(e.target.value)
+											: setNote(e.target.value)
+									}
+									placeholder={
+										isExit
+											? "e.g. same cluster as ALT6142, RRT already deployed"
+											: "e.g. cluster of 3 in one village, bleeding reported"
+									}
+									className="min-h-20"
+								/>
+							</Field>
+						)}
+					</div>
+				</DialogBody>
+
+				<FormFooter status={saving ? null : footerStatus}>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						Cancel
 					</Button>
-					<Button size="sm" onClick={submit} disabled={!canSubmit || saving}>
-						{saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+					<Button onClick={submit} disabled={!canSubmit || saving}>
+						{saving && <Loader2 aria-hidden className="animate-spin" />}
 						{continues ? "Forward for verification" : "Record decision"}
 					</Button>
-				</div>
+				</FormFooter>
 			</DialogContent>
 		</Dialog>
 	);
 }
 
 /**
- * One triage question. The answer that takes the signal OFF the pipeline is
- * marked, so an operator can see the consequence before choosing rather than
- * after.
+ * One triage question, asked as a real radio group (arrow keys move between
+ * Yes and No). Both answers carry the same look; where the chosen answer leads
+ * is stated in words beside the submit button rather than in a colour.
  */
 function Question({
 	step,
@@ -360,57 +359,35 @@ function Question({
 	hint,
 	value,
 	onChange,
-	yesLeadsOff,
-	noLeadsOff,
 }: {
 	step: number;
 	prompt: string;
 	hint: string;
 	value: boolean | null;
 	onChange: (value: boolean) => void;
-	yesLeadsOff?: boolean;
-	noLeadsOff?: boolean;
 }) {
+	const legendId = `q${useId().replace(/:/g, "")}`;
 	return (
-		<div className="space-y-2">
-			<p className="text-sm font-medium">
-				<span className="mr-1.5 font-mono text-xs text-muted-foreground">
-					{step}.
+		<FieldGroup
+			required
+			hint={hint}
+			legend={
+				<span id={legendId}>
+					<span className="mr-1 tabular-nums text-muted-foreground">{step}.</span>
+					{prompt}
 				</span>
-				{prompt}
-			</p>
-			<div className="flex gap-2">
-				{[
-					{ label: "Yes", answer: true, off: Boolean(yesLeadsOff) },
-					{ label: "No", answer: false, off: Boolean(noLeadsOff) },
-				].map((option) => {
-					const selected = value === option.answer;
-					return (
-						<button
-							key={option.label}
-							type="button"
-							onClick={() => onChange(option.answer)}
-							aria-pressed={selected}
-							className={cn(
-								"flex-1 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors",
-								selected
-									? option.off
-										? "border-slate-400 bg-slate-100 text-slate-800 ring-1 ring-slate-400"
-										: "border-uganda-red bg-uganda-red/5 text-uganda-black ring-1 ring-uganda-red"
-									: "border-gray-200 hover:bg-gray-50",
-							)}
-						>
-							{option.label}
-							{/* {option.off && (
-								<span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
-									leaves pipeline
-								</span>
-							)} */}
-						</button>
-					);
-				})}
-			</div>
-			<p className="text-[11px] text-muted-foreground">{hint}</p>
-		</div>
+			}
+		>
+			<ChoiceGroup<"yes" | "no">
+				aria-labelledby={legendId}
+				aria-required
+				value={value === null ? "" : value ? "yes" : "no"}
+				onValueChange={(v) => onChange(v === "yes")}
+				options={[
+					{ value: "yes", label: "Yes" },
+					{ value: "no", label: "No" },
+				]}
+			/>
+		</FieldGroup>
 	);
 }

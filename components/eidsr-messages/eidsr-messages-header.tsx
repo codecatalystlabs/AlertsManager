@@ -36,7 +36,7 @@ export const EidsrMessagesHeader = memo<EidsrMessagesHeaderProps>(
 				<Button
 					onClick={onSync}
 					size="sm"
-					className="bg-uganda-red hover:bg-uganda-red/90 gap-1.5 h-8"
+					className="gap-1.5 h-8"
 					disabled={isSyncing || isRefreshing}
 				>
 					<CloudDownload

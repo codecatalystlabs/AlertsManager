@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Activity, History, MapPin, Radio, RefreshCw } from "lucide-react";
@@ -144,8 +145,8 @@ export default function MapPage(): React.JSX.Element {
 		<div className={LAYOUT.pageGap}>
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div className="min-w-0">
-					<h1 className={LAYOUT.pageTitle}>
-						<MapPin className="mr-2 inline h-5 w-5 text-uganda-red" />
+					<h1 className={cn(LAYOUT.pageTitle, "flex items-center gap-2")}>
+						<MapPin className="h-5 w-5 shrink-0 text-primary" aria-hidden />
 						Signals Map
 					</h1>
 				</div>

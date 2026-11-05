@@ -189,7 +189,7 @@ function HoverCard({
 			{rows.map((r) => (
 				<p key={r.label} className="mt-0.5 flex items-center gap-1.5 tabular-nums text-gray-700">
 					{r.fill && <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: r.fill }} />}
-					<span className="text-gray-500">{r.label}</span>
+					<span className="text-muted-foreground">{r.label}</span>
 					<span className="ml-auto font-semibold text-gray-900">{r.value}</span>
 				</p>
 			))}
@@ -217,7 +217,7 @@ function LegendList({
 					</span>
 					<span className="ml-auto shrink-0 tabular-nums text-gray-900">
 						{it.count.toLocaleString()}
-						{total > 0 && <span className="ml-1 text-gray-400">{pct(it.count, total)}</span>}
+						{total > 0 && <span className="ml-1 text-muted-foreground">{pct(it.count, total)}</span>}
 					</span>
 				</li>
 			))}
@@ -269,7 +269,7 @@ export const DataCompletenessPanel = memo<PanelProps>(({ summary, isLoading }) =
 										<span
 											className={cn(
 												"shrink-0 font-semibold tabular-nums",
-												tone === null && "text-gray-400",
+												tone === null && "text-muted-foreground",
 												tone === "good" && "text-emerald-700",
 												tone === "watch" && "text-amber-700",
 												tone === "bad" && "text-red-700"
@@ -289,7 +289,7 @@ export const DataCompletenessPanel = memo<PanelProps>(({ summary, isLoading }) =
 											style={{ width: `${f.percent ?? 0}%` }}
 										/>
 									</div>
-									<p className="mt-0.5 truncate text-[10px] text-gray-500">
+									<p className="mt-0.5 truncate text-[10px] text-muted-foreground">
 										{f.missing > 0 ? `${f.missing.toLocaleString()} ${f.missingLabel}` : "none missing"}
 									</p>
 								</li>
@@ -543,7 +543,7 @@ function RankedBarsCard({
 			height={height}
 			aside={
 				missing > 0 ? (
-					<p className="mt-1 text-[11px] text-gray-500">
+					<p className="mt-1 text-[11px] text-muted-foreground">
 						+ {missing.toLocaleString()} {missingNoun}
 						{all > 0 && ` (${pct(missing, all)} of signals)`} — not ranked.
 					</p>

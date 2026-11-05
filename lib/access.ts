@@ -308,6 +308,21 @@ export function canFlagConfidential(
 	);
 }
 
+/**
+ * Whether a LOCKED confidential row in `district` is locked for this account
+ * by a people list ("Only these people") rather than by the district rule.
+ * An account that sees confidential signals is only ever kept out of its own
+ * district's by one, so the lock can say so even on rows (feeds, lab
+ * requests) that carry no such flag.
+ */
+export function lockedByPeopleList(
+	user: AccessSubject | null | undefined,
+	district: string | null | undefined
+): boolean {
+	const own = canonicalDistrict(user?.district);
+	return seesConfidential(user) && own !== "" && own === canonicalDistrict(district);
+}
+
 // ── Actions on a source feed ────────────────────────────────────────────────
 
 /** The source feeds with sync, verify and forward actions. */

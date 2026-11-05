@@ -714,7 +714,6 @@ export function EidsrMessageVerifyDialog({
 					<Button
 						onClick={handleVerify}
 						disabled={isVerifying || alreadyVerified}
-						className="bg-uganda-red hover:bg-uganda-red/90"
 					>
 						{isVerifying && (
 							<Loader2 className="h-4 w-4 mr-2 animate-spin" />

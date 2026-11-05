@@ -20,6 +20,7 @@ import {
 } from "@/components/add-alert-form";
 import { getLocalDateString, getLocalTimeString } from "@/lib/utils";
 import { MohLogo } from "@/components/moh-logo";
+import { FlagStripe } from "@/components/flag-stripe";
 import { useIsAuthenticated } from "@/hooks/use-auth-status";
 
 async function submitPublicAlert(
@@ -127,7 +128,7 @@ export default function PublicAddAlertPage() {
 	return (
 		<div className="min-h-screen bg-gray-50">
 			{/* Header */}
-			<div className="bg-gradient-to-r from-uganda-red to-uganda-yellow text-white shadow-lg">
+			<div className="bg-primary text-primary-foreground shadow-sm">
 				<div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 					<div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
 						<div className="flex min-w-0 items-center space-x-3">
@@ -144,20 +145,16 @@ export default function PublicAddAlertPage() {
 						<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
 							{isAuthenticated ? (
 								<>
-									<Link href="/dashboard">
-										<Button
-											variant="secondary"
-											size="sm"
-											className="h-8 bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<Home className="w-4 h-4 mr-2" />
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/dashboard">
+											<Home className="w-4 h-4" />
 											Dashboard
-										</Button>
-									</Link>
+										</Link>
+									</Button>
 									<Button
-										variant="secondary"
+										variant="inverse"
 										size="sm"
-										className="h-8 bg-white/20 text-white border-white/30 hover:bg-white/30"
+										className="h-8"
 										onClick={async () => {
 											try {
 												await AuthService.logout();
@@ -173,51 +170,56 @@ export default function PublicAddAlertPage() {
 											}
 										}}
 									>
-										<LogIn className="w-4 h-4 mr-2 rotate-180" />
+										<LogIn className="w-4 h-4 rotate-180" />
 										Logout
 									</Button>
 								</>
 							) : (
 								<>
-									<Link
-										href="/evd-definition"
-										target="_blank"
-									>
-										<Button
-											variant="secondary"
-											size="sm"
-											className="h-8 bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<Home className="w-4 h-4 mr-2" />
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/evd-definition" target="_blank">
+											<Home className="w-4 h-4" />
 											EVD Definition
-										</Button>
-									</Link>
-									<Link href="/login">
-										<Button
-											variant="secondary"
-											size="sm"
-											className="h-8 bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<LogIn className="w-4 h-4 mr-2" />
+										</Link>
+									</Button>
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/login">
+											<LogIn className="w-4 h-4" />
 											Login
-										</Button>
-									</Link>
+										</Link>
+									</Button>
 								</>
 							)}
 						</div>
 					</div>
 				</div>
 			</div>
+			<FlagStripe />
 
 			<div className="mx-auto max-w-7xl px-4 py-3 pb-20 sm:px-6 lg:px-8">
+				{/* Emergency contact — first, so someone with an emergency on
+				    their hands reads it before starting a form. */}
+				<Alert className="mb-3 py-2 surface-danger">
+					<AlertTriangleIcon className="h-4 w-4 text-destructive" aria-hidden />
+					<AlertDescription className="text-xs text-foreground">
+						<strong>Medical emergency?</strong> Call{" "}
+						<strong>0800-100-066</strong> (toll-free), SMS{" "}
+						<strong>6767</strong> or <strong>912</strong>, or go to the
+						nearest health facility. This form is for reporting
+						suspected disease outbreaks and public health concerns.
+					</AlertDescription>
+				</Alert>
+
 				{/* Main Form */}
-				<Card className="border-0 shadow-xl">
-					<CardHeader className="bg-gradient-to-r from-uganda-red to-uganda-yellow py-2 text-white">
-						<CardTitle className="flex items-center gap-2 text-base font-bold">
-							<AlertTriangleIcon className="h-5 w-5" />
+				{/* The flag-gradient band is the page header above; a second
+				    gradient bar on the card only repeated it. */}
+				<Card className="shadow-sm">
+					<CardHeader className="border-b">
+						<CardTitle className="flex items-center gap-2 text-base font-semibold">
+							<AlertTriangleIcon className="h-5 w-5 text-primary" aria-hidden />
 							Report Health Alert
 						</CardTitle>
-						<p className="text-xs text-white/90">
+						<p className="text-xs text-muted-foreground">
 							{isAuthenticated
 								? "Submit a health alert to the Ministry of Health surveillance system"
 								: "Anyone can report a health alert. Help us protect public health by reporting suspected cases."}
@@ -251,11 +253,11 @@ export default function PublicAddAlertPage() {
 												onClick={handleDownloadPdf}
 												disabled={isDownloadingPdf}
 												size="sm"
-												className="bg-uganda-red font-semibold text-white hover:bg-uganda-red/90"
+												className="font-semibold"
 											>
-												<Download className="mr-2 h-4 w-4" />
+												<Download className="h-4 w-4" aria-hidden />
 												{isDownloadingPdf
-													? "Preparing PDF..."
+													? "Preparing PDF…"
 													: "Download PDF copy"}
 											</Button>
 										</div>
@@ -268,24 +270,16 @@ export default function PublicAddAlertPage() {
 								)
 							}
 							renderActions={(isSubmitting) => (
-								<div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur">
-									<div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-										<p className="text-xs text-gray-600">
-											Required fields are marked with{" "}
-											<span className="font-semibold text-uganda-red">
-												*
-											</span>
-											.
-										</p>
+								<div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur">
+									<div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-end sm:px-6 lg:px-8">
 										<Button
 											type="submit"
 											disabled={isSubmitting}
-											size="sm"
-											className="w-full bg-gradient-to-r from-uganda-red to-uganda-yellow px-8 font-semibold text-white hover:from-uganda-red/90 hover:to-uganda-yellow/90 sm:w-auto"
+											className="h-10 w-full px-8 font-semibold sm:w-auto"
 										>
 											{isSubmitting
-												? "Submitting Health Alert..."
-												: "Submit Health Alert"}
+												? "Sending report…"
+												: "Send health alert"}
 										</Button>
 									</div>
 								</div>
@@ -294,18 +288,6 @@ export default function PublicAddAlertPage() {
 					</CardContent>
 				</Card>
 
-				{/* Emergency Contact */}
-				<Alert className="mt-3 py-2 surface-danger">
-					<AlertTriangleIcon className="h-4 w-4 text-destructive" />
-					<AlertDescription className="text-xs text-destructive">
-						<strong>Emergency Contact:</strong> For immediate
-						medical emergencies, please call{" "}
-						<strong>0800-100-066</strong>, SMS <strong>6767</strong> ,<strong>912</strong>
-						, or visit the nearest health facility. This form is for
-						reporting suspected disease outbreaks and public health
-						concerns.
-					</AlertDescription>
-				</Alert>
 			</div>
 		</div>
 	);

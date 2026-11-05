@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Check, Loader2, Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionalMark, RequiredMark } from "@/components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -39,15 +40,34 @@ export function FacilityPicker({
 	label = "Facility",
 	placeholder = "Search for a facility…",
 	disabled,
+	required,
+	optional,
+	id,
+	"aria-describedby": describedBy,
+	"aria-invalid": invalid,
 }: {
 	/** The selected facility name, or "" for none. */
 	value: string;
 	onChange: (name: string, uid: string) => void;
 	defaultDistrict?: string;
+	/** Plain text: pass `required` / `optional` rather than typing "*" into it. */
 	label?: string;
 	placeholder?: string;
 	disabled?: boolean;
+	/** Marks the label (crimson asterisk) and sets aria-required on the search box. */
+	required?: boolean;
+	/** Adds the muted "(optional)" mark after the label. */
+	optional?: boolean;
+	/** The search box's id, for a caller that renders its own label. */
+	id?: string;
+	/** Extra description ids (e.g. the caller's error message) for the search box. */
+	"aria-describedby"?: string;
+	"aria-invalid"?: boolean;
 }) {
+	const autoId = useId().replace(/:/g, "");
+	const inputId = id ?? `facility-search-${autoId}`;
+	const labelId = `${inputId}-label`;
+	const statusId = `${inputId}-status`;
 	// The search box doubles as the selection display: picking a facility writes
 	// its name here. That also narrows the query to that one row, so the list
 	// below collapses to the chosen facility instead of staying a wall of
@@ -107,13 +127,33 @@ export function FacilityPicker({
 		}
 	}, [facets, district]);
 
+	const chosen = Boolean(value) && search.trim() === value;
+	const truncated = total > facilities.length;
+	const status =
+		loading && facilities.length === 0
+			? "Searching…"
+			: facilities.length === 0
+				? "No facilities match. Try a different district or search term."
+				: chosen
+					? `Selected: ${value}.`
+					: truncated
+						? `Showing ${facilities.length} of ${total.toLocaleString()} matches. Narrow by district or search to find a specific facility.`
+						: `${facilities.length.toLocaleString()} ${facilities.length === 1 ? "match" : "matches"}.`;
+
 	return (
-		<div className="space-y-2">
-			<Label className="text-xs">{label}</Label>
+		<div role="group" aria-labelledby={labelId} className="space-y-2">
+			<Label id={labelId} htmlFor={inputId} className="block">
+				{label}
+				{required && <RequiredMark />}
+				{optional && !required && <OptionalMark />}
+			</Label>
 
 			<div className="flex flex-wrap items-center gap-2">
 				<Select value={region} onValueChange={changeRegion} disabled={disabled}>
-					<SelectTrigger className="h-8 w-[150px] text-xs">
+					<SelectTrigger
+						aria-label="Filter facilities by region"
+						className="h-8 w-[calc(50%-0.25rem)] text-xs sm:w-[150px]"
+					>
 						<SelectValue placeholder="All regions" />
 					</SelectTrigger>
 					<SelectContent>
@@ -127,7 +167,10 @@ export function FacilityPicker({
 				</Select>
 
 				<Select value={district} onValueChange={setDistrict} disabled={disabled}>
-					<SelectTrigger className="h-8 w-[170px] text-xs">
+					<SelectTrigger
+						aria-label="Filter facilities by district"
+						className="h-8 w-[calc(50%-0.25rem)] text-xs sm:w-[170px]"
+					>
 						<SelectValue placeholder="All districts" />
 					</SelectTrigger>
 					<SelectContent>
@@ -141,21 +184,31 @@ export function FacilityPicker({
 				</Select>
 
 				<div className="relative min-w-[180px] flex-1">
-					{value && search.trim() === value ? (
-						<Check className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-600" />
+					{chosen ? (
+						<Check
+							aria-hidden
+							className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-600"
+						/>
 					) : (
-						<Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+						<Search
+							aria-hidden
+							className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+						/>
 					)}
 					<Input
+						id={inputId}
+						autoComplete="off"
+						spellCheck={false}
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
 						placeholder={placeholder}
 						disabled={disabled}
+						aria-required={required || undefined}
+						aria-invalid={invalid || undefined}
+						aria-describedby={[describedBy, statusId].filter(Boolean).join(" ")}
 						className={cn(
-							"h-8 pl-7 pr-7 text-xs",
-							value &&
-								search.trim() === value &&
-								"border-emerald-500 font-medium text-emerald-800"
+							"h-8 pl-8 pr-8",
+							chosen && "border-emerald-500 font-medium text-emerald-800"
 						)}
 					/>
 					{search && (
@@ -167,18 +220,18 @@ export function FacilityPicker({
 							}}
 							disabled={disabled}
 							aria-label="Clear facility"
-							className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-gray-100 hover:text-gray-700"
+							className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
 						>
-							<X className="h-3.5 w-3.5" />
+							<X aria-hidden className="h-3.5 w-3.5" />
 						</button>
 					)}
 				</div>
 			</div>
 
-			<div className="max-h-56 overflow-y-auto rounded-md border border-gray-200">
+			<div className="max-h-56 overflow-y-auto rounded-md border border-border">
 				{loading && facilities.length === 0 ? (
 					<p className="px-3 py-4 text-center text-xs text-muted-foreground">
-						<Loader2 className="mr-1.5 inline h-3.5 w-3.5 animate-spin" />
+						<Loader2 aria-hidden className="mr-1.5 inline h-3.5 w-3.5 animate-spin" />
 						Searching…
 					</p>
 				) : facilities.length === 0 ? (
@@ -186,7 +239,7 @@ export function FacilityPicker({
 						No facilities match. Try a different district or search term.
 					</p>
 				) : (
-					<ul className="divide-y divide-gray-100">
+					<ul aria-label="Matching facilities" className="divide-y divide-border">
 						{facilities.map((f: Facility) => {
 							const selected = f.name === value;
 							return (
@@ -194,27 +247,28 @@ export function FacilityPicker({
 									<button
 										type="button"
 										disabled={disabled}
+										aria-pressed={selected}
 										onClick={() => {
 											onChange(f.name, f.uid);
 											setSearch(f.name);
 										}}
 										className={cn(
-											"flex w-full items-start justify-between gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-gray-50",
-											selected && "bg-uganda-red/5"
+											"flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+											selected && "bg-primary/5"
 										)}
 									>
 										<span className="min-w-0">
-											<span className="block truncate font-medium text-gray-900">
+											<span className="block truncate font-medium text-foreground">
 												{f.name}
 											</span>
-											<span className="block truncate text-[11px] text-muted-foreground">
+											<span className="block truncate text-xs text-muted-foreground">
 												{[f.level, f.district, f.region]
 													.filter(Boolean)
 													.join(" · ")}
 											</span>
 										</span>
 										{selected && (
-											<Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-uganda-red" />
+											<Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
 										)}
 									</button>
 								</li>
@@ -225,13 +279,17 @@ export function FacilityPicker({
 			</div>
 
 			{/* Say when the list is truncated, so a facility that is missing from
-			    view reads as "narrow your search", not "it does not exist". */}
-			{total > facilities.length && (
-				<p className="text-[11px] text-muted-foreground">
+			    view reads as "narrow your search", not "it does not exist". The
+			    same sentence is the search box's live description. */}
+			{truncated && (
+				<p className="text-xs text-muted-foreground">
 					Showing {facilities.length} of {total.toLocaleString()} matches —
 					narrow by district or search to find a specific facility.
 				</p>
 			)}
+			<p id={statusId} role="status" className="sr-only">
+				{status}
+			</p>
 		</div>
 	);
 }

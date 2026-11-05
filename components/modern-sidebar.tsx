@@ -226,16 +226,16 @@ export function ModernSidebar({
 					)}
 				>
 					<SidebarContent {...contentProps} collapsed={false} onNavigate={onMobileClose} />
-					<div className="absolute top-3 right-3">
+					<div className="absolute right-2 top-2">
 						<Button
 							ref={closeButtonRef}
 							variant="ghost"
 							size="icon"
 							onClick={onMobileClose}
-							className="h-8 w-8 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+							className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
 							aria-label="Close navigation menu"
 						>
-							<X className="h-5 w-5" />
+							<X className="h-5 w-5" aria-hidden />
 						</Button>
 					</div>
 				</div>
@@ -281,23 +281,23 @@ function NavLink({
 			title={collapsed ? item.name : undefined}
 			aria-current={isActive ? "page" : undefined}
 			className={cn(
-				"group relative flex items-center rounded-none text-[13px] leading-tight transition-colors",
-				collapsed ? "mx-auto h-8 w-8 justify-center" : "gap-2 px-2 py-1",
+				// 32px rows: a comfortable pointer and touch target (the old
+				// 25px rows sat right on the WCAG 2.5.8 floor) that still fits
+				// every group on a 900px-tall screen without scrolling.
+				"group relative flex items-center rounded-md text-[13px] leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+				collapsed ? "mx-auto h-9 w-9 justify-center" : "h-8 gap-2.5 px-2.5",
 				isActive
-					? "bg-uganda-red/10 font-semibold text-uganda-red"
-					: "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+					? "bg-primary/10 font-semibold text-primary"
+					: "font-medium text-foreground/85 hover:bg-muted hover:text-foreground"
 			)}
 		>
-			{/* Active accent bar */}
-			{isActive && !collapsed && (
-				<span className="absolute inset-y-0.5 left-0 w-0.5 bg-uganda-red" />
-			)}
 			<item.icon
+				aria-hidden
 				className={cn(
 					"h-4 w-4 shrink-0 transition-colors",
 					isActive
-						? "text-uganda-red"
-						: "text-gray-400 group-hover:text-gray-600"
+						? "text-primary"
+						: "text-muted-foreground group-hover:text-foreground"
 				)}
 			/>
 			{!collapsed && (
@@ -309,10 +309,10 @@ function NavLink({
 							className={cn(
 								"ml-auto h-4 px-1 text-[10px] font-semibold",
 								isActive
-									? "bg-uganda-red/15 text-uganda-red"
+									? "bg-primary/15 text-primary"
 									: badge === "New"
 										? "bg-uganda-yellow text-uganda-black"
-										: "bg-gray-200 text-gray-700"
+										: "bg-muted text-foreground"
 							)}
 						>
 							{badge}
@@ -367,24 +367,26 @@ function SidebarContent({
 	);
 
 	return (
-		<div className="flex h-full flex-col overflow-hidden border-r border-gray-200 bg-white">
+		<div className="flex h-full flex-col overflow-hidden border-r border-border bg-white">
 			{/* Brand header */}
 			<div
 				className={cn(
 					// Same height as the topbar it sits beside (h-12 in the dashboard
 					// layout), so the brand block and the page title share a baseline
 					// instead of the sidebar overhanging it.
-					"flex h-12 shrink-0 items-center border-b border-gray-200",
-					collapsed ? "justify-center px-1.5" : "gap-2 px-2.5"
+					"flex h-12 shrink-0 items-center border-b border-border",
+					collapsed ? "justify-center px-1.5" : "gap-2 px-2.5",
+					// The phone drawer pins its close button over this row.
+					onNavigate && "pr-12"
 				)}
 			>
 				<MohLogo size="sm" className="border-gray-200" />
 				{!collapsed && (
 					<div className="min-w-0">
-						<h1 className="truncate text-sm font-bold leading-tight text-gray-900">
+						<p className="truncate text-sm font-bold leading-tight tracking-wide text-foreground">
 							HEALTH ALERT
-						</h1>
-						<p className="truncate text-[11px] text-gray-500">
+						</p>
+						<p className="truncate text-[11px] font-medium text-muted-foreground">
 							Ministry of Health Uganda
 						</p>
 					</div>
@@ -394,19 +396,21 @@ function SidebarContent({
 			{/* Navigation */}
 			<ScrollArea className="flex-1">
 				<nav
-					className={cn("space-y-3 py-2", collapsed ? "px-1.5" : "px-2")}
+					className={cn("space-y-4 py-3", collapsed ? "px-1.5" : "px-2")}
 					aria-label="Sidebar navigation"
 				>
 					{visibleGroups.map((group, groupIndex) => (
-						<div key={group.label} className="space-y-px">
+						<div key={group.label} className="space-y-0.5">
 							{collapsed
 								? groupIndex > 0 && (
-									<div className="mx-1.5 mb-1.5 border-t border-gray-200" />
+									<div className="mx-1.5 mb-2 border-t border-border" aria-hidden />
 								)
 								: (
-									<h3 className="px-2 pb-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-gray-400">
+									// A plain label, not a heading: these name groups of links,
+									// and an h3 under the page's own h1 broke the outline.
+									<p className="px-2.5 pb-1 text-[11px] font-semibold leading-none text-muted-foreground">
 										{group.label}
-									</h3>
+									</p>
 								)}
 							{group.items.map((item) => (
 								<NavLink

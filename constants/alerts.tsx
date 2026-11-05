@@ -7,7 +7,7 @@ import {
 	exactStringFilter,
 	textIncludesFilter,
 } from "@/components/ui/data-table";
-import { MoreHorizontal, Eye, FileText, Lock, LockOpen } from "lucide-react";
+import { MoreHorizontal, Eye, FileText, Lock, LockOpen, Users, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -65,6 +65,8 @@ export interface AlertsTableCallbacks {
 	 */
 	onToggleConfidential?: (alert: AlertType) => void;
 	canMarkConfidential?: (alert: AlertType) => boolean;
+	/** "Who can see it": choose the people a confidential signal is limited to. */
+	onChooseViewers?: (alert: AlertType) => void;
 }
 
 /**
@@ -325,13 +327,17 @@ function AlertRowActions({
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
-				<DropdownMenuLabel>Actions </DropdownMenuLabel>
+				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuItem
 					onClick={() =>
-						navigator.clipboard.writeText(alert.id?.toString() || "")
+						// Copy the ALT… code shown in the table, not the raw number.
+						void navigator.clipboard.writeText(
+							alert.id != null ? altCode(Number(alert.id)) : ""
+						)
 					}
 				>
-					Copy Alert ID
+					<Copy className="mr-2 h-4 w-4" />
+					Copy alert ID
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
 				{callbacks.onView && (
@@ -383,6 +389,15 @@ function AlertRowActions({
 								</>
 							)}
 						</DropdownMenuItem>
+						{callbacks.onChooseViewers && (alert as AlertRow).isConfidential && (
+							<DropdownMenuItem
+								className="flex items-center gap-2"
+								onClick={() => callbacks.onChooseViewers!(alert)}
+							>
+								<Users className="h-4 w-4" />
+								Who can see it…
+							</DropdownMenuItem>
+						)}
 					</>
 				)}
 			</DropdownMenuContent>

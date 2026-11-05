@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/page-header";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { ErrorAlert } from "@/components/dashboard";
@@ -68,14 +69,16 @@ export default function ReportsPage() {
 
 	return (
 		<div className={LAYOUT.pageGap}>
-			<div className="min-w-0">
-				<h1 className={LAYOUT.pageTitle}>Summaries / Reports</h1>
-				<p className={LAYOUT.pageSubtitle}>
-					Overview breaks every signal down by time, place, source and outcome. The EVD tabs
-					count signals recorded as EVD/VHF. Regional and District performance score each
-					region&apos;s and district&apos;s EBS steps; Presentation builds the weekly management deck.
-				</p>
-			</div>
+			<PageHeader
+				title="Summaries / Reports"
+				description={
+					<>
+						Overview breaks every signal down by time, place, source and outcome. The EVD tabs
+						count signals recorded as EVD/VHF. Regional and District performance score each
+						region&apos;s and district&apos;s EBS steps; Presentation builds the weekly management deck.
+					</>
+				}
+			/>
 
 			<Tabs defaultValue="overview" className="w-full">
 				<TabsList>

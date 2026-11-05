@@ -213,7 +213,7 @@ export default function DashboardPage(): React.JSX.Element {
 				<ReportingUnitsCard summary={summary} isLoading={isLoading} />
 			</div>
 
-			<p className="px-0.5 text-[11px] text-gray-400">
+			<p className="px-0.5 text-[11px] text-muted-foreground">
 				Source: {EBS_DATA_SOURCE}. Epi weeks run Monday–Sunday (ISO weeks); the week in
 				progress is drawn faded. Rates divide only by signals that could be timed or that
 				contain the numerator — hover a card for its definition, numerator and denominator.

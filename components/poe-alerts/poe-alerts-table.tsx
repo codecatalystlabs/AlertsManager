@@ -46,7 +46,7 @@ function PoeScreeningCell({ row }: { row: PoeAlertRow }) {
 					<Thermometer className="h-3 w-3" />
 					{s.symptoms[0]}
 					{s.symptoms.length > 1 && (
-						<span className="opacity-70">+{s.symptoms.length - 1}</span>
+						<span className="text-muted-foreground">+{s.symptoms.length - 1}</span>
 					)}
 				</span>
 			)}

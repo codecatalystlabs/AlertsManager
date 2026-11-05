@@ -76,7 +76,7 @@ export function RiskAssessmentHistory({
 	return (
 		<div className={cn("space-y-1.5", className)}>
 			{title && (
-				<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+				<p className="text-sm font-semibold text-foreground">
 					{title}
 				</p>
 			)}

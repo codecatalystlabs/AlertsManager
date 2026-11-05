@@ -57,11 +57,11 @@ function isForwardTab(value: string): value is EidsrForwardTab {
 
 export const EidsrForwardTabs = memo<EidsrForwardTabsProps>(
 	({ value, onChange, count }) => (
-		<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-			<span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+		<div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+			<span className="text-xs font-medium text-muted-foreground">
 				Logged into Raw Information?
 				{typeof count === "number" && (
-					<span className="ml-2 font-normal normal-case tracking-normal">
+					<span className="ml-1.5 font-normal tabular-nums">
 						{count.toLocaleString()}{" "}
 						{count === 1 ? "signal" : "signals"}
 					</span>
@@ -74,13 +74,13 @@ export const EidsrForwardTabs = memo<EidsrForwardTabsProps>(
 				}}
 				className="w-full sm:w-auto"
 			>
-				<TabsList className="grid h-9 w-full grid-cols-3 bg-muted p-1 sm:w-auto">
+				<TabsList className="grid h-8 w-full grid-cols-3 bg-muted p-0.5 sm:w-auto">
 					{FORWARD_TABS.map((tab) => (
 						<TabsTrigger
 							key={tab.value}
 							value={tab.value}
 							title={tab.hint}
-							className="h-7 px-5 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-background data-[state=active]:text-uganda-red data-[state=active]:shadow-sm"
+							className="h-7 px-3 text-xs font-medium text-muted-foreground transition-colors data-[state=active]:bg-background data-[state=active]:text-uganda-red data-[state=active]:shadow-sm"
 						>
 							{tab.label}
 						</TabsTrigger>

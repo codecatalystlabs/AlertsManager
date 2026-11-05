@@ -109,6 +109,7 @@ export function SignalOverviewPanel(): React.JSX.Element {
 	return (
 		<div className={LAYOUT.pageGap}>
 			<DashboardScopeBar
+				headingAs="h2"
 				title="Overview"
 				scope={scope}
 				loading={loading}

@@ -105,8 +105,14 @@ export async function exportMapImage(
 	const ctx = canvas.getContext("2d");
 	if (!ctx) throw new Error("Canvas is unavailable in this browser");
 
+	// next/font self-hosts the app face under a hashed family name, so a
+	// literal "Public Sans" would only match a locally installed copy. Read
+	// the resolved stack from the variable the root layout sets instead.
+	const appFamily =
+		getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() ||
+		'"Public Sans"';
 	const font = (weight: number, size: number) =>
-		`${weight} ${size * s}px "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
+		`${weight} ${size * s}px ${appFamily}, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 	ctx.fillStyle = "#ffffff";
 	ctx.fillRect(0, 0, canvas.width, canvas.height);

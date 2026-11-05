@@ -136,6 +136,12 @@ export interface ApiAlert {
 	confidentialAt?: string | null;
 	confidentialBy?: string | null;
 	/**
+	 * Limited to named people of its district (PUT /alerts/:id/confidential/
+	 * access) rather than everyone there with confidential access. On a
+	 * placeholder: the viewer is a district colleague left off the list.
+	 */
+	confidentialPeopleOnly?: boolean;
+	/**
 	 * A locked placeholder: a confidential signal outside the viewer's reach.
 	 * It carries only its id, dates, district and pipeline position, keeps its
 	 * place in every count, and cannot be opened.
@@ -376,6 +382,7 @@ export function normalizeAlertFromApi(raw: unknown): ApiAlert {
 		isConfidential: bool(body.isConfidential ?? body.is_confidential),
 		confidentialAt: str(body.confidentialAt ?? body.confidential_at) ?? null,
 		confidentialBy: str(body.confidentialBy ?? body.confidential_by) ?? null,
+		confidentialPeopleOnly: bool(body.confidentialPeopleOnly ?? body.confidential_people_only),
 		restricted: bool(body.restricted),
 		createdAt: str(body.createdAt ?? body.created_at),
 		updatedAt: str(body.updatedAt ?? body.updated_at),

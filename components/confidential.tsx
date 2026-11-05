@@ -4,12 +4,15 @@ import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { lockedByPeopleList } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import {
 	CONFIDENTIAL_LABEL,
 	type ConfidentialFlags,
 	confidentialHint,
 	isConfidentialRow,
+	isPeopleOnly,
 	isRestricted,
 	restrictedHint,
 } from "@/lib/confidential";
@@ -28,7 +31,7 @@ function HintTooltip({ hint, children }: { hint: string; children: React.ReactEl
 		<TooltipProvider delayDuration={150}>
 			<Tooltip>
 				<TooltipTrigger asChild>{children}</TooltipTrigger>
-				<TooltipContent side="top" className="max-w-xs text-xs">
+				<TooltipContent side="top" className="max-w-xs whitespace-normal text-xs">
 					{hint}
 				</TooltipContent>
 			</Tooltip>
@@ -38,16 +41,20 @@ function HintTooltip({ hint, children }: { hint: string; children: React.ReactEl
 
 /**
  * "Confidential" chip with the reason on hover, focus and tap. `restricted`
- * switches the wording to the outsider's: you cannot open this one.
+ * switches the wording to the outsider's: you cannot open this one — and, for
+ * a colleague of the district itself, that it is limited to chosen people.
  */
 export function ConfidentialBadge({
 	district,
 	restricted = false,
+	peopleOnly = false,
 	interactive = true,
 	className,
 }: {
 	district?: string | null;
 	restricted?: boolean;
+	/** A signal the viewer CAN open that is limited to chosen people. */
+	peopleOnly?: boolean;
 	/**
 	 * false where the reason is already spelled out beside it (the details
 	 * dialog's notice): a plain chip, not a focus stop — a dialog focuses its
@@ -56,7 +63,10 @@ export function ConfidentialBadge({
 	interactive?: boolean;
 	className?: string;
 }) {
-	const hint = restricted ? restrictedHint(district) : confidentialHint(district);
+	const user = useCurrentUser();
+	const hint = restricted
+		? restrictedHint(district, lockedByPeopleList(user, district))
+		: confidentialHint(district, peopleOnly);
 	if (!interactive) {
 		return (
 			<Badge className={cn(BADGE_CLASS, className)}>
@@ -88,7 +98,8 @@ export function ConfidentialBadge({
  * of things the API would refuse.
  */
 export function LockedRowMark({ district }: { district?: string | null }) {
-	const hint = restrictedHint(district);
+	const user = useCurrentUser();
+	const hint = restrictedHint(district, lockedByPeopleList(user, district));
 	return (
 		<HintTooltip hint={hint}>
 			<span
@@ -152,7 +163,11 @@ export function lockRestrictedColumns<T extends ConfidentialFlags>(
 					return (
 						<span className="inline-flex items-center gap-1.5">
 							{original}
-							<ConfidentialBadge district={district?.(row)} restricted={isRestricted(row)} />
+							<ConfidentialBadge
+								district={district?.(row)}
+								restricted={isRestricted(row)}
+								peopleOnly={isPeopleOnly(row)}
+							/>
 						</span>
 					);
 				},

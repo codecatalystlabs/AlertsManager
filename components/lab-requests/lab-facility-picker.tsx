@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Loader2, Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldHintText, FieldMessage, RequiredMark } from "@/components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -41,6 +42,9 @@ function matchCphlDistrict(district: string | undefined, districts: string[]): s
  * Like FacilityPicker, the search box doubles as the selection display, and
  * editing the text away from the chosen name drops the selection, so the form
  * never sends a facility the person can no longer see.
+ *
+ * Labelled like a kit `Field`: the label names the search box (htmlFor), the
+ * list status and freshness line describe it, and `error` marks it invalid.
  */
 export function LabFacilityPicker({
 	value,
@@ -52,6 +56,8 @@ export function LabFacilityPicker({
 	required,
 	placeholder = "Search CPHL's facility list…",
 	disabled,
+	id,
+	error,
 }: {
 	/** The selected facility's name, or "" for none. */
 	value: string;
@@ -62,7 +68,17 @@ export function LabFacilityPicker({
 	required?: boolean;
 	placeholder?: string;
 	disabled?: boolean;
+	/** Id of the search box, so a form's error summary can link to it. */
+	id?: string;
+	/** The problem and the fix, shown under the list. */
+	error?: ReactNode;
 }) {
+	const autoId = useId().replace(/:/g, "");
+	const inputId = id ?? `lab-facility-${autoId}`;
+	const statusId = `${inputId}-status`;
+	const hintId = `${inputId}-hint`;
+	const errorId = `${inputId}-error`;
+
 	const [search, setSearch] = useState(value);
 	const [debounced, setDebounced] = useState("");
 	const [district, setDistrict] = useState("all");
@@ -77,7 +93,7 @@ export function LabFacilityPicker({
 		() => ({ search: debounced, district: district === "all" ? "" : district, limit: 25 }),
 		[debounced, district]
 	);
-	const { page, loading, error } = useLabFacilities(query);
+	const { page, loading, error: loadError } = useLabFacilities(query);
 	const facilities = page?.facilities ?? [];
 	const districts = page?.districts ?? [];
 
@@ -106,26 +122,29 @@ export function LabFacilityPicker({
 	const chosen = Boolean(value) && search.trim() === value;
 
 	let empty = "No facilities match. Try a different district or search term.";
-	if (error) empty = error;
+	if (loadError) empty = loadError;
 	else if (page && !page.syncedAt)
 		empty = page.lastError
 			? `CPHL's facility list could not be downloaded yet (${page.lastError}). The server retries every 15 minutes.`
 			: "CPHL's facility list is still downloading on the server (about two minutes). It appears here when it lands.";
 
+	const showsHint = Boolean(page && (page.total > facilities.length || page.syncedAt));
+	const describedBy =
+		[error ? errorId : "", statusId, showsHint ? hintId : ""].filter(Boolean).join(" ") ||
+		undefined;
+
 	return (
-		<div className="space-y-2">
-			<Label className="text-xs">
-				{label}
-				{required && (
-					<span className="ml-0.5 text-red-600" aria-hidden="true">
-						*
-					</span>
-				)}
-			</Label>
+		<div className="min-w-0 space-y-1.5">
+			<div className="flex min-h-4 items-center">
+				<Label htmlFor={inputId} className="leading-tight">
+					{label}
+					{required && <RequiredMark />}
+				</Label>
+			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
 				<Select value={district} onValueChange={setDistrict} disabled={disabled}>
-					<SelectTrigger className="h-8 w-[160px] text-xs" aria-label="District">
+					<SelectTrigger className="w-full sm:w-[170px]" aria-label="Filter facilities by district">
 						<SelectValue placeholder="All districts" />
 					</SelectTrigger>
 					<SelectContent className="max-h-72">
@@ -140,20 +159,29 @@ export function LabFacilityPicker({
 
 				<div className="relative min-w-[180px] flex-1">
 					{chosen ? (
-						<Check className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-600" />
+						<Check
+							aria-hidden
+							className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700"
+						/>
 					) : (
-						<Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+						<Search
+							aria-hidden
+							className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+						/>
 					)}
 					<Input
+						id={inputId}
+						autoComplete="off"
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
 						placeholder={placeholder}
 						disabled={disabled}
-						aria-required={required}
-						aria-label={label}
+						aria-required={required || undefined}
+						aria-invalid={error ? true : undefined}
+						aria-describedby={describedBy}
 						className={cn(
-							"h-8 pl-7 pr-7 text-xs",
-							chosen && "border-emerald-500 font-medium text-emerald-800"
+							"pl-9 pr-9",
+							chosen && "border-emerald-600 font-medium text-emerald-800"
 						)}
 					/>
 					{search && (
@@ -165,68 +193,97 @@ export function LabFacilityPicker({
 							}}
 							disabled={disabled}
 							aria-label="Clear facility"
-							className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-gray-100 hover:text-gray-700"
+							className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
 						>
-							<X className="h-3.5 w-3.5" />
+							<X aria-hidden className="h-4 w-4" />
 						</button>
 					)}
 				</div>
 			</div>
 
-			<div className="max-h-56 overflow-y-auto rounded-md border border-gray-200">
+			<div className="max-h-56 overflow-y-auto overscroll-contain rounded-md border border-border">
 				{loading && facilities.length === 0 ? (
-					<p className="px-3 py-4 text-center text-xs text-muted-foreground">
-						<Loader2 className="mr-1.5 inline h-3.5 w-3.5 animate-spin" />
+					<p
+						id={statusId}
+						role="status"
+						className="flex items-center justify-center gap-1.5 px-3 py-4 text-xs text-muted-foreground"
+					>
+						<Loader2 aria-hidden className="h-4 w-4 animate-spin" />
 						Searching…
 					</p>
 				) : facilities.length === 0 ? (
-					<p className={cn("px-3 py-4 text-center text-xs", error ? "text-destructive" : "text-muted-foreground")}>
+					<p
+						id={statusId}
+						role="status"
+						className={cn(
+							"px-3 py-4 text-center text-xs",
+							loadError ? "text-destructive" : "text-muted-foreground"
+						)}
+					>
 						{empty}
 					</p>
 				) : (
-					<ul className="divide-y divide-gray-100">
-						{facilities.map((f) => {
-							const selected = f.id === facilityId;
-							const usable = Boolean(f.dhis2Uid);
-							return (
-								<li key={f.id}>
-									<button
-										type="button"
-										disabled={disabled || !usable}
-										onClick={() => pick(f)}
-										title={usable ? undefined : "CPHL has no DHIS2 code for this facility, so it cannot be named on a request"}
-										className={cn(
-											"flex w-full items-start justify-between gap-2 px-3 py-1.5 text-left text-xs transition-colors",
-											usable ? "hover:bg-gray-50" : "cursor-not-allowed opacity-60",
-											selected && "bg-uganda-red/5"
-										)}
-									>
-										<span className="min-w-0">
-											<span className="block truncate font-medium text-gray-900">{f.name}</span>
-											<span className="block truncate text-[11px] text-muted-foreground">
-												{usable
-													? [f.facilityType, f.district, f.hub].filter(Boolean).join(" · ")
-													: `${f.district ? `${f.district} · ` : ""}No DHIS2 code at CPHL — cannot be used`}
+					<>
+						<p id={statusId} className="sr-only" role="status">
+							{facilities.length} {facilities.length === 1 ? "facility" : "facilities"} listed below.
+						</p>
+						<ul className="divide-y divide-border" aria-label="Matching facilities">
+							{facilities.map((f) => {
+								const selected = f.id === facilityId;
+								const usable = Boolean(f.dhis2Uid);
+								return (
+									<li key={f.id}>
+										<button
+											type="button"
+											disabled={disabled || !usable}
+											onClick={() => pick(f)}
+											aria-pressed={selected}
+											title={usable ? undefined : "CPHL has no DHIS2 code for this facility, so it cannot be named on a request"}
+											className={cn(
+												"flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+												usable ? "hover:bg-muted/60" : "cursor-not-allowed bg-muted/30",
+												selected && "bg-primary/5"
+											)}
+										>
+											<span className="min-w-0">
+												<span
+													className={cn(
+														"block truncate font-medium",
+														usable ? "text-foreground" : "text-muted-foreground"
+													)}
+												>
+													{f.name}
+												</span>
+												<span className="block truncate text-xs text-muted-foreground">
+													{usable
+														? [f.facilityType, f.district, f.hub].filter(Boolean).join(" · ")
+														: `${f.district ? `${f.district} · ` : ""}No DHIS2 code at CPHL — cannot be used`}
+												</span>
 											</span>
-										</span>
-										{selected && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-uganda-red" />}
-									</button>
-								</li>
-							);
-						})}
-					</ul>
+											{selected && (
+												<Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+											)}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					</>
 				)}
 			</div>
 
-			<p className="text-[11px] text-muted-foreground">
-				{page && page.total > facilities.length && (
-					<>
-						Showing {facilities.length} of {page.total.toLocaleString()} — narrow by district or
-						search.{" "}
-					</>
-				)}
-				{page?.syncedAt && <>CPHL&apos;s list, updated {formatTableDateTime(page.syncedAt)}.</>}
-			</p>
+			{error && <FieldMessage id={errorId}>{error}</FieldMessage>}
+			{showsHint && (
+				<FieldHintText id={hintId}>
+					{page && page.total > facilities.length && (
+						<>
+							Showing {facilities.length} of {page.total.toLocaleString()} — narrow by district or
+							search.{" "}
+						</>
+					)}
+					{page?.syncedAt && <>CPHL&apos;s list, updated {formatTableDateTime(page.syncedAt)}.</>}
+				</FieldHintText>
+			)}
 		</div>
 	);
 }

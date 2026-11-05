@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangleIcon, ArrowLeft } from "lucide-react";
 import { AuthService } from "@/lib/auth";
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import {
 	AddAlertForm,
 	type AlertPayload,
@@ -20,31 +21,25 @@ export default function DashboardAddAlertPage() {
 	};
 
 	return (
-		<div className="max-w-7xl mx-auto space-y-3">
-			{/* Header */}
-			<div className="flex items-center gap-3">
-				<Link href="/dashboard/alerts">
-					<Button variant="outline" size="sm">
-						<ArrowLeft className="w-4 h-4 mr-2" />
-						Back to Alerts
+		<div className="mx-auto max-w-7xl space-y-2.5">
+			<PageHeader
+				title="Create New Alert"
+				description="Add a new health alert to the system"
+				actions={
+					<Button variant="outline" size="sm" className="h-8 gap-1.5" asChild>
+						<Link href="/dashboard/alerts">
+							<ArrowLeft />
+							Back to Alerts
+						</Link>
 					</Button>
-				</Link>
-				<div>
-					<h1 className="text-lg font-bold leading-tight text-uganda-black">
-						Create New Alert
-					</h1>
-					<p className="text-xs text-gray-600">
-						Add a new health alert to the system
-					</p>
-				</div>
-			</div>
+				}
+			/>
 
-			{/* Main Form */}
-			<Card className="shadow-lg border-0">
-				<CardHeader className="bg-gradient-to-r from-uganda-red to-uganda-yellow py-2 text-white">
-					<CardTitle className="text-base font-bold flex items-center gap-2">
-						<AlertTriangleIcon className="h-5 w-5" />
-						Alert Information
+			<Card className="shadow-sm">
+				<CardHeader className="border-b">
+					<CardTitle className="flex items-center gap-2 text-base font-semibold">
+						<AlertTriangleIcon className="h-5 w-5 text-primary" aria-hidden />
+						Signal details
 					</CardTitle>
 				</CardHeader>
 				<CardContent className="pt-3">
@@ -58,7 +53,7 @@ export default function DashboardAddAlertPage() {
 							}, 2000);
 						}}
 						renderActions={(isSubmitting) => (
-							<div className="flex justify-end gap-2 pt-3 border-t">
+							<div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
 								<Button
 									type="button"
 									variant="outline"
@@ -73,11 +68,11 @@ export default function DashboardAddAlertPage() {
 									type="submit"
 									disabled={isSubmitting}
 									size="sm"
-									className="bg-gradient-to-r from-uganda-red to-uganda-yellow hover:from-uganda-red/90 hover:to-uganda-yellow/90 text-white px-6"
+									className="px-6"
 								>
 									{isSubmitting
-										? "Creating Alert..."
-										: "Create Alert"}
+										? "Saving…"
+										: "Create alert"}
 								</Button>
 							</div>
 						)}

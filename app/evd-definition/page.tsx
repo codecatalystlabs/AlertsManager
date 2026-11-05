@@ -3,11 +3,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { AuthService } from "@/lib/auth";
 import Link from "next/link";
 import { MohLogo } from "@/components/moh-logo";
+import { FlagStripe } from "@/components/flag-stripe";
 import { useIsAuthenticated } from "@/hooks/use-auth-status";
 import {
 	Stethoscope,
@@ -116,41 +116,58 @@ const symptoms = [
 	{ name: "Eye symptoms", icon: Eye, severity: "medium" },
 ];
 
+/** Critical, high and medium must look different — they used to share one amber. */
+const SEVERITY_TONE: Record<string, { tile: string; icon: string; badge: string }> = {
+	critical: {
+		tile: "surface-danger",
+		icon: "text-destructive",
+		badge: "bg-destructive/10 text-destructive",
+	},
+	high: {
+		tile: "surface-warning",
+		icon: "text-amber-600",
+		badge: "bg-warning/20 text-amber-800",
+	},
+	medium: {
+		tile: "border-border bg-card",
+		icon: "text-muted-foreground",
+		badge: "bg-muted text-muted-foreground",
+	},
+};
+
 export default function EVDDefinitionPage() {
 	const isAuthenticated = useIsAuthenticated();
 
 	return (
 		<div className="min-h-screen bg-gray-50">
 			{/* Header */}
-			<div className="bg-gradient-to-r from-uganda-red to-uganda-yellow text-white shadow-lg">
+			<div className="bg-primary text-primary-foreground shadow-sm">
 				<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-					<div className="flex justify-between items-center py-4">
-						<div className="flex items-center space-x-3">
-							<MohLogo />
-							<div>
-								<h1 className="text-xl font-bold">
+					<div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-3">
+						<div className="flex min-w-0 items-center gap-3">
+							<MohLogo className="h-9 w-9" />
+							<div className="min-w-0">
+								<p className="text-base font-bold leading-tight sm:text-lg">
 									Uganda Health Alert System
-								</h1>
-								<p className="text-sm text-white/90">
+								</p>
+								<p className="text-xs text-white/90 sm:text-sm">
 									Ministry of Health Uganda
 								</p>
 							</div>
 						</div>
-						<div className="flex items-center space-x-4">
+						<div className="flex flex-wrap items-center gap-2">
 							{isAuthenticated ? (
 								<>
-									<Link href="/dashboard">
-										<Button
-											variant="secondary"
-											className="bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<Home className="w-4 h-4 mr-2" />
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/dashboard">
+											<Home className="w-4 h-4" />
 											Dashboard
-										</Button>
-									</Link>
+										</Link>
+									</Button>
 									<Button
-										variant="secondary"
-										className="bg-white/20 text-white border-white/30 hover:bg-white/30"
+										variant="inverse"
+										size="sm"
+										className="h-8"
 										onClick={async () => {
 											try {
 												await AuthService.logout();
@@ -166,74 +183,53 @@ export default function EVDDefinitionPage() {
 											}
 										}}
 									>
-										<LogIn className="w-4 h-4 mr-2 rotate-180" />
+										<LogIn className="w-4 h-4 rotate-180" />
 										Logout
 									</Button>
 								</>
 							) : (
 								<>
-									<Link href="/add-alert">
-										<Button
-											variant="secondary"
-											className="bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<Home className="w-4 h-4 mr-2" />
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/add-alert">
+											<Home className="w-4 h-4" />
 											Report Alert
-										</Button>
-									</Link>
-									<Link href="/login">
-										<Button
-											variant="secondary"
-											className="bg-white/20 text-white border-white/30 hover:bg-white/30"
-										>
-											<LogIn className="w-4 h-4 mr-2" />
+										</Link>
+									</Button>
+									<Button asChild variant="inverse" size="sm" className="h-8">
+										<Link href="/login">
+											<LogIn className="w-4 h-4" />
 											Login
-										</Button>
-									</Link>
+										</Link>
+									</Button>
 								</>
 							)}
 						</div>
 					</div>
 				</div>
 			</div>
+			<FlagStripe />
 
 			<div className="max-w-6xl mx-auto py-5 px-4 sm:px-6 lg:px-8">
 				<div className="space-y-5">
-					{/* Header */}
-					<div className="bg-gradient-to-r from-destructive via-destructive to-destructive rounded-2xl p-5 text-white relative overflow-hidden">
-						<div className="absolute inset-0 bg-black/10"></div>
-						<div className="relative">
-							<div className="flex items-center space-x-4 mb-4">
-								<div className="h-16 w-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-									<Stethoscope className="h-8 w-8 text-white" />
-								</div>
-								<div>
-									<h1 className="text-2xl font-bold mb-2">
-										Public Health
-									</h1>
-									<p className="text-white/80 text-lg">
-										Case Definitions and Clinical
-										Guidelines
-									</p>
-								</div>
-							</div>
-							<div className="flex items-center space-x-6 mt-4">
-								<Badge
-									variant="secondary"
-									className="bg-white/20 text-white border-white/30"
-								>
+					{/* Page heading. Plain on the page: the crimson band above is
+					    already the page's colour, and a second red block under it
+					    made the two read as one shouting header. */}
+					<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+							<Stethoscope className="h-6 w-6 text-primary" aria-hidden />
+						</div>
+						<div className="min-w-0">
+							<h1 className="text-balance text-2xl font-bold text-foreground">
+								Case Definitions and Clinical Guidelines
+							</h1>
+							<div className="mt-2 flex flex-wrap items-center gap-1.5">
+								<Badge variant="outline" className="font-medium">
 									WHO Guidelines
 								</Badge>
-								<Badge
-									variant="secondary"
-									className="bg-white/20 text-white border-white/30"
-								>
+								<Badge variant="outline" className="font-medium">
 									Updated 2024
 								</Badge>
-								<Badge
-									variant="secondary"
-									className="bg-white/20 text-white border-white/30"
-								>
+								<Badge variant="outline" className="font-medium">
 									Ministry of Health Uganda
 								</Badge>
 							</div>
@@ -249,50 +245,29 @@ export default function EVDDefinitionPage() {
 							</CardTitle>
 						</CardHeader>
 						<CardContent>
-							<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-								{symptoms.map((symptom) => (
-									<div
-										key={symptom.name}
-										className={`p-4 rounded-lg border-2 text-center transition-all hover:shadow-md ${
-											symptom.severity ===
-											"critical"
-												? "surface-danger"
-												: symptom.severity ===
-												  "high"
-												? "surface-warning"
-												: "surface-warning"
-										}`}
-									>
-										<symptom.icon
-											className={`h-8 w-8 mx-auto mb-2 ${
-												symptom.severity ===
-												"critical"
-													? "text-destructive"
-													: symptom.severity ===
-													  "high"
-													? "text-warning"
-													: "text-warning"
-											}`}
-										/>
-										<p className="text-sm font-medium text-gray-900">
-											{symptom.name}
-										</p>
-										<Badge
-											variant="secondary"
-											className={`mt-1 text-xs ${
-												symptom.severity ===
-												"critical"
-													? "bg-destructive/15 text-destructive"
-													: symptom.severity ===
-													  "high"
-													? "bg-warning/15 text-warning"
-													: "bg-warning/15 text-warning"
-											}`}
+							<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+								{symptoms.map((symptom) => {
+									const tone = SEVERITY_TONE[symptom.severity] ?? SEVERITY_TONE.medium;
+									return (
+										<div
+											key={symptom.name}
+											className={`rounded-lg border p-3 text-center ${tone.tile}`}
 										>
-											{symptom.severity}
-										</Badge>
-									</div>
-								))}
+											<symptom.icon
+												className={`mx-auto mb-1.5 h-7 w-7 ${tone.icon}`}
+												aria-hidden
+											/>
+											<p className="text-sm font-medium text-foreground">
+												{symptom.name}
+											</p>
+											<span
+												className={`mt-1 inline-block rounded-full px-2 text-[11px] font-semibold capitalize ${tone.badge}`}
+											>
+												{symptom.severity}
+											</span>
+										</div>
+									);
+								})}
 							</div>
 						</CardContent>
 					</Card>
@@ -302,17 +277,17 @@ export default function EVDDefinitionPage() {
 						{caseDefinitions.map((definition, index) => (
 							<Card
 								key={definition.id}
-								className="hover:shadow-lg transition-all duration-300"
+								className="min-w-0"
 							>
 								<CardHeader>
-									<div className="flex items-center space-x-4">
+									<div className="flex items-center gap-3">
 										<div
-											className={`h-12 w-12 ${definition.color} rounded-xl flex items-center justify-center shadow-lg`}
+											className={`h-11 w-11 shrink-0 ${definition.color} rounded-xl flex items-center justify-center`}
 										>
 											<definition.icon className="h-6 w-6 text-white" />
 										</div>
 										<div>
-											<CardTitle className="text-xl">
+											<CardTitle className="text-lg">
 												{definition.title}
 											</CardTitle>
 											<p className="text-sm text-gray-600 mt-1">
@@ -324,7 +299,7 @@ export default function EVDDefinitionPage() {
 									</div>
 								</CardHeader>
 								<CardContent>
-									<ScrollArea className="h-96">
+									<div>
 										<div className="space-y-4">
 											{/* Primary Criteria */}
 											<div className="bg-gray-50 p-4 rounded-lg">
@@ -483,7 +458,7 @@ export default function EVDDefinitionPage() {
 												</div>
 											)}
 										</div>
-									</ScrollArea>
+									</div>
 								</CardContent>
 							</Card>
 						))}

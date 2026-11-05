@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Search, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
+import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { RadioMark } from "@/components/ui/radio-group";
+import {
+	ChoiceGroup,
+	Field,
+	FieldGroup,
+	FieldHintText,
+	RequiredMark,
+} from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import {
 	SIGNAL_DOMAIN_LABEL,
@@ -63,6 +71,9 @@ export function SignalPicker({
 	// Admin-managed list (Administration -> Dropdown Options -> EBS Signals).
 	// Retired signals are already excluded, so they can't be picked for new work.
 	const signals = useEbsSignals();
+	const uid = useId().replace(/:/g, "");
+	const headingId = `sp${uid}-heading`;
+	const hintId = `sp${uid}-hint`;
 
 	const selected = normalizeSignalCode(value);
 	const selectedSetting = findSignal(value)?.setting ?? null;
@@ -88,157 +99,175 @@ export function SignalPicker({
 			.filter((g) => g.signals.length > 0);
 	}, [signals, query, setting]);
 
+	const chooseSetting = (next: SignalSetting) => {
+		setSetting(next);
+		setQuery("");
+		// The code on show must belong to the list on show, so
+		// switching setting drops a pick from the other annex.
+		if (selectedSetting && selectedSetting !== next) {
+			onChange(null);
+		}
+	};
+
 	return (
-		<div className={cn("space-y-2", className)}>
-			<div className="flex items-baseline justify-between gap-2">
-				<Label className="text-xs">
-					EBS signal <span className="text-uganda-red">*</span>
-				</Label>
+		<section aria-labelledby={headingId} className={cn("space-y-4", className)}>
+			<div className="flex items-center justify-between gap-2">
+				<h3
+					id={headingId}
+					className="text-sm font-semibold leading-6 text-foreground"
+				>
+					EBS signal
+					<RequiredMark />
+				</h3>
 				{selected && (
 					<button
 						type="button"
 						onClick={() => onChange(null)}
-						className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-uganda-red"
+						className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
-						<X className="h-3 w-3" />
-						Clear
+						<X aria-hidden className="h-3.5 w-3.5" />
+						Clear signal
 					</button>
 				)}
 			</div>
 
-			<p className="text-sm font-medium">Where was this signal detected?</p>
-			<div className="grid grid-cols-2 gap-2">
-				{(
-					[
+			<FieldGroup
+				legend={<span id={`sp${uid}-setting`}>Where was this signal detected?</span>}
+			>
+				<ChoiceGroup<SignalSetting>
+					aria-labelledby={`sp${uid}-setting`}
+					layout="grid"
+					value={setting}
+					onValueChange={chooseSetting}
+					options={[
 						{
-							key: "community" as const,
+							value: "community",
 							label: "Community",
-							hint: "Annex II — VHT, village, school",
+							description: "Annex II — VHT, village, school",
 						},
 						{
-							key: "facility" as const,
+							value: "facility",
 							label: "Health facility",
-							hint: "Annex I — clinician, health worker",
+							description: "Annex I — clinician, health worker",
 						},
-					] satisfies { key: SignalSetting; label: string; hint: string }[]
-				).map((choice) => (
-					<button
-						key={choice.key}
-						type="button"
-						onClick={() => {
-							setSetting(choice.key);
-							setQuery("");
-							// The code on show must belong to the list on show, so
-							// switching setting drops a pick from the other annex.
-							if (selectedSetting && selectedSetting !== choice.key) {
-								onChange(null);
-							}
-						}}
-						aria-pressed={setting === choice.key}
-						className={cn(
-							"rounded-lg border px-3 py-2 text-left transition-colors",
-							setting === choice.key
-								? "border-uganda-red bg-uganda-red/5 ring-1 ring-uganda-red"
-								: "border-gray-200 hover:bg-gray-50",
-						)}
-					>
-						<span className="block text-sm font-semibold text-uganda-black">
-							{choice.label}
-						</span>
-						<span className="block text-[11px] text-muted-foreground">
-							{choice.hint}
-						</span>
-					</button>
-				))}
-			</div>
+					]}
+				/>
+			</FieldGroup>
 
 			{setting === null ? (
-				<p className="text-[11px] text-muted-foreground">
+				<FieldHintText>
 					Pick a setting, then the signal this report matches. {CATCH_ALL_HINT}
-				</p>
+				</FieldHintText>
 			) : (
 				<>
-					<div className="relative">
-						<Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							value={query}
-							onChange={(e) => setQuery(e.target.value)}
-							placeholder="Search the signal list — bleeding, CH1, animal…"
-							className="h-8 pl-7 text-xs"
-						/>
-					</div>
-
-					<div className="max-h-[300px] space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-2">
-						{groups.length === 0 ? (
-							<p className="px-1 py-6 text-center text-xs text-muted-foreground">
-								Nothing in {SIGNAL_SETTING_LABEL[setting]} matches “{query}”.
-								Try another word, or clear the search and pick the catch-all
-								for anything unusual.
-							</p>
-						) : (
-							groups.map((group) => (
-								<div key={group.domain} className="space-y-1">
-									<p className="px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-										{SIGNAL_DOMAIN_LABEL[group.domain]}
-									</p>
-									{group.signals.map((signal) => (
-										<SignalOption
-											key={signal.code}
-											signal={signal}
-											selected={selected === signal.code}
-											onSelect={() =>
-												onChange(selected === signal.code ? null : signal.code)
-											}
-										/>
-									))}
-								</div>
-							))
+					<Field label="Search the signal list">
+						{(control) => (
+							<div className="relative">
+								<Search
+									aria-hidden
+									className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									{...control}
+									type="search"
+									autoComplete="off"
+									value={query}
+									onChange={(e) => setQuery(e.target.value)}
+									placeholder="e.g. bleeding, CH1, animal"
+									className="pl-9"
+								/>
+							</div>
 						)}
-					</div>
+					</Field>
 
-					<p className="text-[11px] text-muted-foreground">
-						{CATCH_ALL_HINT}
-					</p>
+					{/* A real radio group (Tab in, arrow keys between signals), in the
+					    dialog's own scroll rather than a second scroll box inside it.
+					    Clicking the chosen signal again still clears it, as before. */}
+					{groups.length === 0 ? (
+						<p
+							role="status"
+							className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground text-pretty"
+						>
+							Nothing in {SIGNAL_SETTING_LABEL[setting]} matches “{query}”.
+							Try another word, or clear the search and pick the catch-all for
+							anything unusual.
+						</p>
+					) : (
+						<RadioGroupPrimitive.Root
+							value={selected ?? ""}
+							onValueChange={(code) => onChange(code)}
+							aria-labelledby={headingId}
+							aria-describedby={hintId}
+							aria-required
+							className="space-y-4"
+						>
+							{groups.map((group) => {
+								const groupId = `sp${uid}-${group.domain}`;
+								return (
+									<div
+										key={group.domain}
+										role="group"
+										aria-labelledby={groupId}
+										className="space-y-1"
+									>
+										<p
+											id={groupId}
+											className="text-xs font-semibold text-muted-foreground"
+										>
+											{SIGNAL_DOMAIN_LABEL[group.domain]}
+										</p>
+										{group.signals.map((signal) => (
+											<SignalOption
+												key={signal.code}
+												signal={signal}
+												selected={selected === signal.code}
+												onDeselect={() => onChange(null)}
+											/>
+										))}
+									</div>
+								);
+							})}
+						</RadioGroupPrimitive.Root>
+					)}
+
+					<FieldHintText id={hintId}>{CATCH_ALL_HINT}</FieldHintText>
 				</>
 			)}
-		</div>
+		</section>
 	);
 }
 
 function SignalOption({
 	signal,
 	selected,
-	onSelect,
+	onDeselect,
 }: {
 	signal: EbsSignal;
 	selected: boolean;
-	onSelect: () => void;
+	onDeselect: () => void;
 }) {
 	return (
-		<button
-			type="button"
-			onClick={onSelect}
-			aria-pressed={selected}
-			title={SIGNAL_SETTING_LABEL[signal.setting]}
+		<RadioGroupPrimitive.Item
+			value={signal.code}
+			// Radix never un-checks a radio; picking the chosen signal again
+			// clears it, which is how this list has always behaved.
+			onClick={() => {
+				if (selected) onDeselect();
+			}}
+			// A Carbon radio per line: the ring says which one is chosen, the
+			// neutral row fill makes it findable again in a 20-line list.
 			className={cn(
-				"flex w-full items-start gap-2 rounded-md border p-2 text-left transition-colors",
-				selected
-					? "border-uganda-red bg-uganda-red/5 ring-1 ring-uganda-red"
-					: "border-transparent hover:bg-gray-50",
+				"group flex w-full cursor-pointer items-start gap-3 rounded-md px-2 py-[7px] text-left outline-none transition-colors",
+				"hover:bg-muted/60 data-[state=checked]:bg-muted",
 			)}
 		>
-			<span
-				className={cn(
-					"mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold",
-					selected ? "bg-uganda-red text-white" : "bg-gray-100 text-gray-600",
-				)}
-			>
+			<RadioMark />
+			<span translate="no" className="w-10 shrink-0 font-mono text-xs font-semibold leading-[18px] tabular-nums text-muted-foreground group-data-[state=checked]:text-foreground">
 				{signal.code}
 			</span>
-			<span className="text-xs leading-snug">{signal.label}</span>
-			{selected && (
-				<Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-uganda-red" />
-			)}
-		</button>
+			<span className="min-w-0 flex-1 text-sm leading-[18px] text-foreground">
+				{signal.label}
+			</span>
+		</RadioGroupPrimitive.Item>
 	);
 }

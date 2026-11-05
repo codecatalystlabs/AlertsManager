@@ -136,7 +136,7 @@ export function RiskMatrixCard({ matrix, scope, isLoading }: Props) {
 													title={`${col.value} (${col.probability})`}
 												>
 													<div className="leading-tight">{col.value}</div>
-													<div className="text-[9px] font-normal text-muted-foreground/70">
+													<div className="text-[10px] font-normal text-muted-foreground">
 														{col.probability}
 													</div>
 												</th>
@@ -162,7 +162,7 @@ export function RiskMatrixCard({ matrix, scope, isLoading }: Props) {
 														return (
 															<td
 																key={col.value}
-																className="h-12 w-16 rounded border border-dashed border-slate-200 bg-slate-50/50 text-center align-middle text-slate-300"
+																className="h-12 w-16 rounded border border-dashed border-slate-200 bg-slate-50/50 text-center align-middle text-muted-foreground"
 															>
 																·
 															</td>
@@ -190,7 +190,7 @@ export function RiskMatrixCard({ matrix, scope, isLoading }: Props) {
 																	{count}
 																</span>
 																{cell?.highestLevel ? (
-																	<span className="mt-0.5 text-[8px] font-medium uppercase leading-none opacity-80">
+																	<span className="mt-0.5 text-[9px] font-semibold uppercase leading-none">
 																		{cell.highestLevel}
 																	</span>
 																) : null}

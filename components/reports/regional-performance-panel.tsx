@@ -686,7 +686,7 @@ function PerformanceTable({
 													className="inline-flex w-full items-center justify-center gap-1 px-2 py-2 hover:bg-white/10"
 												>
 													{c.header}
-													<Icon className={cn("h-3 w-3 shrink-0", !active && "opacity-40")} />
+													<Icon className={cn("h-3 w-3 shrink-0", !active && "text-muted-foreground")} />
 												</button>
 											</th>
 										);

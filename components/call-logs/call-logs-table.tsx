@@ -11,12 +11,9 @@ import {
 	type CallLogsTableCallbacks,
 	REGISTER_HIDDEN_COLUMNS,
 } from "@/constants/call-logs";
-import { alertSlaRowClass } from "@/lib/alert-sla";
-import { useTickingNow } from "@/hooks/use-ticking-now";
 import { canFlagConfidential, signalActions } from "@/lib/access";
 import { LOCKED_ROW_CLASS } from "@/components/confidential";
 import { isRestricted } from "@/lib/confidential";
-import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { type VerificationLevel } from "@/lib/verification-options";
 
@@ -54,6 +51,8 @@ interface CallLogsTableProps {
 	onRequestLab: (alert: AlertLog) => void;
 	/** Mark a signal confidential or remove the mark (offered to its own district only). */
 	onToggleConfidential?: (alert: AlertLog) => void;
+	/** Choose who, inside the district, may open a confidential signal. */
+	onChooseViewers?: (alert: AlertLog) => void;
 	/** Receives per-column header filter changes so they query the whole dataset. */
 	onColumnFiltersChange?: (filters: ColumnFiltersState) => void;
 	/** Bumped when the parent clears filters, so the table resets its header-filter UI. */
@@ -66,6 +65,8 @@ interface CallLogsTableProps {
 	showResponse?: boolean;
 	/** Show the "Verified" column — only where rows can actually differ. */
 	showVerification?: boolean;
+	/** What an empty list says when no table filter is set (per queue). */
+	emptyMessage?: string;
 }
 
 export const CallLogsTable = memo<CallLogsTableProps>(
@@ -89,16 +90,17 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 		onDeleteAlert,
 		onRequestLab,
 		onToggleConfidential,
+		onChooseViewers,
 		onColumnFiltersChange,
 		filtersResetKey,
 		showDiscardLevel,
 		showRisk,
 		showResponse,
 		showVerification,
+		emptyMessage,
 	}) => {
 		const user = useCurrentUser();
 		const can = useMemo(() => signalActions(user), [user]);
-		const now = useTickingNow();
 		const callbacks: CallLogsTableCallbacks = useMemo(
 			() => ({
 				onViewDetails,
@@ -111,10 +113,11 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 				onRequestLab,
 				can,
 				onToggleConfidential,
+				onChooseViewers,
 				canMarkConfidential: (alert: AlertLog) =>
 					canFlagConfidential(user, alert.alertCaseDistrict),
 			}),
-			[onViewDetails, onEditAlert, onVerifyAlert, onTriageAlert, onAssessRisk, onRecordFeedback, onDeleteAlert, onRequestLab, can, onToggleConfidential, user]
+			[onViewDetails, onEditAlert, onVerifyAlert, onTriageAlert, onAssessRisk, onRecordFeedback, onDeleteAlert, onRequestLab, can, onToggleConfidential, onChooseViewers, user]
 		);
 
 		const columns = useMemo(
@@ -145,7 +148,8 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 						data={alerts}
 						enableHeaderFilters
 						searchKey="personReporting"
-						searchPlaceholder="Search reporters..."
+						searchPlaceholder="Search reporters…"
+						emptyMessage={emptyMessage}
 						pageSize={pageSize}
 						manualPagination
 						manualFiltering
@@ -160,16 +164,12 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 						sorting={sortingState}
 						onSortingChange={handleSortingChange}
 						isLoading={isLoading}
-						// Tint each row by time in system: green <=1h, orange 1-6h,
-						// red >6h. The clock stops at verification, so a pending row
-						// keeps ageing (`now` ticks every minute) while a verified one
-						// freezes at the colour it earned.
-						// A confidential signal's locked placeholder reads quieter.
+						// Rows are not tinted by time in system any more (users asked
+						// for plain rows); the band is still filterable and shows in
+						// the details dialog. Only a confidential placeholder reads
+						// quieter.
 						getRowClassName={(row) =>
-							cn(
-								alertSlaRowClass(row.original, now),
-								isRestricted(row.original) && LOCKED_ROW_CLASS
-							)
+							isRestricted(row.original) ? LOCKED_ROW_CLASS : undefined
 						}
 					/>
 				</CardContent>

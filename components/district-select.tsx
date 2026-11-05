@@ -16,6 +16,10 @@ export interface DistrictSelectProps {
 	placeholder?: string;
 	disabled?: boolean;
 	triggerClassName?: string;
+	/** Forwarded to the trigger so a <Field> can wire label, hint and error. */
+	"aria-describedby"?: string;
+	"aria-invalid"?: true | boolean;
+	"aria-required"?: true | boolean;
 }
 
 export function DistrictSelect({
@@ -25,6 +29,7 @@ export function DistrictSelect({
 	placeholder = "Select District",
 	disabled,
 	triggerClassName,
+	...aria
 }: DistrictSelectProps) {
 	const { districts, loading, error } = useDistrictOptions(value);
 
@@ -35,10 +40,10 @@ export function DistrictSelect({
 				onValueChange={onValueChange}
 				disabled={disabled || loading}
 			>
-				<SelectTrigger id={id} className={triggerClassName}>
+				<SelectTrigger id={id} className={triggerClassName} {...aria}>
 					<SelectValue
 						placeholder={
-							loading ? "Loading districts..." : placeholder
+							loading ? "Loading districts…" : placeholder
 						}
 					/>
 				</SelectTrigger>

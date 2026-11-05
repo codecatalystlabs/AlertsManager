@@ -1,10 +1,9 @@
 "use client";
 
 import { altCode } from "@/lib/alt-code";
-import { useState, useEffect } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
 	Select,
@@ -15,24 +14,34 @@ import {
 } from "@/components/ui/select";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
-	AlertTriangleIcon,
-	CheckCircleIcon,
-	XCircleIcon,
-	Loader2,
-	UserIcon,
-	MapPinIcon,
 	CalendarIcon,
+	CheckCircleIcon,
+	FileText,
+	HeartPulse,
+	Loader2,
+	MapPinIcon,
+	PencilLine,
+	UserIcon,
+	XCircleIcon,
 } from "lucide-react";
+import {
+	ChoiceGroup,
+	Field,
+	FieldGroup,
+	FormErrorSummary,
+	FormFooter,
+	FormSection,
+	RequiredLegend,
+	focusFirstInvalid,
+} from "@/components/ui/field";
 import { AuthService, type Alert as ApiAlert } from "@/lib/auth";
 import { getLocalDateString } from "@/lib/utils";
 import { alertStatus } from "@/constants";
@@ -43,6 +52,36 @@ import {
 	useSourceOfAlertOptions,
 } from "@/hooks/use-lookup-options";
 import { useToast } from "@/hooks/use-toast";
+
+/** Fields the edit form requires — unchanged; listed once for the per-field messages. */
+const EDIT_REQUIRED = [
+	"date",
+	"time",
+	"status",
+	"personReporting",
+	"contactNumber",
+	"sourceOfAlert",
+	"alertCaseName",
+	"alertCaseAge",
+	"alertCaseSex",
+	"history",
+] as const;
+type EditField = (typeof EDIT_REQUIRED)[number];
+const EDIT_MISSING: Record<EditField, string> = {
+	date: "Enter the date the signal was detected.",
+	time: "Enter the time it was detected.",
+	status: "Choose the patient's status — Alive, Dead or Unknown.",
+	personReporting: "Enter the reporter's name.",
+	contactNumber: "Enter the reporter's phone number.",
+	sourceOfAlert: "Choose where the signal came from.",
+	alertCaseName: "Enter the patient's name.",
+	alertCaseAge: "Enter the patient's age.",
+	alertCaseSex: "Choose the patient's sex.",
+	history: "Describe the signal.",
+};
+
+// One control height for the whole dialog.
+const CONTROL = "h-9";
 
 interface AlertEditDialogProps {
 	isOpen: boolean;
@@ -101,6 +140,12 @@ export function AlertEditDialog({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
+	const [showErrors, setShowErrors] = useState(false);
+	const formRef = useRef<HTMLFormElement>(null);
+	// Per-instance ids: this dialog can be open over a page that also renders
+	// the add form, and bare "yes"/"male" ids would collide.
+	const uid = useId().replace(/:/g, "");
+	const fid = (name: string) => `edit${uid}-${name}`;
 
 	// Initialize form data when alert changes
 	useEffect(() => {
@@ -147,8 +192,19 @@ export function AlertEditDialog({
 			});
 			setError(null);
 			setSuccess(null);
+			setShowErrors(false);
 		}
 	}, [isOpen, alert]);
+
+	// The same required set as before — see the note in handleSubmit on why
+	// geography is not part of it — now checked per field so each blank one
+	// can say so where it is.
+	const missingFields = useMemo(
+		() => EDIT_REQUIRED.filter((f) => !formData[f]),
+		[formData]
+	);
+	const errorFor = (field: EditField) =>
+		showErrors && missingFields.includes(field) ? EDIT_MISSING[field] : undefined;
 
 	const handleInputChange = (field: string, value: string) => {
 		setFormData((prev) => ({ ...prev, [field]: value }));
@@ -174,19 +230,14 @@ export function AlertEditDialog({
 			//
 			// Status is required because nothing is missing one, so it costs
 			// nothing and the label already says so.
-			if (
-				!formData.date ||
-				!formData.time ||
-				!formData.status ||
-				!formData.personReporting ||
-				!formData.contactNumber ||
-				!formData.sourceOfAlert ||
-				!formData.alertCaseName ||
-				!formData.alertCaseAge ||
-				!formData.alertCaseSex ||
-				!formData.history
-			) {
-				throw new Error("Please fill in all required fields");
+			if (missingFields.length > 0) {
+				setShowErrors(true);
+				requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+				throw new Error(
+					missingFields.length === 1
+						? "One required field is still empty."
+						: `${missingFields.length} required fields are still empty.`
+				);
 			}
 
 			// Helper function to format time properly
@@ -247,12 +298,12 @@ export function AlertEditDialog({
 
 			await AuthService.updateAlert(alert.id as number, alertData);
 
-			setSuccess("Alert updated successfully!");
+			setSuccess("Alert updated.");
 
 			
 			toast({
-				title: "✅ Alert Updated Successfully",
-				description: `Alert ${altCode(alert.id)} has been updated successfully.`,
+				title: "Alert updated",
+				description: `${altCode(alert.id)} has been updated.`,
 				duration: 5000,
 			});
 
@@ -264,13 +315,13 @@ export function AlertEditDialog({
 			const errorMessage =
 				err instanceof Error
 					? err.message
-					: "An error occurred while updating the alert. Please try again.";
+					: "The alert could not be updated. Check your connection and try again.";
 
 			setError(errorMessage);
 
 			// Show error toast
 			toast({
-				title: "❌ Update Failed",
+				title: "Update failed",
 				description: errorMessage,
 				variant: "destructive",
 				duration: 5000,
@@ -280,17 +331,20 @@ export function AlertEditDialog({
 		}
 	};
 
+	const problems = showErrors
+		? missingFields.map((f) => ({ message: EDIT_MISSING[f], fieldId: fid(f) }))
+		: [];
+
 	return (
 		<Dialog
 			open={isOpen}
 			onOpenChange={onClose}
 		>
-			<DialogContent className="max-w-5xl max-h-[88vh] overflow-y-auto">
+			<DialogContent className="flex max-h-[92dvh] max-w-4xl flex-col">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<AlertTriangleIcon className="h-4 w-4 text-uganda-red" />
-						Edit Alert - ALT
-						{String(alert?.id).padStart(3, "0")}
+						<PencilLine className="h-5 w-5 text-primary" aria-hidden />
+						Edit {altCode(alert?.id)}
 					</DialogTitle>
 					<DialogDescription>
 						Correct what was reported for this signal. Triage,
@@ -300,586 +354,310 @@ export function AlertEditDialog({
 					</DialogDescription>
 				</DialogHeader>
 
-				{/* Status Messages */}
-				{error && (
-					<Alert className="surface-danger">
-						<XCircleIcon className="h-4 w-4 text-destructive" />
-						<AlertDescription className="text-destructive">
-							{error}
-						</AlertDescription>
-					</Alert>
-				)}
-
-				{success && (
-					<Alert className="surface-success">
-						<CheckCircleIcon className="h-4 w-4 text-success" />
-						<AlertDescription className="text-success">
-							{success}
-						</AlertDescription>
-					</Alert>
-				)}
-
-				{/* Main Form */}
 				<form
+					ref={formRef}
 					onSubmit={handleSubmit}
-					className="space-y-3 [&_input]:h-8 [&_input]:text-sm [&_label]:text-xs [&_[role=combobox]]:h-8 [&_[role=combobox]]:text-sm [&_textarea]:text-sm"
+					className="flex min-h-0 flex-1 flex-col gap-4"
 				>
-					{/* Basic Information */}
-					<div className="space-y-2.5">
-						<div className="flex items-center gap-2 mb-1">
-							<CalendarIcon className="h-4 w-4 text-uganda-red" />
-							<h3 className="text-sm font-semibold text-uganda-black">
-								Basic Information
-							</h3>
-						</div>
+					<DialogBody className="space-y-5 pb-1">
+						<RequiredLegend />
 
-						<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-							<div className="space-y-1">
-								<Label
-									htmlFor="date"
-									className="text-sm font-medium"
-								>
-									Date *
-								</Label>
-								<Input
-									id="date"
-									type="date"
-									max={getLocalDateString()}
-									value={formData.date}
-									onChange={(e) =>
-										handleInputChange(
-											"date",
-											e.target.value
-										)
-									}
-									required
-								/>
+						<FormSection icon={CalendarIcon} title="Basic information">
+							<div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+								<Field label="Date detected" htmlFor={fid("date")} required error={errorFor("date")}>
+									<Input
+										type="date"
+										max={getLocalDateString()}
+										value={formData.date}
+										onChange={(e) => handleInputChange("date", e.target.value)}
+										required
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Time detected" htmlFor={fid("time")} required error={errorFor("time")}>
+									<Input
+										type="time"
+										value={formData.time}
+										onChange={(e) => handleInputChange("time", e.target.value)}
+										required
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Call taker" htmlFor={fid("callTaker")} optional>
+									<Input
+										value={formData.callTaker}
+										onChange={(e) => handleInputChange("callTaker", e.target.value)}
+										placeholder="Officer's name"
+										className={CONTROL}
+									/>
+								</Field>
+								{/* Not part of the required set: a blank answer is saved as "No". */}
+								<FieldGroup legend="Reported before?" optional>
+									<ChoiceGroup
+										value={formData.alertReportedBefore}
+										onValueChange={(value) => handleInputChange("alertReportedBefore", value)}
+										onClear={() => handleInputChange("alertReportedBefore", "")}
+										options={[
+											{ value: "Yes", label: "Yes" },
+											{ value: "No", label: "No" },
+										]}
+									/>
+								</FieldGroup>
 							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="time"
-									className="text-sm font-medium"
-								>
-									Time *
-								</Label>
-								<Input
-									id="time"
-									type="time"
-									value={formData.time}
-									onChange={(e) =>
-										handleInputChange(
-											"time",
-											e.target.value
-										)
-									}
-									required
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="callTaker"
-									className="text-sm font-medium"
-								>
-									Call Taker Name
-								</Label>
-								<Input
-									id="callTaker"
-									value={formData.callTaker}
-									onChange={(e) =>
-										handleInputChange(
-											"callTaker",
-											e.target.value
-										)
-									}
-									placeholder="Enter call taker's name"
-								/>
-							</div>
-						</div>
+						</FormSection>
 
-						<div className="grid grid-cols-1 gap-3">
-							<div className="space-y-1">
-								<Label className="text-sm font-medium">
-									Alert reported before? *
-								</Label>
-								<RadioGroup
-									value={
-										formData.alertReportedBefore
-									}
-									onValueChange={(value) =>
-										handleInputChange(
-											"alertReportedBefore",
-											value
-										)
-									}
-									className="flex gap-3 mt-2"
-								>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem
-											value="Yes"
-											id="yes"
-										/>
-										<Label
-											htmlFor="yes"
-											className="text-sm"
+						<FormSection icon={UserIcon} title="Person reporting the signal" divided>
+							<div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+								<Field label="Reporter name" htmlFor={fid("personReporting")} required error={errorFor("personReporting")}>
+									<Input
+										value={formData.personReporting}
+										onChange={(e) => handleInputChange("personReporting", e.target.value)}
+										required
+										placeholder="Reporter's full name"
+										autoComplete="off"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Reporter phone" htmlFor={fid("contactNumber")} required error={errorFor("contactNumber")}>
+									<Input
+										value={formData.contactNumber}
+										onChange={(e) => handleInputChange("contactNumber", e.target.value)}
+										required
+										type="tel"
+										inputMode="tel"
+										autoComplete="off"
+										placeholder="e.g. 0701 234567"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Source of signal" htmlFor={fid("sourceOfAlert")} required error={errorFor("sourceOfAlert")}>
+									{(control) => (
+										<Select
+											onValueChange={(value) => handleInputChange("sourceOfAlert", value)}
+											value={formData.sourceOfAlert}
 										>
-											Yes
-										</Label>
-									</div>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem
-											value="No"
-											id="no"
-										/>
-										<Label
-											htmlFor="no"
-											className="text-sm"
+											<SelectTrigger {...control} className={CONTROL}>
+												<SelectValue placeholder="Choose the signal source" />
+											</SelectTrigger>
+											<SelectContent>
+												{sourceOptions.map((source) => (
+													<SelectItem key={source} value={source}>
+														{source}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
+								<Field label="Channel of reporting" htmlFor={fid("channelOfReporting")} optional>
+									{(control) => (
+										<Select
+											onValueChange={(value) => handleInputChange("channelOfReporting", value)}
+											value={formData.channelOfReporting}
 										>
-											No
-										</Label>
-									</div>
-								</RadioGroup>
-							</div>
-						</div>
-					</div>
-
-					<Separator />
-
-					{/* Reporter Information */}
-					<div className="space-y-2.5">
-						<div className="flex items-center gap-2 mb-1">
-							<UserIcon className="h-4 w-4 text-uganda-red" />
-							<h3 className="text-sm font-semibold text-uganda-black">
-								Person Reporting the Signal
-							</h3>
-						</div>
-
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<div className="space-y-1">
-								<Label
-									htmlFor="personReporting"
-									className="text-sm font-medium"
-								>
-									Reporter Name *
-								</Label>
-								<Input
-									id="personReporting"
-									value={formData.personReporting}
-									onChange={(e) =>
-										handleInputChange(
-											"personReporting",
-											e.target.value
-										)
-									}
-									required
-									placeholder="Enter reporter's full name"
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="contactNumber"
-									className="text-sm font-medium"
-								>
-									Contact Number *
-								</Label>
-								<Input
-									id="contactNumber"
-									value={formData.contactNumber}
-									onChange={(e) =>
-										handleInputChange(
-											"contactNumber",
-											e.target.value
-										)
-									}
-									required
-									placeholder="e.g., 0701234567"
-								/>
-							</div>
-						</div>
-
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<div className="space-y-1">
-								<Label
-									htmlFor="sourceOfAlert"
-									className="text-sm font-medium"
-								>
-									Source of signal *
-								</Label>
-								<Select
-									onValueChange={(value) =>
-										handleInputChange(
-											"sourceOfAlert",
-											value
-										)
-									}
-									value={formData.sourceOfAlert}
-								>
-									<SelectTrigger>
-										<SelectValue placeholder="Select signal source" />
-									</SelectTrigger>
-									<SelectContent>
-										{sourceOptions.map((source) => (
-															<SelectItem
-																key={source}
-																value={source}
-															>
-																{source}
-															</SelectItem>
-														))}
-									</SelectContent>
-								</Select>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="channelOfReporting"
-									className="text-sm font-medium"
-								>
-									Channel of Reporting
-								</Label>
-								<Select
-									onValueChange={(value) =>
-										handleInputChange(
-											"channelOfReporting",
-											value
-										)
-									}
-									value={formData.channelOfReporting}
-								>
-									<SelectTrigger id="channelOfReporting">
-										<SelectValue placeholder="Select channel of reporting" />
-									</SelectTrigger>
-									<SelectContent>
-										{channelOptions.map(
-											(channel) => (
-												<SelectItem
-													key={channel}
-													value={channel}
-												>
-													{channel}
-												</SelectItem>
-											)
-										)}
-									</SelectContent>
-								</Select>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="status"
-									className="text-sm font-medium"
-								>
-									Signal Status *
-								</Label>
-								<Select
-									onValueChange={(value) =>
-										handleInputChange(
-											"status",
-											value
-										)
-									}
-									value={formData.status}
-								>
-									<SelectTrigger>
-										<SelectValue placeholder="Select signal status" />
-									</SelectTrigger>
-									<SelectContent>
-										{alertStatus?.map(
-											(status) => (
-												<SelectItem
-													key={
-														status.name
-													}
-													value={
-														status.name
-													}
-												>
-													{status.name}
-												</SelectItem>
-											)
-										)}
-									</SelectContent>
-								</Select>
-							</div>
-						</div>
-
-					</div>
-
-					<Separator />
-
-					{/* Location Information */}
-					<div className="space-y-2.5">
-						<div className="flex items-center gap-2 mb-1">
-							<MapPinIcon className="h-4 w-4 text-uganda-red" />
-							<h3 className="text-sm font-semibold text-uganda-black">
-								Signal Location
-							</h3>
-						</div>
-
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<CaseLocationSelect
-								value={{
-									region: formData.region,
-									district: formData.alertCaseDistrict,
-									subcounty: formData.subCounty,
-								}}
-								onChange={(loc) =>
-									setFormData((prev) => ({
-										...prev,
-										region: loc.region,
-										alertCaseDistrict: loc.district,
-										subCounty: loc.subcounty,
-									}))
-								}
-								labelClassName="text-sm font-medium"
-							/>
-							<div className="space-y-1">
-								<Label
-									htmlFor="alertCaseVillage"
-									className="text-sm font-medium"
-								>
-									Village
-								</Label>
-								<Input
-									id="alertCaseVillage"
-									value={formData.alertCaseVillage}
-									onChange={(e) =>
-										handleInputChange(
-											"alertCaseVillage",
-											e.target.value
-										)
-									}
-									placeholder="Enter village name"
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="alertCaseParish"
-									className="text-sm font-medium"
-								>
-									Parish
-								</Label>
-								<Input
-									id="alertCaseParish"
-									value={formData.alertCaseParish}
-									onChange={(e) =>
-										handleInputChange(
-											"alertCaseParish",
-											e.target.value
-										)
-									}
-									placeholder="Enter parish name"
-								/>
-							</div>
-						</div>
-					</div>
-
-					<Separator />
-
-					{/* Case Information */}
-					<div className="space-y-2.5">
-						<div className="flex items-center gap-2 mb-1">
-							<AlertTriangleIcon className="h-4 w-4 text-uganda-red" />
-							<h3 className="text-sm font-semibold text-uganda-black">
-								Signal Information
-							</h3>
-						</div>
-
-						<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-							<div className="space-y-1">
-								<Label
-									htmlFor="alertCaseName"
-									className="text-sm font-medium"
-								>
-									Patient Name *
-								</Label>
-								<Input
-									id="alertCaseName"
-									value={formData.alertCaseName}
-									onChange={(e) =>
-										handleInputChange(
-											"alertCaseName",
-											e.target.value
-										)
-									}
-									required
-									placeholder="Patient's full name"
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="alertCaseAge"
-									className="text-sm font-medium"
-								>
-									Patient Age *
-								</Label>
-								<Input
-									id="alertCaseAge"
-									type="number"
-									value={formData.alertCaseAge}
-									onChange={(e) =>
-										handleInputChange(
-											"alertCaseAge",
-											e.target.value
-										)
-									}
-									required
-									placeholder="Age in years"
-									min="0"
-									max="150"
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="numberAffected"
-									className="text-sm font-medium"
-								>
-									Number Affected
-								</Label>
-								<Input
-									id="numberAffected"
-									type="number"
-									value={formData.numberAffected}
-									onChange={(e) =>
-										handleInputChange(
-											"numberAffected",
-											e.target.value
-										)
-									}
-									placeholder="e.g. 3"
-									min="0"
-									max="1000000"
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label className="text-sm font-medium">
-									Patient Sex *
-								</Label>
-								<RadioGroup
-									value={formData.alertCaseSex}
-									onValueChange={(value) =>
-										handleInputChange(
-											"alertCaseSex",
-											value
-										)
-									}
-									className="flex gap-3 mt-2"
-								>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem
-											value="Male"
-											id="male"
-										/>
-										<Label
-											htmlFor="male"
-											className="text-sm"
+											<SelectTrigger {...control} className={CONTROL}>
+												<SelectValue placeholder="Choose the channel" />
+											</SelectTrigger>
+											<SelectContent>
+												{channelOptions.map((channel) => (
+													<SelectItem key={channel} value={channel}>
+														{channel}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
+								{/* The person's condition (Alive / Dead / Unknown), not a
+								    workflow state — it was labelled "Signal Status". */}
+								<Field label="Patient status" htmlFor={fid("status")} required error={errorFor("status")}>
+									{(control) => (
+										<Select
+											onValueChange={(value) => handleInputChange("status", value)}
+											value={formData.status}
 										>
-											Male
-										</Label>
-									</div>
-									<div className="flex items-center space-x-2">
-										<RadioGroupItem
-											value="Female"
-											id="female"
-										/>
-										<Label
-											htmlFor="female"
-											className="text-sm"
-										>
-											Female
-										</Label>
-									</div>
-								</RadioGroup>
+											<SelectTrigger {...control} className={CONTROL}>
+												<SelectValue placeholder="Alive, dead or unknown" />
+											</SelectTrigger>
+											<SelectContent>
+												{alertStatus?.map((status) => (
+													<SelectItem key={status.name} value={status.name}>
+														{status.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</Field>
 							</div>
-						</div>
+						</FormSection>
 
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<div className="space-y-1">
-								<Label
-									htmlFor="pointOfContactName"
-									className="text-sm font-medium"
-								>
-									Next of Kin Name
-								</Label>
-								<Input
-									id="pointOfContactName"
-									value={formData.pointOfContactName}
-									onChange={(e) =>
-										handleInputChange(
-											"pointOfContactName",
-											e.target.value
-										)
+						<FormSection icon={MapPinIcon} title="Signal location" divided>
+							<div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								<CaseLocationSelect
+									idPrefix={fid("loc")}
+									value={{
+										region: formData.region,
+										district: formData.alertCaseDistrict,
+										subcounty: formData.subCounty,
+									}}
+									onChange={(loc) =>
+										setFormData((prev) => ({
+											...prev,
+											region: loc.region,
+											alertCaseDistrict: loc.district,
+											subCounty: loc.subcounty,
+										}))
 									}
-									placeholder="Next of kin's full name"
+									triggerClassName={CONTROL}
 								/>
+								<Field label="Village" htmlFor={fid("alertCaseVillage")} optional>
+									<Input
+										value={formData.alertCaseVillage}
+										onChange={(e) => handleInputChange("alertCaseVillage", e.target.value)}
+										placeholder="Village name"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Parish" htmlFor={fid("alertCaseParish")} optional>
+									<Input
+										value={formData.alertCaseParish}
+										onChange={(e) => handleInputChange("alertCaseParish", e.target.value)}
+										placeholder="Parish name"
+										className={CONTROL}
+									/>
+								</Field>
 							</div>
-							<div className="space-y-1">
-								<Label
-									htmlFor="pointOfContactPhone"
-									className="text-sm font-medium"
-								>
-									Next of Kin Phone
-								</Label>
-								<Input
-									id="pointOfContactPhone"
-									value={
-										formData.pointOfContactPhone
-									}
-									onChange={(e) =>
-										handleInputChange(
-											"pointOfContactPhone",
-											e.target.value
-										)
-									}
-									placeholder="e.g., 0701234567"
-								/>
-							</div>
-						</div>
+						</FormSection>
 
-						<div className="space-y-1">
-							<Label
-								htmlFor="history"
-								className="text-sm font-medium"
-							>
-								Case Description *
-							</Label>
-							<Textarea
-								id="history"
-								value={formData.history}
-								onChange={(e) =>
-									handleInputChange(
-										"history",
-										e.target.value
-									)
-								}
+						<FormSection icon={HeartPulse} title="Person affected" divided>
+							<div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+								<Field label="Patient name" htmlFor={fid("alertCaseName")} required error={errorFor("alertCaseName")}>
+									<Input
+										value={formData.alertCaseName}
+										onChange={(e) => handleInputChange("alertCaseName", e.target.value)}
+										required
+										placeholder="Full name"
+										autoComplete="off"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Patient age" htmlFor={fid("alertCaseAge")} required error={errorFor("alertCaseAge")}>
+									<Input
+										type="number"
+										inputMode="numeric"
+										value={formData.alertCaseAge}
+										onChange={(e) => handleInputChange("alertCaseAge", e.target.value)}
+										required
+										placeholder="Years"
+										min="0"
+										max="150"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Number affected" htmlFor={fid("numberAffected")} optional hint="People or animals. An estimate is fine.">
+									<Input
+										type="number"
+										inputMode="numeric"
+										value={formData.numberAffected}
+										onChange={(e) => handleInputChange("numberAffected", e.target.value)}
+										placeholder="e.g. 3"
+										min="0"
+										max="1000000"
+										className={CONTROL}
+									/>
+								</Field>
+								<FieldGroup legend="Patient sex" required error={errorFor("alertCaseSex")}>
+									<ChoiceGroup
+										value={formData.alertCaseSex}
+										onValueChange={(value) => handleInputChange("alertCaseSex", value)}
+										aria-required
+										aria-invalid={Boolean(errorFor("alertCaseSex"))}
+										options={[
+											{ value: "Male", label: "Male" },
+											{ value: "Female", label: "Female" },
+										]}
+									/>
+								</FieldGroup>
+								<Field label="Next of kin name" htmlFor={fid("pointOfContactName")} optional className="sm:col-span-1 lg:col-span-2">
+									<Input
+										value={formData.pointOfContactName}
+										onChange={(e) => handleInputChange("pointOfContactName", e.target.value)}
+										placeholder="Full name"
+										autoComplete="off"
+										className={CONTROL}
+									/>
+								</Field>
+								<Field label="Next of kin phone" htmlFor={fid("pointOfContactPhone")} optional className="sm:col-span-1 lg:col-span-2">
+									<Input
+										value={formData.pointOfContactPhone}
+										onChange={(e) => handleInputChange("pointOfContactPhone", e.target.value)}
+										type="tel"
+										inputMode="tel"
+										autoComplete="off"
+										placeholder="e.g. 0701 234567"
+										className={CONTROL}
+									/>
+								</Field>
+							</div>
+						</FormSection>
+
+						<FormSection icon={FileText} title="What happened" divided>
+							<Field
+								label="Signal description"
+								htmlFor={fid("history")}
 								required
-								rows={2}
-								placeholder="Describe what happened, when it started, and any relevant details"
-							/>
-						</div>
+								error={errorFor("history")}
+								hint="The suspected condition, signs and symptoms, date of onset, and the age and sex of those affected."
+							>
+								<Textarea
+									value={formData.history}
+									onChange={(e) => handleInputChange("history", e.target.value)}
+									required
+									rows={4}
+									placeholder="What happened, when it started, and anything else that helps verification"
+									className="min-h-24 text-sm"
+								/>
+							</Field>
+						</FormSection>
+					</DialogBody>
 
+					{/* Messages sit beside Save, where the person is looking. */}
+					<div className="space-y-2">
+						<FormErrorSummary problems={problems} title="Fill in these fields to save" />
+						{error && problems.length === 0 && (
+							<Alert role="alert" className="surface-danger py-2">
+								<XCircleIcon className="h-4 w-4 text-destructive" aria-hidden />
+								<AlertDescription className="font-medium text-destructive">
+									{error}
+								</AlertDescription>
+							</Alert>
+						)}
+						{success && (
+							<Alert role="status" className="surface-success py-2">
+								<CheckCircleIcon className="h-4 w-4 text-success" aria-hidden />
+								<AlertDescription className="font-medium text-foreground">
+									{success}
+								</AlertDescription>
+							</Alert>
+						)}
 					</div>
 
-					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={onClose}
-						>
+					<FormFooter className="-mx-6 -mb-1 px-6 sm:-mx-7 sm:px-7">
+						<Button type="button" variant="outline" onClick={onClose}>
 							Cancel
 						</Button>
-						<Button
-							type="submit"
-							disabled={isSubmitting}
-							className="bg-gradient-to-r from-uganda-red to-uganda-yellow hover:from-uganda-red/90 hover:to-uganda-yellow/90 text-white"
-						>
+						<Button type="submit" disabled={isSubmitting}>
 							{isSubmitting ? (
 								<>
-									<Loader2 className="h-4 w-4 animate-spin mr-2" />
-									Updating Alert...
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+									Saving…
 								</>
 							) : (
-								"Update Alert"
+								"Save changes"
 							)}
 						</Button>
-					</DialogFooter>
+					</FormFooter>
 				</form>
 			</DialogContent>
 		</Dialog>

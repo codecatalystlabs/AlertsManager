@@ -15,7 +15,7 @@ import { STATUS_OPTIONS } from "@/constants/alerts";
 import { LAYOUT } from "@/constants/layout";
 import { useLocationCascade } from "@/hooks/use-location-cascade";
 import { useSourceOfAlertOptions } from "@/hooks/use-lookup-options";
-import { SLA_FILTER_OPTIONS, SLA_DOT_CLASS } from "@/lib/alert-sla";
+import { SLA_FILTER_OPTIONS } from "@/lib/alert-sla";
 import {
 	DateRangePresetBar,
 	DateRangeInputs,
@@ -317,13 +317,7 @@ export const AlertsFilters = memo<AlertsFiltersProps>(
 											key={option.value}
 											value={option.value}
 										>
-											<span className="flex items-center gap-2">
-												<span
-													aria-hidden
-													className={`h-2 w-2 shrink-0 rounded-full ${SLA_DOT_CLASS[option.value]}`}
-												/>
-												{option.label}
-											</span>
+											{option.label}
 										</SelectItem>
 									))}
 								</SelectContent>

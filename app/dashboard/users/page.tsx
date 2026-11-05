@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LAYOUT } from "@/constants/layout";
+import { PageHeader } from "@/components/ui/page-header";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { accessKnown, can, PERM } from "@/lib/access";
 import { AccessLogPanel } from "@/components/access/access-log-panel";
@@ -56,13 +56,11 @@ export default function UsersAccessPage() {
 	}
 
 	return (
-		<div className="space-y-2.5 p-4">
-			<div>
-				<h1 className={LAYOUT.pageTitle}>Users & Access</h1>
-				<p className={LAYOUT.pageSubtitle}>
-					Accounts, the roles that decide what each can do and see, and a record of every change.
-				</p>
-			</div>
+		<div className="space-y-2.5">
+			<PageHeader
+				title="Users & Access"
+				description="Accounts, the roles that decide what each can do and see, and a record of every change."
+			/>
 
 			<Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="w-full">
 				<TabsList>

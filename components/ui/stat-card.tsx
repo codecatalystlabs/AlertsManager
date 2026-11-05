@@ -20,8 +20,6 @@ import { cn } from "@/lib/utils";
 export interface StatCardInk {
 	/** Card face (background + border). */
 	face?: string;
-	/** Left accent bar colour, e.g. "border-l-success". */
-	accent?: string;
 	title?: string;
 	value?: string;
 	/** Caption line colour. */
@@ -47,9 +45,9 @@ export const DEFAULT_STAT_INK: StatCardInk = {
 export function solidInk(face: string): StatCardInk {
 	return {
 		face: `border-0 ${face}`,
-		title: "text-white/90",
+		title: "text-white",
 		value: "text-white",
-		sub: "text-white/80",
+		sub: "text-white/95",
 		icon: "text-white",
 		chipBg: "bg-white/20",
 		skeleton: "bg-white/40",
@@ -59,34 +57,34 @@ export function solidInk(face: string): StatCardInk {
 /** Dark ink on amber — white on yellow is unreadable. */
 export const AMBER_INK: StatCardInk = {
 	face: "border-0 bg-gradient-to-br from-amber-300 to-amber-500",
-	title: "text-amber-950/90",
+	title: "text-amber-950",
 	value: "text-amber-950",
-	sub: "text-amber-950/80",
+	sub: "text-amber-950/90",
 	icon: "text-amber-950",
 	chipBg: "bg-amber-950/15",
 	skeleton: "bg-amber-950/20",
 };
 
 export const SLATE_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-slate-500 to-slate-700"
+	"bg-gradient-to-br from-slate-600 to-slate-800"
 );
 export const EMERALD_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-emerald-500 to-emerald-700"
+	"bg-gradient-to-br from-emerald-600 to-emerald-800"
 );
 export const SKY_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-sky-500 to-blue-700"
+	"bg-gradient-to-br from-sky-600 to-blue-800"
 );
 export const TEAL_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-teal-500 to-cyan-700"
+	"bg-gradient-to-br from-teal-600 to-cyan-800"
 );
 export const ROSE_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-red-500 to-rose-700"
+	"bg-gradient-to-br from-red-600 to-rose-700"
 );
 export const VIOLET_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-violet-500 to-purple-700"
+	"bg-gradient-to-br from-violet-600 to-purple-700"
 );
 export const INDIGO_INK: StatCardInk = solidInk(
-	"bg-gradient-to-br from-indigo-500 to-violet-700"
+	"bg-gradient-to-br from-indigo-600 to-violet-700"
 );
 
 /** Semantic tone, not a palette colour — these follow the theme. */
@@ -97,27 +95,34 @@ export type StatTone =
 	| "destructive"
 	| "muted";
 
-const TONE_INK: Record<StatTone, { accent: string; ink: string }> = {
-	primary: { accent: "border-l-primary", ink: "text-primary" },
-	success: { accent: "border-l-success", ink: "text-success" },
-	warning: { accent: "border-l-warning", ink: "text-warning" },
-	destructive: { accent: "border-l-destructive", ink: "text-destructive" },
-	muted: { accent: "border-l-muted-foreground", ink: "text-muted-foreground" },
+/**
+ * Per tone: the number's ink (dark enough for 4.5:1 text on white — the raw
+ * success/warning tokens are not), the icon's ink (3:1 for graphics) and a
+ * faint chip behind the icon.
+ */
+const TONE_INK: Record<StatTone, { text: string; icon: string; chip: string }> = {
+	primary: { text: "text-primary", icon: "text-primary", chip: "bg-primary/10" },
+	success: { text: "text-emerald-700", icon: "text-success", chip: "bg-success/10" },
+	warning: { text: "text-amber-700", icon: "text-amber-600", chip: "bg-warning/15" },
+	destructive: { text: "text-destructive", icon: "text-destructive", chip: "bg-destructive/10" },
+	muted: { text: "text-foreground", icon: "text-muted-foreground", chip: "bg-muted" },
 };
 
 /**
- * White tile with a coloured left bar and matching number — the eIDSR message
- * grid and the recent-activity pair.
+ * White tile whose tone sits in the icon chip and the number — the eIDSR
+ * message grid, the Users counts and the recent-activity pair. (It used to
+ * carry a thick coloured left bar; the chip says the same thing without
+ * striping every tile in the row.)
  */
 export function accentInk(tone: StatTone): StatCardInk {
 	const map = TONE_INK[tone];
 	return {
 		face: "border-border bg-card",
-		accent: map.accent,
 		title: "text-muted-foreground",
-		value: map.ink,
+		value: map.text,
 		sub: "text-muted-foreground",
-		icon: map.ink,
+		icon: map.icon,
+		chipBg: map.chip,
 	};
 }
 
@@ -127,7 +132,7 @@ export function accentInk(tone: StatTone): StatCardInk {
  * accentInk, so a row moves between the two looks without re-picking colours.
  */
 export function tintedInk(tone: StatTone): StatCardInk {
-	return { ...DEFAULT_STAT_INK, icon: TONE_INK[tone].ink };
+	return { ...DEFAULT_STAT_INK, icon: TONE_INK[tone].icon };
 }
 
 export interface StatCardProps {
@@ -135,7 +140,7 @@ export interface StatCardProps {
 	/** Pre-formatted; numbers are localised by the caller. */
 	value: string | number;
 	icon: LucideIcon;
-	/** Optional caption under the number. Kept to one truncated line. */
+	/** Optional caption under the number. Wraps to at most two lines on narrow tiles. */
 	subText?: string;
 	/** Colour only — never size. */
 	ink?: StatCardInk;
@@ -185,7 +190,6 @@ export const StatCard = memo<StatCardProps>(
 				className={cn(
 					"flex min-w-0 items-center gap-2 px-2 py-1.5 transition-shadow hover:shadow-md",
 					ink.face,
-					ink.accent && cn("border-l-4", ink.accent),
 					interactive &&
 						"cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uganda-red focus-visible:ring-offset-1",
 					isActive && "ring-2 ring-uganda-red bg-muted/30",
@@ -194,28 +198,28 @@ export const StatCard = memo<StatCardProps>(
 			>
 				<span
 					className={cn(
-						"flex h-6 w-6 shrink-0 items-center justify-center",
-						ink.chipBg && cn("rounded", ink.chipBg)
+						"flex h-7 w-7 shrink-0 items-center justify-center",
+						ink.chipBg && cn("rounded-md", ink.chipBg)
 					)}
 				>
-					<Icon className={cn("h-4 w-4", ink.icon)} />
+					<Icon className={cn("h-4 w-4", ink.icon)} aria-hidden />
 				</span>
 
 				<div className="min-w-0 flex-1">
 					<p
 						className={cn(
-							"truncate text-[11px] font-medium leading-none",
+							"truncate text-xs font-semibold leading-none",
 							ink.title
 						)}
 					>
 						{title}
 					</p>
 					{isLoading ? (
-						<Skeleton className={cn("mt-1 h-4 w-12", ink.skeleton)} />
+						<Skeleton className={cn("mt-1 h-5 w-12", ink.skeleton)} />
 					) : (
 						<p
 							className={cn(
-								"mt-0.5 truncate text-base font-bold leading-tight",
+								"mt-1 truncate text-lg font-bold leading-none tabular-nums",
 								ink.value
 							)}
 						>
@@ -224,13 +228,13 @@ export const StatCard = memo<StatCardProps>(
 					)}
 					{isLoading ? (
 						subText !== undefined && (
-							<Skeleton className={cn("mt-1 h-2.5 w-20", ink.skeleton)} />
+							<Skeleton className={cn("mt-1 h-3 w-20", ink.skeleton)} />
 						)
 					) : (
 						subText && (
 							<p
 								className={cn(
-									"truncate text-[10px] leading-tight",
+									"mt-1 line-clamp-2 text-[11px] font-medium leading-tight",
 									ink.sub
 								)}
 							>

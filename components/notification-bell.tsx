@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Lock, Siren, Volume2, VolumeX } from "lucide-react";
 import { restrictedHint } from "@/lib/confidential";
+import { lockedByPeopleList } from "@/lib/access";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
@@ -42,6 +43,7 @@ export function NotificationBell() {
 
 function SignalNotificationBell() {
 	const router = useRouter();
+	const user = useCurrentUser();
 	const {
 		notifications,
 		unseenCount,
@@ -123,11 +125,11 @@ function SignalNotificationBell() {
 
 				{notifications.length === 0 ? (
 					<div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-						<Bell className="h-6 w-6 text-muted-foreground/50" />
+						<Bell className="h-6 w-6 text-muted-foreground" aria-hidden />
 						<p className="text-sm text-muted-foreground">
 							No new alerts
 						</p>
-						<p className="text-xs text-muted-foreground/70">
+						<p className="text-xs text-muted-foreground">
 							You&apos;ll be notified here when new alerts arrive.
 						</p>
 					</div>
@@ -147,7 +149,14 @@ function SignalNotificationBell() {
 										<span className="min-w-0 flex-1">
 											<span
 												className={`block truncate text-sm font-medium${n.restricted ? " text-muted-foreground" : ""}`}
-												title={n.restricted ? restrictedHint(n.district !== "—" ? n.district : null) : undefined}
+												title={
+													n.restricted
+														? restrictedHint(
+																n.district !== "—" ? n.district : null,
+																lockedByPeopleList(user, n.district)
+															)
+														: undefined
+												}
 											>
 												{n.restricted && (
 													<Lock className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden />

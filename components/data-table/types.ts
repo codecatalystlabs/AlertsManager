@@ -197,6 +197,9 @@ export interface DataTableProps<TData, TValue = unknown> {
   onRefresh?: () => void
   /** Replaces the default "No results" message. */
   emptyState?: React.ReactNode
+  /** Line shown when the table is empty and NO table filter is active (the
+   *  "nothing matches these filters + Clear" state is kept). */
+  emptyMessage?: string
   initialState?: DataTableInitialState
   className?: string
 }

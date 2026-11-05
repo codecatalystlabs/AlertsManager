@@ -86,7 +86,7 @@ export function RolesPanel({ actor, roles, loading, error, onReload, groups, onS
 					itself is chosen on each account.
 				</p>
 				{canManage && (
-					<Button size="sm" className="h-8 gap-1.5 bg-uganda-red hover:bg-uganda-red/90" onClick={() => open(null)}>
+					<Button size="sm" className="h-8 gap-1.5" onClick={() => open(null)}>
 						<Plus className="h-4 w-4" />
 						New role
 					</Button>

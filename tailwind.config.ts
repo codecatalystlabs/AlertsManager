@@ -17,6 +17,14 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Text-only inks for the two status hues. The --success/--warning fills
+      // are right for bars, dots and tints, but as TEXT they measured ~3:1
+      // (green) and ~2:1 (amber) on white — under WCAG AA. Overriding
+      // textColor alone leaves every bg-/border- use of the tokens untouched.
+      textColor: {
+        success: { DEFAULT: "hsl(var(--success-ink) / <alpha-value>)" },
+        warning: { DEFAULT: "hsl(var(--warning-ink) / <alpha-value>)" },
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -26,6 +34,7 @@ const config: Config = {
         primary: {
           DEFAULT: "hsl(var(--primary) / <alpha-value>)",
           foreground: "hsl(var(--primary-foreground))",
+          hover: "hsl(var(--primary-hover))",
         },
         success: {
           DEFAULT: "hsl(var(--success) / <alpha-value>)",
@@ -43,10 +52,12 @@ const config: Config = {
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
+          hover: "hsl(var(--secondary-hover))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive) / <alpha-value>)",
           foreground: "hsl(var(--destructive-foreground))",
+          hover: "hsl(var(--destructive-hover))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",

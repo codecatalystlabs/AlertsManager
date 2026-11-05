@@ -64,7 +64,7 @@ function SortGlyph({ sorted, index, multi }: { sorted: false | "asc" | "desc"; i
   return (
     <span className="inline-flex shrink-0 items-center text-primary">
       <Icon className="h-3 w-3" />
-      {multi && <sup className="ml-px text-[9px] font-bold">{index + 1}</sup>}
+      {multi && <sup className="ml-px text-[10px] font-bold">{index + 1}</sup>}
     </span>
   )
 }
@@ -339,7 +339,7 @@ export function SortableHeader({
       )}
     >
       {children}
-      <Icon className={cn("shrink-0", !sorted && "opacity-50")} />
+      <Icon className={cn("shrink-0", !sorted && "text-muted-foreground")} aria-hidden />
     </Button>
   )
 }

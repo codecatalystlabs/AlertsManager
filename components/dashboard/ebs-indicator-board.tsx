@@ -146,7 +146,7 @@ interface BoardProps {
 
 function shareText(part: number, whole: number, of: string): string {
 	const p = percent(part, whole);
-	return p === null ? `no ${of} in scope` : `${p}% of ${of}`;
+	return p === null ? `no ${of} in\u00a0scope` : `${p}% of ${of}`;
 }
 
 function ChartEmpty({ message, height = 240 }: { message: string; height?: number }) {
@@ -246,7 +246,7 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 			title: "Triaged within 24h",
 			value: triage ? triage.numerator.toLocaleString() : "—",
 			sub: triage && triage.rateBase
-				? `${triage.rate ?? 0}% of ${triage.rateBase.toLocaleString()} timed · target ${triage.target?.percent ?? 90}%`
+				? `${triage.rate ?? 0}% of ${triage.rateBase.toLocaleString()} timed · target\u00a0${triage.target?.percent ?? 90}%`
 				: "nothing timed in scope",
 			hint: triage ? hintFor(triage) : undefined,
 			icon: Timer,
@@ -285,7 +285,7 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 		{
 			title: "Risk-assessed",
 			value: riskAssessed.toLocaleString(),
-			sub: `${shareText(riskAssessed, events, "events")}${events > 0 ? " · target 90%" : ""}`,
+			sub: `${shareText(riskAssessed, events, "events")}${events > 0 ? " · target\u00a090%" : ""}`,
 			hint: "Confirmed events carrying a risk level — the performance tables' Risk assessed. KPI 6: more than 90% of events assessed.",
 			icon: Gauge,
 			ink: VIOLET_INK,
@@ -308,7 +308,7 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 
 	return (
 		<div className="space-y-1.5">
-			<div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+			<div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
 				{cards.map((c) => (
 					<StatCard
 						key={c.title}
@@ -360,9 +360,9 @@ function FlowRow({ item }: { item: SignalFlowItem }) {
 				{item.label}
 			</span>
 			<span className="shrink-0 tabular-nums font-semibold text-gray-900">{item.count.toLocaleString()}</span>
-			<span className="w-10 shrink-0 text-right tabular-nums text-[11px] text-gray-500">{item.share}%</span>
+			<span className="w-10 shrink-0 text-right tabular-nums text-[11px] text-muted-foreground">{item.share}%</span>
 			{item.href ? (
-				<ArrowRight className="h-3 w-3 shrink-0 text-gray-400 group-hover:text-uganda-red" />
+				<ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground group-hover:text-uganda-red" />
 			) : (
 				<span className="w-3 shrink-0" />
 			)}
@@ -451,7 +451,7 @@ export const SignalFlowCard = memo<BoardProps>(({ summary, isLoading, scope }) =
 						<div className="mt-3 grid gap-x-6 gap-y-2 md:grid-cols-3">
 							{groups.map((g) => (
 								<div key={g.group} className="min-w-0">
-									<p className="mb-0.5 px-1.5 text-[11px] font-medium uppercase tracking-wide text-gray-500">
+									<p className="mb-0.5 px-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
 										{FLOW_GROUP_TITLE[g.group]}
 									</p>
 									{g.items.map((item) => (
@@ -536,7 +536,7 @@ export const WeeklySignalsCard = memo<BoardProps>(({ summary, isLoading }) => {
 						<CalendarRange className="h-4 w-4 shrink-0 text-uganda-red" />
 						<CardTitle className="truncate text-sm">Signals by epi week</CardTitle>
 					</div>
-					<span className="shrink-0 text-[11px] text-gray-500">{span}</span>
+					<span className="shrink-0 text-[11px] text-muted-foreground">{span}</span>
 				</div>
 				<CardDescription className="truncate text-[11px]">
 					{capped
@@ -594,7 +594,7 @@ export const WeeklySignalsCard = memo<BoardProps>(({ summary, isLoading }) => {
 							</span>
 						))}
 						{data.some((p) => p.partial) && (
-							<span className="inline-flex items-center gap-1.5 text-gray-500">
+							<span className="inline-flex items-center gap-1.5 text-muted-foreground">
 								<span className="inline-block h-2.5 w-2.5 rounded-sm bg-sky-300/40" />
 								Faded = week in progress
 							</span>
@@ -631,7 +631,7 @@ function TrendTooltip({
 					<span className="font-semibold text-gray-900">{p.rate === null ? "—" : `${p.rate}%`}</span>{" "}
 					· {p.numerator.toLocaleString()} of {(p.rateBase ?? 0).toLocaleString()}
 					{p.rateBase !== null && p.rateBase > 0 && p.rateBase < SMALL_N && (
-						<span className="block text-[11px] text-gray-500">Few signals — read with care.</span>
+						<span className="block text-[11px] text-muted-foreground">Few signals — read with care.</span>
 					)}
 				</p>
 			) : (
@@ -726,9 +726,9 @@ const IndicatorTrendCard = memo<{ row: EbsIndicatorRow; points: IndicatorTrendPo
 								{isRate && row.target && (
 									<ReferenceLine
 										y={row.target.percent}
-										stroke="#6b7280"
+										stroke="hsl(var(--muted-foreground))"
 										strokeDasharray="4 3"
-										label={{ value: `target ${row.target.percent}%`, position: "insideTopRight", fontSize: 9, fill: "#6b7280" }}
+										label={{ value: `target ${row.target.percent}%`, position: "insideTopRight", fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
 									/>
 								)}
 								<Bar dataKey="plotted" fill="var(--color-value)" radius={[2, 2, 0, 0]} isAnimationActive={false}>
@@ -856,7 +856,7 @@ function UnitList({
 	const missingTotal = missing.reduce((s, i) => s + i.count, 0);
 	return (
 		<div className="min-w-0">
-			<p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-gray-500">{title}</p>
+			<p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
 			{items.length === 0 ? (
 				<p className="text-xs text-muted-foreground">{emptyMessage}</p>
 			) : (
@@ -877,7 +877,7 @@ function UnitList({
 						</li>
 					))}
 					{missingTotal > 0 && (
-						<li className="pt-0.5 text-[11px] leading-snug text-gray-500">
+						<li className="pt-0.5 text-[11px] leading-snug text-muted-foreground">
 							+ {missingTotal.toLocaleString()}
 							{total > 0 && ` (${Math.round((missingTotal / total) * 100)}%)`} not attributable:{" "}
 							{missing.map((m) => `${m.count.toLocaleString()} ${describeMissing(m.label)}`).join(", ")}.

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/page-header";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import hotToast from "react-hot-toast";
@@ -122,28 +123,28 @@ export default function LabRequestsPage() {
 
 	return (
 		<div className={LAYOUT.pageGap}>
-			<div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
-				<div>
-					<h1 className={cn(LAYOUT.pageTitle, "flex items-center gap-2")}>
-						<FlaskConical className="h-5 w-5 text-uganda-red" />
-						Lab Requests
-					</h1>
-					<p className={LAYOUT.pageSubtitle}>
+			<PageHeader
+				title="Lab Requests"
+				icon={FlaskConical}
+				description={
+					<>
 						Test requests sent to the laboratory system, and the results it sends back. Raise a
 						request from a signal&apos;s menu in the Signal Register.
-					</p>
-				</div>
-				<Button
-					onClick={() => void refetch()}
-					variant="outline"
-					size="sm"
-					className="h-8 gap-1.5"
-					disabled={validating}
-				>
-					<RefreshCw className={cn("h-4 w-4", validating && "animate-spin")} />
-					{validating ? "Refreshing..." : "Refresh"}
-				</Button>
-			</div>
+					</>
+				}
+				actions={
+					<Button
+						onClick={() => void refetch()}
+						variant="outline"
+						size="sm"
+						className="h-8 gap-1.5"
+						disabled={validating}
+					>
+						<RefreshCw className={cn(validating && "animate-spin")} />
+						{validating ? "Refreshing…" : "Refresh"}
+					</Button>
+				}
+			/>
 
 			{data && !data.labConfigured && (
 				<div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">

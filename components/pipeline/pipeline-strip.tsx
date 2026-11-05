@@ -103,7 +103,7 @@ export function PipelineStrip({
 		<nav
 			aria-label="EBS steps"
 			className={cn(
-				"rounded-none border border-gray-200 bg-white px-2 py-1 shadow-sm",
+				"rounded-lg border border-border bg-card px-2 py-1.5 shadow-sm",
 				className
 			)}
 		>
@@ -116,7 +116,7 @@ export function PipelineStrip({
 				{isLoading && stages.length === 0
 					? Array.from({ length: 4 }).map((_, i) => (
 						<li key={i} className="min-w-[124px] flex-1">
-							<div className="h-[59px] animate-pulse rounded bg-gray-100" />
+							<div className="h-[62px] animate-pulse rounded-md bg-muted" />
 						</li>
 					))
 					: stages.map((stage, index) => (
@@ -134,7 +134,7 @@ export function PipelineStrip({
 							{index < stages.length - 1 && (
 								<ChevronRight
 									aria-hidden
-									className="mx-0.5 hidden h-4 w-4 shrink-0 self-center text-gray-300 sm:block"
+									className="mx-0.5 hidden h-4 w-4 shrink-0 self-center text-muted-foreground sm:block"
 								/>
 							)}
 						</li>
@@ -161,15 +161,15 @@ function StageTile({
 		<>
 			<div className="flex items-center gap-1.5 leading-none">
 				{step != null && (
-					<span className="font-mono text-[10px] font-semibold text-gray-400">
+					<span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
 						{String(step).padStart(2, "0")}
 					</span>
 				)}
-				<span className="truncate text-[11px] font-medium text-gray-600">
+				<span className="truncate text-xs font-semibold text-foreground/85">
 					{stage.label}
 				</span>
 				{!stage.available && (
-					<Lock aria-hidden className="ml-auto h-3 w-3 shrink-0 text-gray-400" />
+					<Lock aria-hidden className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
 				)}
 			</div>
 			{/* The headline is the worklist the tile opens — the signals that
@@ -180,14 +180,14 @@ function StageTile({
 			<div className="mt-0.5 flex items-baseline gap-1.5">
 				<span
 					className={cn(
-						"text-base font-bold leading-tight tabular-nums",
-						stage.available ? "text-uganda-black" : "text-gray-400"
+						"text-lg font-bold leading-tight tabular-nums",
+						stage.available ? "text-uganda-black" : "text-muted-foreground"
 					)}
 				>
 					{stage.available ? stage.count.toLocaleString() : "—"}
 				</span>
 				{stage.available && toDate >= 0 && (
-					<span className="ml-auto truncate text-[10px] leading-none text-gray-400 tabular-nums">
+					<span className="ml-auto truncate text-[11px] leading-none text-muted-foreground tabular-nums">
 						{toDate.toLocaleString()} to date
 					</span>
 				)}
@@ -195,12 +195,12 @@ function StageTile({
 			{/* How much of the list is late for the next step. A step with no
 			    deadline (feedback) says nothing rather than inventing one. */}
 			{overdue > 0 ? (
-				<p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold leading-none text-destructive">
+				<p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold leading-none text-destructive">
 					<AlertTriangle aria-hidden className="h-3 w-3" />
 					{overdue.toLocaleString()} overdue
 				</p>
 			) : (
-				<p className="mt-0.5 text-[10px] leading-none text-gray-400">
+				<p className="mt-0.5 text-[11px] leading-none text-muted-foreground">
 					{stage.overdue < 0
 						? " "
 						: stage.count > 0
@@ -212,10 +212,10 @@ function StageTile({
 	);
 
 	const shell = cn(
-		"flex w-full flex-col rounded border px-2 py-1.5 text-left transition-colors",
+		"flex w-full flex-col rounded-md border px-2 py-1.5 text-left transition-colors",
 		active
 			? "border-uganda-red bg-uganda-red/5 ring-1 ring-uganda-red"
-			: "border-gray-200",
+			: "border-border",
 		overdue > 0 && !active && "border-destructive/30"
 	);
 
@@ -224,7 +224,7 @@ function StageTile({
 	if (!stage.available) {
 		return (
 			<div
-				className={cn(shell, "cursor-default bg-gray-50/60")}
+				className={cn(shell, "cursor-default bg-muted/50")}
 				title={stage.note ?? description}
 			>
 				{body}
@@ -235,7 +235,7 @@ function StageTile({
 	return (
 		<Link
 			href={stageHref(stage.key)}
-			className={cn(shell, "hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uganda-yellow")}
+			className={cn(shell, "hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1")}
 			title={description}
 			aria-current={active ? "page" : undefined}
 		>

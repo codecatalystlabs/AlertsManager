@@ -120,7 +120,7 @@ export function PoeAlertDetailsDialog({
 												yes ? "font-medium text-amber-800" : "text-muted-foreground"
 											)}
 										>
-											<Biohazard className={cn("h-3.5 w-3.5", yes ? "text-amber-600" : "opacity-40")} />
+											<Biohazard className={cn("h-3.5 w-3.5", yes ? "text-amber-600" : "text-muted-foreground")} />
 											{q.long}: {yes ? "Yes" : "No"}
 										</li>
 									);

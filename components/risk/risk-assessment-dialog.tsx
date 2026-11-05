@@ -1,17 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import hotToast from "react-hot-toast";
 
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import {
+	Field,
+	FieldGroup,
+	FieldMessage,
+	FormFooter,
+	FormSection,
+	RequiredLegend,
+} from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -303,6 +311,7 @@ export function RiskAssessmentDialog({
 		onOpenChange,
 	]);
 
+	const stanceLegendId = `ra${useId().replace(/:/g, "")}-stance`;
 	const reassessing = Boolean(normalizeRiskLevel(current?.riskLevel));
 	const sheetComplete = riskWorksheetComplete({
 		riskHazardNote: sheet.hazardNote,
@@ -312,214 +321,239 @@ export function RiskAssessmentDialog({
 		riskImpact: sheet.impact,
 	});
 
+	// Why the button is not ready yet, said beside it — chosen from the same
+	// two conditions that disable it.
+	const footerStatus = saving
+		? null
+		: !complete
+			? "Select a likelihood and an impact to calculate the risk level."
+			: blockedOnFacility
+				? "Select the facility the patient was evacuated to."
+				: null;
+
+	const selectClass =
+		"flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 font-sans text-base shadow-sm transition-shadow hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-destructive md:text-sm";
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-5xl max-h-[88vh] overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2 text-base">
-						<ShieldAlert className="h-4 w-4 text-uganda-red" />
+			<DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col">
+				<DialogHeader className="text-left">
+					<DialogTitle className="flex items-center gap-2">
+						<ShieldAlert aria-hidden className="h-5 w-5 shrink-0 text-primary" />
 						{reassessing ? "Re-assess risk" : "Risk assessment"} —{" "}
 						{altCode(alertId)}
 					</DialogTitle>
-					<DialogDescription className="text-xs">
+					<DialogDescription>
 						Place the event on the risk matrix. The risk level is calculated from
 						the likelihood and impact you select — it is not chosen directly.
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="space-y-3">
-					{/* Risk algorithm questions — temporarily commented out.
-					    The three yes/no answers are the only input to deriveRiskLevel,
-					    so while this block is hidden no level can be calculated and
-					    "Record assessment" stays disabled. Uncomment to restore.
-					{RISK_QUESTIONS.map((q, index) => {
-						const value = answers[q.key];
-						return (
-							<div
-								key={q.key}
-								className="rounded-lg border border-gray-200 p-3"
-							>
-								<p className="text-sm font-medium">
-									<span className="mr-1 text-muted-foreground">
-										{index + 1}.
-									</span>
-									{q.question}
-								</p>
-								<p className="mt-0.5 text-xs text-muted-foreground">{q.hint}</p>
-								<div className="mt-2 flex gap-2">
-									{[
-										{ label: "Yes", val: true },
-										{ label: "No", val: false },
-									].map((opt) => (
-										<button
-											key={opt.label}
-											type="button"
-											aria-pressed={value === opt.val}
-											onClick={() =>
-												setAnswers((prev) => ({ ...prev, [q.key]: opt.val }))
-											}
-											className={cn(
-												"rounded-md border px-4 py-1 text-xs font-semibold transition-colors",
-												value === opt.val
-													? "border-uganda-red bg-uganda-red text-white"
-													: "border-gray-200 hover:bg-gray-50"
-											)}
-										>
-											{opt.label}
-										</button>
-									))}
+				<DialogBody>
+					<div className="space-y-6 py-1">
+						<RequiredLegend />
+
+						{/* Risk algorithm questions — temporarily commented out.
+						    The three yes/no answers are the only input to deriveRiskLevel,
+						    so while this block is hidden no level can be calculated and
+						    "Record assessment" stays disabled. Uncomment to restore.
+						{RISK_QUESTIONS.map((q, index) => {
+							const value = answers[q.key];
+							return (
+								<div
+									key={q.key}
+									className="rounded-lg border border-gray-200 p-3"
+								>
+									<p className="text-sm font-medium">
+										<span className="mr-1 text-muted-foreground">
+											{index + 1}.
+										</span>
+										{q.question}
+									</p>
+									<p className="mt-0.5 text-xs text-muted-foreground">{q.hint}</p>
+									<div className="mt-2 flex gap-2">
+										{[
+											{ label: "Yes", val: true },
+											{ label: "No", val: false },
+										].map((opt) => (
+											<button
+												key={opt.label}
+												type="button"
+												aria-pressed={value === opt.val}
+												onClick={() =>
+													setAnswers((prev) => ({ ...prev, [q.key]: opt.val }))
+												}
+												className={cn(
+													"rounded-md border px-4 py-1 text-xs font-semibold transition-colors",
+													value === opt.val
+														? "border-uganda-red bg-uganda-red text-white"
+														: "border-gray-200 hover:bg-gray-50"
+												)}
+											>
+												{opt.label}
+											</button>
+										))}
+									</div>
 								</div>
-							</div>
-						);
-					})}
-					*/}
+							);
+						})}
+						*/}
 
-					{/* The worksheet §10 requires: the two matrix axes and the three
-					    tiers of analysis that justify the level. Optional by design —
-					    an RRT working an outbreak must be able to record a level in
-					    seconds, so completeness is measured, not enforced. */}
-					<div className="space-y-3 rounded-lg border border-dashed border-gray-300 p-3">
-						<div className="flex items-center justify-between gap-2">
-							<p className="text-xs font-semibold uppercase tracking-wide">
-								Risk assessment worksheet
-							</p>
-							<span
-								className={cn(
-									"rounded px-1.5 py-0.5 text-[10px] font-semibold",
-									sheetComplete
-										? "bg-emerald-100 text-emerald-800"
-										: "bg-gray-100 text-gray-600"
-								)}
-							>
-								{sheetComplete ? "Complete" : "Analysis notes optional"}
-							</span>
-						</div>
-
-						{/* The three tiers of analysis (§2 step 4). */}
-						{RISK_TIERS.map((tier) => (
-							<div key={tier.key} className="space-y-1">
-								<Label htmlFor={`risk-${tier.key}`} className="text-xs">
-									{tier.label} assessment
-								</Label>
-								<p className="text-[11px] text-muted-foreground">{tier.prompt}</p>
-								<Textarea
-									id={`risk-${tier.key}`}
-									value={sheet[tier.key]}
-									onChange={(e) => setField(tier.key, e.target.value)}
-									className="min-h-[52px] text-xs"
-								/>
-							</div>
-						))}
+						{/* The worksheet §10 requires: the three tiers of analysis that
+						    justify the level, the two matrix axes, and the team. The
+						    analysis is optional by design — an RRT working an outbreak
+						    must be able to record a level in seconds, so completeness is
+						    measured, not enforced. */}
+						<FormSection
+							title="Analysis"
+							description={
+								sheetComplete ? (
+									<span className="font-medium text-success">
+										Worksheet complete
+									</span>
+								) : (
+									"Hazard, exposure and context — the three tiers of analysis behind the level."
+								)
+							}
+						>
+							{/* The three tiers of analysis (§2 step 4). */}
+							{RISK_TIERS.map((tier) => (
+								<Field
+									key={tier.key}
+									htmlFor={`risk-${tier.key}`}
+									label={`${tier.label} assessment`}
+									optional
+									hint={tier.prompt}
+								>
+									<Textarea
+										value={sheet[tier.key]}
+										onChange={(e) => setField(tier.key, e.target.value)}
+										className="min-h-20"
+									/>
+								</Field>
+							))}
+						</FormSection>
 
 						{/* Matrix axes — Figure 4. These two now CARRY the level, so unlike
 						    the rest of the worksheet they are required: the save is gated on
 						    both being chosen. */}
-						<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-							<div className="space-y-1">
-								<Label className="text-xs">
-									Likelihood <span className="text-uganda-red">*</span>
-								</Label>
-								<select
-									value={sheet.likelihood}
-									onChange={(e) => setField("likelihood", e.target.value)}
-									className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 text-xs"
+						<FormSection title="Risk level" divided>
+							<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<Field htmlFor="risk-likelihood" label="Likelihood" required>
+									<select
+										value={sheet.likelihood}
+										onChange={(e) => setField("likelihood", e.target.value)}
+										className={selectClass}
+									>
+										<option value="">Select likelihood</option>
+										{RISK_LIKELIHOODS.map((l) => (
+											<option key={l.value} value={l.value}>
+												{l.value} ({l.probability})
+											</option>
+										))}
+									</select>
+								</Field>
+								<Field
+									htmlFor="risk-impact"
+									label="Impact"
+									required
+									hint={RISK_IMPACTS.find((i) => i.value === sheet.impact)?.meaning}
 								>
-									<option value="">Not recorded</option>
-									{RISK_LIKELIHOODS.map((l) => (
-										<option key={l.value} value={l.value}>
-											{l.value} ({l.probability})
-										</option>
-									))}
-								</select>
+									<select
+										value={sheet.impact}
+										onChange={(e) => setField("impact", e.target.value)}
+										className={selectClass}
+									>
+										<option value="">Select impact</option>
+										{RISK_IMPACTS.map((i) => (
+											<option key={i.value} value={i.value}>
+												{i.value}
+											</option>
+										))}
+									</select>
+								</Field>
 							</div>
-							<div className="space-y-1">
-								<Label className="text-xs">
-									Impact <span className="text-uganda-red">*</span>
-								</Label>
-								<select
-									value={sheet.impact}
-									onChange={(e) => setField("impact", e.target.value)}
-									className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 text-xs"
-								>
-									<option value="">Not recorded</option>
-									{RISK_IMPACTS.map((i) => (
-										<option key={i.value} value={i.value}>
-											{i.value}
-										</option>
-									))}
-								</select>
-							</div>
-						</div>
-						{sheet.impact && (
-							<p className="text-[11px] text-muted-foreground">
-								{RISK_IMPACTS.find((i) => i.value === sheet.impact)?.meaning}
-							</p>
-						)}
 
-						{/* The consequence of the two bands, colour-coded and shown the
-						    moment both are chosen — the assessor sees what the placement
-						    commits the team to BEFORE saving. For a Very High event that is
-						    a response outside normal working hours, so Very High is the one
-						    band that reads as an emergency rather than as a tint. */}
-						{level ? (
-							<div
-								className={cn(
-									"rounded-md border p-3",
-									RISK_BADGE_CLASS[level]
+							{/* The consequence of the two bands, colour-coded and shown the
+							    moment both are chosen — the assessor sees what the placement
+							    commits the team to BEFORE saving. For a Very High event that is
+							    a response outside normal working hours, so Very High is the one
+							    band that reads as an emergency rather than as a tint. Polite
+							    live region, so the level is announced as it changes. */}
+							<div aria-live="polite">
+								{level ? (
+									<div
+										className={cn(
+											"rounded-lg border p-3",
+											RISK_BADGE_CLASS[level]
+										)}
+									>
+										<p className="text-xs font-medium">
+											Calculated risk level · {sheet.likelihood} × {sheet.impact}
+										</p>
+										<p className="text-lg font-bold leading-tight">{level}</p>
+										<p className="mt-1 text-sm leading-snug text-pretty">
+											{RISK_ACTION[level]}
+										</p>
+									</div>
+								) : (
+									<p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+										Select both a likelihood and an impact to calculate the risk
+										level and the response it requires.
+									</p>
 								)}
-							>
-								<p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
-									Calculated risk level · {sheet.likelihood} × {sheet.impact}
-								</p>
-								<p className="text-lg font-bold leading-tight">{level}</p>
-								<p className="mt-1 text-xs leading-snug">{RISK_ACTION[level]}</p>
 							</div>
-						) : (
-							<p className="text-[11px] text-muted-foreground">
-								Select both a likelihood and an impact to calculate the risk level
-								and the response it requires.
-							</p>
-						)}
+						</FormSection>
 
 						{/* The RRT. The guideline names a TEAM led by the DHO, not an
 						    individual assessor — and a team that has to be REACHABLE
 						    while the response runs, which is why every person carries a
 						    phone number rather than a job title alone. */}
-						<div className="space-y-3">
-							<div className="space-y-1">
-								<Label htmlFor="risk-team-lead" className="text-xs">
-									RRT lead
-								</Label>
-								<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+						<FormSection title="Rapid response team" divided>
+							<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<Field htmlFor="risk-team-lead" label="RRT lead" optional>
 									<Input
-										id="risk-team-lead"
 										value={lead.name}
 										onChange={(e) =>
 											setLead((p) => ({ ...p, name: e.target.value }))
 										}
-										placeholder="Name — e.g. DHO Kasese"
-										className="h-8 text-xs"
+										autoComplete="off"
+										placeholder="e.g. DHO Kasese"
 									/>
+								</Field>
+								<Field htmlFor="risk-team-lead-phone" label="RRT lead phone" optional>
 									<Input
-										id="risk-team-lead-phone"
 										type="tel"
 										inputMode="tel"
+										// Someone else's number: the browser must not offer
+										// the signed-in user's own phone here.
+										autoComplete="off"
 										value={lead.phone}
 										onChange={(e) =>
 											setLead((p) => ({ ...p, phone: e.target.value }))
 										}
-										placeholder="Phone — e.g. 0772 123 456"
-										className="h-8 text-xs"
+										placeholder="e.g. 0772 123 456"
+										className="tabular-nums"
 									/>
-								</div>
+								</Field>
 							</div>
 
-							<div className="space-y-2">
-								{/* Not a <Label>: it names the group, and each input
-								    carries its own aria-label — a label element bound to
-								    nothing is worse for a screen reader than none. */}
-								<p className="text-xs font-medium leading-none">RRT members</p>
+							<FieldGroup
+								legend="RRT members"
+								optional
+								hint="One row per person. Blank rows are dropped when the assessment is saved."
+							>
 								<div className="space-y-2">
+									{/* Column captions for sighted users; each input carries
+									    its own aria-label, so these are hidden from AT. */}
+									<div
+										aria-hidden
+										className="flex gap-2 text-xs font-medium text-muted-foreground"
+									>
+										<span className="min-w-0 flex-1">Name</span>
+										<span className="w-28 shrink-0 sm:w-40">Phone</span>
+										<span className="w-10 shrink-0" />
+									</div>
 									{members.map((member, index) => (
 										<div key={member.id} className="flex items-center gap-2">
 											<Input
@@ -527,20 +561,21 @@ export function RiskAssessmentDialog({
 												onChange={(e) =>
 													setMember(member.id, { name: e.target.value })
 												}
-												placeholder="Name — e.g. surveillance focal person"
+												autoComplete="off"
+												placeholder="e.g. surveillance focal person"
 												aria-label={`Member ${index + 1} name`}
-												className="h-8 min-w-0 flex-1 text-xs"
+												className="min-w-0 flex-1"
 											/>
 											<Input
 												type="tel"
 												inputMode="tel"
+												autoComplete="off"
 												value={member.phone}
 												onChange={(e) =>
 													setMember(member.id, { phone: e.target.value })
 												}
-												placeholder="Phone"
 												aria-label={`Member ${index + 1} phone`}
-												className="h-8 w-28 shrink-0 text-xs sm:w-40"
+												className="w-28 shrink-0 tabular-nums sm:w-40"
 											/>
 											<Button
 												type="button"
@@ -548,205 +583,191 @@ export function RiskAssessmentDialog({
 												size="icon"
 												onClick={() => removeMember(member.id)}
 												aria-label={`Remove member ${index + 1}`}
-												className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+												className="shrink-0 text-muted-foreground hover:text-destructive"
 											>
-												<X />
+												<X aria-hidden />
 											</Button>
 										</div>
 									))}
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={addMember}
+									>
+										<Plus aria-hidden />
+										Add member
+									</Button>
 								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									onClick={addMember}
-									className="h-7 gap-1 text-xs"
-								>
-									<Plus />
-									Add member
-								</Button>
-								<p className="text-[11px] text-muted-foreground">
-									One row per person. Blank rows are dropped when the
-									assessment is saved.
-								</p>
-							</div>
-						</div>
-					</div>
+							</FieldGroup>
+						</FormSection>
 
-					{/* The series so far. An event is re-assessed as it develops, and
-					    the alert's own columns only hold the latest — the reasoning a
-					    re-assessment is about to overwrite is here and nowhere else,
-					    so it belongs in front of the person overwriting it. Renders
-					    nothing on a first assessment. */}
-					<RiskAssessmentHistory
-						alertId={alertId ?? undefined}
-						enabled={open}
-						skipLatest
-						title="Earlier assessments"
-					/>
-
-					{/* The reasoning behind the level, kept with the ASSESSMENT it
-					    explains rather than after the action taken. The form reads as
-					    one thought that way — score the event, say why — and leaves
-					    "what have you done about it?" as the closing question. */}
-					<div className="space-y-1">
-						<Label htmlFor="risk-note" className="text-xs">
-							Assessment notes{" "}
-							<span className="text-muted-foreground">(optional)</span>
-						</Label>
-						<Textarea
-							id="risk-note"
-							value={note}
-							onChange={(e) => setNote(e.target.value)}
-							placeholder="e.g. no vaccine stock in district; border sub-county with daily crossings"
-							className="min-h-[64px] text-xs"
+						{/* The series so far. An event is re-assessed as it develops, and
+						    the alert's own columns only hold the latest — the reasoning a
+						    re-assessment is about to overwrite is here and nowhere else,
+						    so it belongs in front of the person overwriting it. Renders
+						    nothing on a first assessment. */}
+						<RiskAssessmentHistory
+							alertId={alertId ?? undefined}
+							enabled={open}
+							skipLatest
+							title="Earlier assessments"
 						/>
-						<p className="text-[11px] text-muted-foreground">
-							Kept on the signal&apos;s traceability timeline, so a later
-							re-assessment does not erase the original reasoning.
-						</p>
-					</div>
 
-					{/* The last question: what was actually DONE. A risk level with
-					    no action recorded against it is a score nobody acted on, and
-					    the RRT that assessed the event is the team that knows.
+						{/* The reasoning behind the level, kept with the ASSESSMENT it
+						    explains rather than after the action taken. The form reads as
+						    one thought that way — score the event, say why — and leaves
+						    "what have you done about it?" as the closing question. */}
+						<FormSection title="Notes" divided>
+							<Field
+								htmlFor="risk-note"
+								label="Assessment notes"
+								optional
+								hint="Kept on the signal's traceability timeline, so a later re-assessment does not erase the original reasoning."
+							>
+								<Textarea
+									value={note}
+									onChange={(e) => setNote(e.target.value)}
+									placeholder="e.g. no vaccine stock in district; border sub-county with daily crossings"
+									className="min-h-20"
+								/>
+							</Field>
+						</FormSection>
 
-					    TWO LEVELS: one stance (Respond / Monitor / No Investigation),
-					    and under Respond only, any number of sub-actions saying how
-					    the response was mounted — a team can sample, evacuate and bury
-					    from the same event, so those are checkboxes, not alternatives.
+						{/* The last question: what was actually DONE. A risk level with
+						    no action recorded against it is a score nobody acted on, and
+						    the RRT that assessed the event is the team that knows.
 
-					    Stored in its own column, NOT alerts.response_actions — that
-					    one is desk verification's record, and writing it from here
-					    would let an assessment silently overwrite the desk. */}
-					<div className="space-y-2 rounded-md border border-gray-200 p-3">
-						<div className="flex items-start justify-between gap-2">
-							<div>
-								<p className="text-xs font-medium leading-none">
-									What action have you taken?{" "}
-									<span className="font-normal text-muted-foreground">
-										(optional)
-									</span>
-								</p>
-								<p className="mt-1 text-[11px] text-muted-foreground">
-									Leave blank if nothing has been done yet; that is a real
-									state, and guessing one would be worse.
-								</p>
-							</div>
-							{/* A radio group cannot be un-picked, and this question is
-							    optional — without this, a mis-click is permanent. */}
-							{stance && (
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="h-6 shrink-0 px-2 text-[11px]"
-									onClick={() => chooseStance("")}
+						    TWO LEVELS: one stance (Respond / Monitor / No Investigation),
+						    and under Respond only, any number of sub-actions saying how
+						    the response was mounted — a team can sample, evacuate and bury
+						    from the same event, so those are checkboxes, not alternatives.
+
+						    Stored in its own column, NOT alerts.response_actions — that
+						    one is desk verification's record, and writing it from here
+						    would let an assessment silently overwrite the desk. */}
+						<FormSection title="Action taken" divided>
+							<FieldGroup
+								legend={<span id={stanceLegendId}>What action have you taken?</span>}
+								optional
+								hint="Leave blank if nothing has been done yet; that is a real state, and guessing one would be worse."
+								legendAside={
+									// A radio group cannot be un-picked, and this question is
+									// optional — without this, a mis-click is permanent.
+									stance ? (
+										<button
+											type="button"
+											onClick={() => chooseStance("")}
+											className="rounded-sm text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										>
+											Clear answer
+										</button>
+									) : undefined
+								}
+							>
+								<RadioGroup
+									value={stance}
+									onValueChange={chooseStance}
+									aria-labelledby={stanceLegendId}
+									className="grid gap-1"
 								>
-									Clear
-								</Button>
-							)}
-						</div>
-
-						<RadioGroup
-							value={stance}
-							onValueChange={chooseStance}
-							className="grid gap-1.5"
-						>
-							{RISK_ACTION_PRIMARY_OPTIONS.map((option) => (
-								<div key={option}>
-									<label className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 hover:bg-gray-50">
-										<RadioGroupItem value={option} className="mt-0.5" />
-										<span className="min-w-0">
-											<span className="block text-xs font-medium leading-none">
-												{option}
-											</span>
-											<span className="mt-0.5 block text-[11px] text-muted-foreground">
-												{RISK_ACTION_HINTS[option]}
-											</span>
-										</span>
-									</label>
-
-									{/* Nested under Respond, and only there: each of these
-									    IS a response, so recording one without Respond
-									    would read as an event nobody responded to. */}
-									{option === RISK_ACTION_RESPOND && responding && (
-										<div className="ml-6 mt-1 space-y-1.5 border-l-2 border-gray-200 pl-3">
-											<p className="text-[11px] font-medium text-muted-foreground">
-												What did the response involve?{" "}
-												<span className="font-normal">
-													(optional — tick any that apply)
+									{RISK_ACTION_PRIMARY_OPTIONS.map((option) => (
+										<div key={option}>
+											<label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/60">
+												<RadioGroupItem value={option} className="mt-0.5" />
+												<span className="min-w-0">
+													<span className="block text-sm font-medium leading-snug">
+														{option}
+													</span>
+													<span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+														{RISK_ACTION_HINTS[option]}
+													</span>
 												</span>
-											</p>
-											<div className="grid gap-1.5 sm:grid-cols-2">
-												{RISK_ACTION_RESPONSE_OPTIONS.map((sub) => (
-													<label
-														key={sub}
-														className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 hover:bg-gray-50"
-													>
-														<Checkbox
-															checked={subActions.includes(sub)}
-															onCheckedChange={(checked) =>
-																toggleSubAction(sub, checked === true)
-															}
-															className="mt-0.5"
-														/>
-														<span className="min-w-0">
-															<span className="block text-xs font-medium leading-none">
-																{sub}
-															</span>
-															<span className="mt-0.5 block text-[11px] text-muted-foreground">
-																{RISK_ACTION_HINTS[sub]}
-															</span>
-														</span>
-													</label>
-												))}
-											</div>
+											</label>
+
+											{/* Nested under Respond, and only there: each of these
+											    IS a response, so recording one without Respond
+											    would read as an event nobody responded to. */}
+											{option === RISK_ACTION_RESPOND && responding && (
+												<FieldGroup
+													legend="What did the response involve?"
+													optional
+													hint="Tick any that apply."
+													className="mb-1 ml-[1.1rem] mt-1 border-l-2 border-border pl-4"
+												>
+													<div className="grid gap-1 sm:grid-cols-2">
+														{RISK_ACTION_RESPONSE_OPTIONS.map((sub) => (
+															<label
+																key={sub}
+																className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/60"
+															>
+																<Checkbox
+																	checked={subActions.includes(sub)}
+																	onCheckedChange={(checked) =>
+																		toggleSubAction(sub, checked === true)
+																	}
+																	className="mt-0.5"
+																/>
+																<span className="min-w-0">
+																	<span className="block text-sm font-medium leading-snug">
+																		{sub}
+																	</span>
+																	<span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+																		{RISK_ACTION_HINTS[sub]}
+																	</span>
+																</span>
+															</label>
+														))}
+													</div>
+												</FieldGroup>
+											)}
 										</div>
+									))}
+								</RadioGroup>
+							</FieldGroup>
+
+							{/* Only asked when it applies — the destination is meaningless
+							    for any other action, and a picker that is always on screen
+							    invites filling it in when nobody was evacuated. Required: the
+							    message below states it until a facility is chosen. */}
+							{needsFacility && (
+								<div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+									<FacilityPicker
+										label="Evacuated to"
+										required
+										aria-invalid={blockedOnFacility || undefined}
+										value={evacFacility}
+										onChange={(name, uid) => {
+											setEvacFacility(name);
+											setEvacFacilityUid(uid);
+										}}
+										defaultDistrict={current?.alertCaseDistrict ?? undefined}
+										placeholder="Search the facility the patient was taken to…"
+									/>
+									{blockedOnFacility && (
+										<FieldMessage>
+											Required: select the destination facility to record the
+											evacuation.
+										</FieldMessage>
 									)}
 								</div>
-							))}
-						</RadioGroup>
-
-						{/* Only asked when it applies — the destination is meaningless
-						    for any other action, and a picker that is always on screen
-						    invites filling it in when nobody was evacuated. */}
-						{needsFacility && (
-							<div className="space-y-2 rounded-md border border-uganda-red/30 bg-uganda-red/5 p-2.5">
-								<FacilityPicker
-									label="Evacuated to *"
-									value={evacFacility}
-									onChange={(name, uid) => {
-										setEvacFacility(name);
-										setEvacFacilityUid(uid);
-									}}
-									defaultDistrict={current?.alertCaseDistrict ?? undefined}
-									placeholder="Search the facility the patient was taken to…"
-								/>
-								{blockedOnFacility && (
-									<p className="text-[11px] font-medium text-destructive">
-										Select the destination facility to record the
-										evacuation.
-									</p>
-								)}
-							</div>
-						)}
+							)}
+						</FormSection>
 					</div>
-				</div>
+				</DialogBody>
 
-				<div className="flex justify-end gap-2">
-					<Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+				<FormFooter status={footerStatus}>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						Cancel
 					</Button>
 					<Button
-						size="sm"
 						onClick={submit}
 						disabled={!complete || saving || blockedOnFacility}
 					>
-						{saving && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+						{saving && <Loader2 aria-hidden className="animate-spin" />}
 						{reassessing ? "Update assessment" : "Record assessment"}
 					</Button>
-				</div>
+				</FormFooter>
 			</DialogContent>
 		</Dialog>
 	);

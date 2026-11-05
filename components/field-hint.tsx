@@ -26,7 +26,7 @@ export function FieldHint({ text }: { text: string }) {
 					<button
 						type="button"
 						aria-label={text}
-						className="text-gray-400 transition-colors hover:text-uganda-red focus-visible:text-uganda-red focus-visible:outline-none"
+						className="text-muted-foreground transition-colors hover:text-uganda-red focus-visible:text-uganda-red focus-visible:outline-none"
 					>
 						<InfoIcon className="h-3.5 w-3.5" />
 					</button>

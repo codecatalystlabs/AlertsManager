@@ -2,8 +2,9 @@ import React, { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, CloudDownload } from "lucide-react";
 import { ExcelIcon, CsvIcon } from "@/components/ui/file-type-icons";
+import { ExportMenu } from "@/components/ui/export-menu";
+import { PageHeader } from "@/components/ui/page-header";
 import { EIDSR_ALERTS_CONFIG } from "@/constants/eidsr-alerts";
-import { LAYOUT } from "@/constants/layout";
 import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
 import { can, PERM } from "@/lib/access";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -33,10 +34,10 @@ export const EidsrAlertsHeader = memo<EidsrAlertsHeaderProps>(
 	}) => {
 		const canSync = can(useCurrentUser(), PERM.eidsrSync);
 		return (
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-				<div>
-					<h1 className={LAYOUT.pageTitle}>{EIDSR_ALERTS_CONFIG.PAGE_TITLE}</h1>
-					<p className={LAYOUT.pageSubtitle}>
+			<PageHeader
+				title={EIDSR_ALERTS_CONFIG.PAGE_TITLE}
+				description={
+					<>
 						{EIDSR_ALERTS_CONFIG.PAGE_DESCRIPTION}
 						{lastSyncedAt && (
 							// Whether it is worth syncing now is the first thing to
@@ -48,56 +49,51 @@ export const EidsrAlertsHeader = memo<EidsrAlertsHeaderProps>(
 								· Last synced {formatTimeAgo(lastSyncedAt)}
 							</span>
 						)}
-					</p>
-				</div>
-				<div className="flex flex-wrap gap-1.5 justify-end">
-					<Button
-						onClick={onRefresh}
-						variant="outline"
-						size="sm"
-						className="gap-1.5 h-8"
-						disabled={isRefreshing || isSyncing}
-					>
-						<RefreshCw
-							className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-						/>
-						{isRefreshing ? "Refreshing..." : "Refresh list"}
-					</Button>
-					<Button
-						onClick={onExportCsv}
-						variant="outline"
-						size="sm"
-						className="gap-1.5 h-8"
-						disabled={isExporting}
-					>
-						<CsvIcon className="h-4 w-4" />
-						{isExporting ? "Exporting…" : "Download CSV"}
-					</Button>
-					<Button
-						onClick={onExportExcel}
-						variant="ghost"
-						size="sm"
-						className="gap-1.5 h-8 text-muted-foreground hover:text-foreground"
-						disabled={isExporting}
-					>
-						<ExcelIcon className="h-4 w-4" />
-						{isExporting ? "Exporting…" : "Download Excel"}
-					</Button>
-					{canSync && (
+					</>
+				}
+				actions={
+					<>
 						<Button
-							onClick={onSyncFromRemote}
+							onClick={onRefresh}
+							variant="outline"
 							size="sm"
-							className="bg-uganda-red hover:bg-uganda-red/90 gap-1.5 h-8"
-							disabled={isSyncing || isRefreshing}
+							className="h-8 gap-1.5"
+							disabled={isRefreshing || isSyncing}
 						>
-							<CloudDownload
-								className={`h-4 w-4 ${isSyncing ? "animate-pulse" : ""}`}
-							/>
-							{isSyncing ? "Updating…" : "Update 6767 Messages"}
+							<RefreshCw className={isRefreshing ? "animate-spin" : ""} />
+							{isRefreshing ? "Refreshing…" : "Refresh"}
 						</Button>
-					)}
-				</div>
-			</div>
+						<ExportMenu
+							busyKey={isExporting ? "any" : null}
+							items={[
+								{
+									key: "csv",
+									label: "CSV",
+									icon: <CsvIcon className="h-4 w-4" />,
+									onSelect: onExportCsv,
+								},
+								{
+									key: "excel",
+									label: "Excel",
+									icon: <ExcelIcon className="h-4 w-4" />,
+									onSelect: onExportExcel,
+								},
+							]}
+						/>
+						{canSync && (
+							<Button
+								onClick={onSyncFromRemote}
+								size="sm"
+								className="h-8 gap-1.5"
+								disabled={isSyncing || isRefreshing}
+							>
+								<CloudDownload className={isSyncing ? "animate-pulse" : ""} />
+								{isSyncing ? "Updating…" : "Update 6767 Messages"}
+							</Button>
+						)}
+					</>
+				}
+			/>
 		);
 	}
 );

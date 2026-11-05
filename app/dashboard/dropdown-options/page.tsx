@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/page-header";
 import { useCallback, useMemo, useState } from "react";
 import {
 	AlertCircle,
@@ -18,11 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FormFooter, RequiredLegend } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -125,17 +128,11 @@ export default function DropdownOptionsPage() {
 	const [tab, setTab] = useState<OptionsTab>(LOOKUP_SOURCE_OF_ALERT);
 
 	return (
-		<div className="container mx-auto p-4">
-			<div className="mb-4">
-				<h1 className="text-xl font-bold text-gray-900 mb-1">
-					Dropdown Options
-				</h1>
-				<p className="text-sm text-gray-600">
-					Manage the option lists used by every signal form, filter and
-					export — including the public report page. Changes take effect
-					immediately; no redeploy needed.
-				</p>
-			</div>
+		<div className="space-y-2.5">
+			<PageHeader
+				title="Dropdown Options"
+				description="Manage the option lists used by every signal form, filter and export — including the public report page. Changes take effect immediately; no redeploy needed."
+			/>
 
 			<Tabs
 				value={tab}
@@ -151,13 +148,13 @@ export default function DropdownOptionsPage() {
 					<TabsTrigger value={TAB_EBS_SIGNALS}>EBS Signals</TabsTrigger>
 				</TabsList>
 
-				<TabsContent value={LOOKUP_SOURCE_OF_ALERT} className="mt-4">
+				<TabsContent value={LOOKUP_SOURCE_OF_ALERT} className="mt-2.5">
 					<OptionListCard kind={LOOKUP_SOURCE_OF_ALERT} />
 				</TabsContent>
-				<TabsContent value={LOOKUP_CHANNEL_OF_REPORTING} className="mt-4">
+				<TabsContent value={LOOKUP_CHANNEL_OF_REPORTING} className="mt-2.5">
 					<OptionListCard kind={LOOKUP_CHANNEL_OF_REPORTING} />
 				</TabsContent>
-				<TabsContent value={TAB_EBS_SIGNALS} className="mt-4">
+				<TabsContent value={TAB_EBS_SIGNALS} className="mt-2.5">
 					<EbsSignalsCard />
 				</TabsContent>
 			</Tabs>
@@ -336,7 +333,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 	return (
 		<>
 			<Card>
-				<CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+				<CardHeader className="flex flex-col gap-2 space-y-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 					<div>
 						<CardTitle className="text-base flex items-center gap-2">
 							<ListTree className="h-4 w-4 text-muted-foreground" />
@@ -350,11 +347,8 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							{options.length - activeCount} retired
 						</p>
 					</div>
-					<Button
-						className="bg-uganda-red hover:bg-uganda-red/90 shrink-0"
-						onClick={openCreate}
-					>
-						<Plus className="w-4 h-4 mr-2" />
+					<Button className="shrink-0" onClick={openCreate}>
+						<Plus aria-hidden />
 						Add option
 					</Button>
 				</CardHeader>
@@ -401,7 +395,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 										<TableRow
 											key={option.id}
 											className={
-												option.active ? undefined : "opacity-60"
+												option.active ? undefined : "opacity-75"
 											}
 										>
 											<TableCell>
@@ -500,9 +494,8 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 														</span>
 													</Button>
 													<Button
-														variant="ghost"
+														variant="ghost-destructive"
 														size="sm"
-														className="text-destructive hover:text-destructive"
 														onClick={() => setDeleting(option)}
 														disabled={busyId !== null}
 													>
@@ -528,7 +521,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 					if (!saving) setDialogOpen(open);
 				}}
 			>
-				<DialogContent className="sm:max-w-2xl">
+				<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-2xl">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? `Edit ${label} option` : `Add ${label} option`}
@@ -539,20 +532,26 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 						</DialogDescription>
 					</DialogHeader>
 
-					<div className="space-y-4">
-						{formError && (
-							<Alert variant="destructive">
-								<AlertCircle className="h-4 w-4" />
-								<AlertDescription>{formError}</AlertDescription>
-							</Alert>
-						)}
+					<DialogBody className="space-y-5">
+						<RequiredLegend />
 
-						<div className="space-y-1">
-							<Label htmlFor="option-name">
-								Name <span className="text-uganda-red">*</span>
-							</Label>
+						<Field
+							label="Name"
+							htmlFor="option-name"
+							required
+							hint={
+								editing ? (
+									<>
+										Renaming does not rewrite the{" "}
+										{editing.usageCount.toLocaleString()} signal(s) that
+										already store &quot;{editing.name}&quot;. The old name is
+										kept as a legacy spelling instead, so they keep resolving
+										to the new label.
+									</>
+								) : undefined
+							}
+						>
 							<Input
-								id="option-name"
 								value={form.name}
 								onChange={(e) =>
 									setForm({ ...form, name: e.target.value })
@@ -564,58 +563,57 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 								}
 								disabled={saving}
 							/>
-							{editing && (
-								<p className="text-xs text-muted-foreground">
-									Renaming does not rewrite the{" "}
-									{editing.usageCount.toLocaleString()} signal(s) that
-									already store &quot;{editing.name}&quot; — the old
-									name is kept as a legacy spelling instead, so they
-									keep resolving to the new label.
-								</p>
-							)}
-						</div>
+						</Field>
 
-						<div className="space-y-1">
-							<Label htmlFor="option-aliases">
-								Also matches (comma separated)
-							</Label>
+						<Field
+							label="Also matches"
+							htmlFor="option-aliases"
+							optional
+							hint={
+								<>
+									Separate spellings with commas. These are older spellings
+									stored on existing signals: hidden from the picker, but they
+									still display, export and filter under this option&apos;s
+									name.
+								</>
+							}
+						>
 							<Input
-								id="option-aliases"
 								value={form.aliases}
 								onChange={(e) =>
 									setForm({ ...form, aliases: e.target.value })
 								}
-								placeholder="Community Member, Mass gathering"
+								placeholder="e.g. Community Member, Mass gathering"
 								disabled={saving}
 							/>
-							<p className="text-xs text-muted-foreground">
-								Older spellings stored on existing signals. They are
-								hidden from the picker but still display, export and
-								filter under this option&apos;s name.
-							</p>
-						</div>
+						</Field>
 
-						<div className="space-y-1">
-							<Label htmlFor="option-order">Order</Label>
+						<Field
+							label="Order"
+							htmlFor="option-order"
+							optional
+							hint="Lower numbers appear first in the dropdown. Leave blank to add at the end."
+						>
 							<Input
-								id="option-order"
 								type="number"
+								inputMode="numeric"
 								value={form.sortOrder}
 								onChange={(e) =>
 									setForm({ ...form, sortOrder: e.target.value })
 								}
-								placeholder="Leave blank to add at the end"
+								placeholder="End of the list"
 								disabled={saving}
+								className="sm:max-w-40"
 							/>
-							<p className="text-xs text-muted-foreground">
-								Lower numbers appear first in the dropdown.
-							</p>
-						</div>
+						</Field>
 
-						<div className="flex items-center justify-between rounded-md border p-3">
-							<div>
+						<div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+							<div className="min-w-0 space-y-1">
 								<Label htmlFor="option-active">Show in pickers</Label>
-								<p className="text-xs text-muted-foreground">
+								<p
+									id="option-active-hint"
+									className="text-xs leading-snug text-muted-foreground text-pretty"
+								>
 									Turn off to retire the option: hidden from every
 									dropdown, still resolved on the signals that
 									already record it.
@@ -623,6 +621,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							</div>
 							<Switch
 								id="option-active"
+								aria-describedby="option-active-hint"
 								checked={form.active}
 								onCheckedChange={(checked) =>
 									setForm({ ...form, active: checked })
@@ -630,8 +629,16 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 								disabled={saving}
 							/>
 						</div>
+					</DialogBody>
 
-						<div className="flex justify-end gap-2">
+					<div className="space-y-3">
+						{formError && (
+							<Alert variant="destructive">
+								<AlertCircle aria-hidden className="h-4 w-4" />
+								<AlertDescription>{formError}</AlertDescription>
+							</Alert>
+						)}
+						<FormFooter>
 							<Button
 								variant="outline"
 								onClick={() => setDialogOpen(false)}
@@ -639,14 +646,10 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							>
 								Cancel
 							</Button>
-							<Button
-								className="bg-uganda-red hover:bg-uganda-red/90"
-								onClick={handleSave}
-								disabled={saving}
-							>
+							<Button onClick={handleSave} disabled={saving}>
 								{saving ? (
 									<>
-										<Loader2 className="w-4 h-4 mr-2 animate-spin" />
+										<Loader2 aria-hidden className="animate-spin" />
 										Saving…
 									</>
 								) : editing ? (
@@ -655,7 +658,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 									"Add option"
 								)}
 							</Button>
-						</div>
+						</FormFooter>
 					</div>
 				</DialogContent>
 			</Dialog>
@@ -881,7 +884,7 @@ function EbsSignalsCard() {
 	return (
 		<>
 			<Card>
-				<CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+				<CardHeader className="flex flex-col gap-2 space-y-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 					<div>
 						<CardTitle className="text-base flex items-center gap-2">
 							<ListTree className="h-4 w-4 text-muted-foreground" />
@@ -897,11 +900,8 @@ function EbsSignalsCard() {
 							{signals.length - activeCount} retired
 						</p>
 					</div>
-					<Button
-						className="bg-uganda-red hover:bg-uganda-red/90 shrink-0"
-						onClick={openCreate}
-					>
-						<Plus className="w-4 h-4 mr-2" />
+					<Button className="shrink-0" onClick={openCreate}>
+						<Plus aria-hidden />
 						Add signal
 					</Button>
 				</CardHeader>
@@ -945,7 +945,7 @@ function EbsSignalsCard() {
 										<TableRow
 											key={signal.id}
 											className={
-												signal.active ? undefined : "opacity-60"
+												signal.active ? undefined : "opacity-75"
 											}
 										>
 											<TableCell>
@@ -1048,9 +1048,8 @@ function EbsSignalsCard() {
 														</span>
 													</Button>
 													<Button
-														variant="ghost"
+														variant="ghost-destructive"
 														size="sm"
-														className="text-destructive hover:text-destructive"
 														onClick={() => setDeleting(signal)}
 														disabled={busyId !== null}
 													>
@@ -1076,133 +1075,161 @@ function EbsSignalsCard() {
 					if (!saving) setDialogOpen(open);
 				}}
 			>
-				<DialogContent className="sm:max-w-2xl">
+				<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-2xl">
 					<DialogHeader>
 						<DialogTitle>
 							{editing ? `Edit signal ${editing.code}` : "Add EBS signal"}
 						</DialogTitle>
 						<DialogDescription>
-							The signal list is a guide, not a closed set — a report
+							The signal list is a guide, not a closed set: a report
 							matching nothing on it is still a valid report.
 						</DialogDescription>
 					</DialogHeader>
 
-					<div className="space-y-4">
-						{formError && (
-							<Alert variant="destructive">
-								<AlertCircle className="h-4 w-4" />
-								<AlertDescription>{formError}</AlertDescription>
-							</Alert>
-						)}
+					<DialogBody className="space-y-5">
+						<RequiredLegend />
 
-						<div className="grid grid-cols-3 gap-3">
-							<div className="space-y-1">
-								<Label htmlFor="signal-code">
-									Code <span className="text-uganda-red">*</span>
-								</Label>
-								<Input
-									id="signal-code"
-									value={form.code}
-									onChange={(e) =>
-										setForm({ ...form, code: e.target.value })
-									}
-									placeholder="CH12"
-									className="font-mono"
-									disabled={
-										saving || (editing !== null && editing.usageCount > 0)
-									}
-								/>
-							</div>
-							<div className="col-span-2 space-y-1">
-								<Label htmlFor="signal-setting">Where it is detected</Label>
-								<Select
-									value={form.setting}
-									onValueChange={(value) =>
-										setForm({ ...form, setting: value as SignalSetting })
-									}
-									disabled={saving}
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+							<Field
+								label="Code"
+								htmlFor="signal-code"
+								required
+							>
+								{(control) => (
+									<Input
+										{...control}
+										aria-describedby={
+											[
+												control["aria-describedby"],
+												editing && editing.usageCount > 0
+													? "signal-code-locked"
+													: undefined,
+											]
+												.filter(Boolean)
+												.join(" ") || undefined
+										}
+										value={form.code}
+										onChange={(e) =>
+											setForm({ ...form, code: e.target.value })
+										}
+										placeholder="e.g. CH12"
+										autoCapitalize="characters"
+										autoCorrect="off"
+										spellCheck={false}
+										className="font-mono"
+										disabled={
+											saving || (editing !== null && editing.usageCount > 0)
+										}
+									/>
+								)}
+							</Field>
+							{/* Sits under the code on phones; below the whole row from
+							    sm up (order-last), so the code column stays narrow. */}
+							{editing && editing.usageCount > 0 && (
+								<p
+									id="signal-code-locked"
+									className="-mt-2 text-xs leading-snug text-muted-foreground text-pretty sm:order-last sm:col-span-3"
 								>
-									<SelectTrigger id="signal-setting">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="community">
-											{SIGNAL_SETTING_LABEL.community}
-										</SelectItem>
-										<SelectItem value="facility">
-											{SIGNAL_SETTING_LABEL.facility}
-										</SelectItem>
-									</SelectContent>
-								</Select>
-							</div>
+									The code is locked: {editing.usageCount.toLocaleString()}{" "}
+									signal(s) already record {editing.code}, and changing it
+									would leave them pointing at a definition that no longer
+									exists. Retire this signal and add the new code instead.
+									The definition below can still be edited.
+								</p>
+							)}
+							<Field
+								label="Where it is detected"
+								htmlFor="signal-setting"
+								className="sm:col-span-2"
+							>
+								{(control) => (
+									<Select
+										value={form.setting}
+										onValueChange={(value) =>
+											setForm({ ...form, setting: value as SignalSetting })
+										}
+										disabled={saving}
+									>
+										<SelectTrigger {...control}>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="community">
+												{SIGNAL_SETTING_LABEL.community}
+											</SelectItem>
+											<SelectItem value="facility">
+												{SIGNAL_SETTING_LABEL.facility}
+											</SelectItem>
+										</SelectContent>
+									</Select>
+								)}
+							</Field>
 						</div>
 
-						{editing && editing.usageCount > 0 && (
-							<p className="-mt-2 text-xs text-muted-foreground">
-								The code is locked: {editing.usageCount.toLocaleString()}{" "}
-								signal(s) already record {editing.code}, and changing it
-								would leave them pointing at a definition that no longer
-								exists. Retire this signal and add the new code instead —
-								the definition below can still be edited.
-							</p>
-						)}
-
-						<div className="space-y-1">
-							<Label htmlFor="signal-label">
-								Definition <span className="text-uganda-red">*</span>
-							</Label>
+						<Field
+							label="Definition"
+							htmlFor="signal-label"
+							required
+							hint={
+								<>
+									Worded as the detector would recognise it, not as a
+									diagnosis. The annex (
+									{form.setting === "facility" ? "I" : "II"}) follows from
+									where it is detected.
+								</>
+							}
+						>
 							<Textarea
-								id="signal-label"
 								value={form.label}
 								onChange={(e) =>
 									setForm({ ...form, label: e.target.value })
 								}
-								placeholder="Two or more persons with similar signs and symptoms in the same location"
+								placeholder="e.g. Two or more persons with similar signs and symptoms in the same location"
 								rows={3}
 								disabled={saving}
 							/>
-							<p className="text-xs text-muted-foreground">
-								Worded as the detector would recognise it, not as a
-								diagnosis. The annex (
-								{form.setting === "facility" ? "I" : "II"}) follows from
-								where it is detected.
-							</p>
-						</div>
+						</Field>
 
-						<div className="grid grid-cols-2 gap-3">
-							<div className="space-y-1">
-								<Label htmlFor="signal-domain">Domain</Label>
-								<Select
-									value={form.domain}
-									onValueChange={(value) =>
-										setForm({ ...form, domain: value as SignalDomain })
-									}
-									disabled={saving}
-								>
-									<SelectTrigger id="signal-domain">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="human">
-											{SIGNAL_DOMAIN_LABEL.human}
-										</SelectItem>
-										<SelectItem value="animal">
-											{SIGNAL_DOMAIN_LABEL.animal}
-										</SelectItem>
-										<SelectItem value="environment">
-											{SIGNAL_DOMAIN_LABEL.environment}
-										</SelectItem>
-									</SelectContent>
-								</Select>
-								<p className="text-xs text-muted-foreground">
-									Groups the signal in the triage picker.
-								</p>
-							</div>
-							<div className="space-y-1">
-								<Label htmlFor="signal-order">Order</Label>
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<Field
+								label="Domain"
+								htmlFor="signal-domain"
+								hint="Groups the signal in the triage picker."
+							>
+								{(control) => (
+									<Select
+										value={form.domain}
+										onValueChange={(value) =>
+											setForm({ ...form, domain: value as SignalDomain })
+										}
+										disabled={saving}
+									>
+										<SelectTrigger {...control}>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="human">
+												{SIGNAL_DOMAIN_LABEL.human}
+											</SelectItem>
+											<SelectItem value="animal">
+												{SIGNAL_DOMAIN_LABEL.animal}
+											</SelectItem>
+											<SelectItem value="environment">
+												{SIGNAL_DOMAIN_LABEL.environment}
+											</SelectItem>
+										</SelectContent>
+									</Select>
+								)}
+							</Field>
+							<Field
+								label="Order"
+								htmlFor="signal-order"
+								optional
+								hint="Lower numbers appear first. Leave blank to add at the end."
+							>
 								<Input
-									id="signal-order"
 									type="number"
+									inputMode="numeric"
 									value={form.sortOrder}
 									onChange={(e) =>
 										setForm({ ...form, sortOrder: e.target.value })
@@ -1210,16 +1237,16 @@ function EbsSignalsCard() {
 									placeholder="End of the list"
 									disabled={saving}
 								/>
-								<p className="text-xs text-muted-foreground">
-									Lower numbers appear first.
-								</p>
-							</div>
+							</Field>
 						</div>
 
-						<div className="flex items-center justify-between rounded-md border p-3">
-							<div>
+						<div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+							<div className="min-w-0 space-y-1">
 								<Label htmlFor="signal-active">Offer at triage</Label>
-								<p className="text-xs text-muted-foreground">
+								<p
+									id="signal-active-hint"
+									className="text-xs leading-snug text-muted-foreground text-pretty"
+								>
 									Turn off to retire the signal: no longer selectable,
 									still resolved on the signals already classified under
 									it.
@@ -1227,6 +1254,7 @@ function EbsSignalsCard() {
 							</div>
 							<Switch
 								id="signal-active"
+								aria-describedby="signal-active-hint"
 								checked={form.active}
 								onCheckedChange={(checked) =>
 									setForm({ ...form, active: checked })
@@ -1234,8 +1262,16 @@ function EbsSignalsCard() {
 								disabled={saving}
 							/>
 						</div>
+					</DialogBody>
 
-						<div className="flex justify-end gap-2">
+					<div className="space-y-3">
+						{formError && (
+							<Alert variant="destructive">
+								<AlertCircle aria-hidden className="h-4 w-4" />
+								<AlertDescription>{formError}</AlertDescription>
+							</Alert>
+						)}
+						<FormFooter>
 							<Button
 								variant="outline"
 								onClick={() => setDialogOpen(false)}
@@ -1243,14 +1279,10 @@ function EbsSignalsCard() {
 							>
 								Cancel
 							</Button>
-							<Button
-								className="bg-uganda-red hover:bg-uganda-red/90"
-								onClick={handleSave}
-								disabled={saving}
-							>
+							<Button onClick={handleSave} disabled={saving}>
 								{saving ? (
 									<>
-										<Loader2 className="w-4 h-4 mr-2 animate-spin" />
+										<Loader2 aria-hidden className="animate-spin" />
 										Saving…
 									</>
 								) : editing ? (
@@ -1259,7 +1291,7 @@ function EbsSignalsCard() {
 									"Add signal"
 								)}
 							</Button>
-						</div>
+						</FormFooter>
 					</div>
 				</DialogContent>
 			</Dialog>

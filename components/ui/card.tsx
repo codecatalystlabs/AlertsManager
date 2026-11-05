@@ -17,7 +17,9 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-none border bg-card text-card-foreground shadow-sm",
+      // Same radius family as the buttons and fields inside it (--radius);
+      // square cards around rounded controls read as two systems.
+      "rounded-lg border bg-card text-card-foreground shadow-sm",
       className
     )}
     {...props}
@@ -58,7 +60,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-[11px] leading-tight text-muted-foreground", className)}
+    className={cn("text-xs leading-snug text-muted-foreground text-pretty", className)}
     {...props}
   />
 ))

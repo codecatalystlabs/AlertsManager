@@ -7,10 +7,12 @@ import { Clock, ShieldCheck } from "lucide-react";
  * Tables should use these instead of hand-picking badge classes so the same
  * state never renders in two different colours on two pages.
  */
+// Text in the 800 shades: the bare success/warning tokens on their own 15%
+// tint measured ~2:1 (amber) and ~3:1 (green) — under the 4.5:1 floor.
 export const VERIFIED_BADGE_CLASS =
-	"gap-1 whitespace-nowrap bg-success/15 text-success hover:bg-success/15";
+	"gap-1 whitespace-nowrap bg-success/15 text-emerald-800 hover:bg-success/15";
 export const PENDING_BADGE_CLASS =
-	"gap-1 whitespace-nowrap bg-warning/15 text-warning hover:bg-warning/15";
+	"gap-1 whitespace-nowrap bg-warning/15 text-amber-800 hover:bg-warning/15";
 
 /** Verified / Pending chip for a boolean verification state. */
 export function VerificationBadge({

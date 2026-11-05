@@ -75,7 +75,7 @@ export function SearchableSelect({
 					<span className="truncate">
 						{selected ? selected.label : placeholder}
 					</span>
-					<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+					<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
@@ -130,6 +130,10 @@ interface MultiSelectProps {
 	id?: string;
 	/** Applied to the trigger container. */
 	className?: string;
+	"aria-describedby"?: string;
+	"aria-invalid"?: boolean;
+	"aria-required"?: boolean;
+	"aria-labelledby"?: string;
 }
 
 /**
@@ -146,6 +150,7 @@ export function MultiSelect({
 	disabled,
 	id,
 	className,
+	...aria
 }: MultiSelectProps) {
 	const [open, setOpen] = React.useState(false);
 	const selectedOptions = options.filter((o) => values.includes(o.value));
@@ -167,8 +172,9 @@ export function MultiSelect({
 					aria-expanded={open}
 					tabIndex={disabled ? -1 : 0}
 					aria-disabled={disabled}
+					{...aria}
 					className={cn(
-						"flex min-h-10 w-full cursor-pointer flex-wrap items-center gap-1 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+						"flex min-h-10 w-full cursor-pointer flex-wrap items-center gap-1 rounded-lg border border-input bg-background px-3.5 py-1.5 text-sm shadow-sm ring-offset-background transition-shadow hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-destructive",
 						disabled && "cursor-not-allowed opacity-50",
 						className
 					)}
@@ -199,12 +205,12 @@ export function MultiSelect({
 										toggle(option.value);
 									}}
 								>
-									<X className="h-3 w-3" />
+									<X className="h-3 w-3" aria-hidden />
 								</button>
 							</Badge>
 						))
 					)}
-					<ChevronsUpDown className="ml-auto h-4 w-4 shrink-0 self-start opacity-50" />
+					<ChevronsUpDown className="ml-auto h-4 w-4 shrink-0 self-start text-muted-foreground" aria-hidden />
 				</div>
 			</PopoverTrigger>
 			<PopoverContent

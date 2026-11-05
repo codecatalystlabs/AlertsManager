@@ -811,7 +811,7 @@ function MapBreadcrumb({
 
 			{region && (
 				<>
-					<ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+					<ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 					<button
 						type="button"
 						className={`${crumb} ${district ? link : "font-semibold text-gray-900"}`}
@@ -828,7 +828,7 @@ function MapBreadcrumb({
 
 			{district && (
 				<>
-					<ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+					<ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 					<span
 						className={`${crumb} font-semibold text-gray-900`}
 						title={district.name}
@@ -838,7 +838,7 @@ function MapBreadcrumb({
 				</>
 			)}
 
-			<span className="ml-1 shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+			<span className="ml-1 shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
 				{childLabel}
 			</span>
 		</div>
@@ -888,7 +888,7 @@ function MapLegend({
 			<div className="mb-1 whitespace-nowrap font-semibold text-gray-700">
 				{mode === "count" ? "Signals" : "Change"} · {level}
 			</div>
-			{note && <div className="mb-1 text-[10px] text-gray-500">{note}</div>}
+			{note && <div className="mb-1 text-[10px] text-muted-foreground">{note}</div>}
 			{mode === "count" ? (
 				<div className="space-y-0.5">
 					{bins.map((b, i) => (
@@ -903,7 +903,7 @@ function MapLegend({
 				</div>
 			) : (
 				<div className="space-y-0.5">
-					<div className="mb-0.5 text-[10px] text-gray-500">{changeLabel}</div>
+					<div className="mb-0.5 text-[10px] text-muted-foreground">{changeLabel}</div>
 					{CHANGE_LEGEND.map((b) => (
 						<div key={b.cls} className="flex items-center gap-1.5">
 							<span
