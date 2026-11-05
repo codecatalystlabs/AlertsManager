@@ -187,6 +187,10 @@ export interface Alert {
     confidentialBy?: string | null
     /** Limited to named people of its district (lib/confidential.ts). */
     confidentialPeopleOnly?: boolean
+    /** In a confidential district whose list names the viewer (lib/confidential.ts). */
+    confidentialDistrict?: boolean
+    /** Reply to a save: the saver can no longer open it (lib/confidential.ts). */
+    hiddenAfterSave?: boolean
     /** A locked placeholder: a confidential signal the viewer cannot open. */
     restricted?: boolean
     createdAt?: string

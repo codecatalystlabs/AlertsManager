@@ -312,7 +312,7 @@ export function alertLogToPdfData(alert: AlertLog): AlertPdfData {
 	return {
 		referenceId: alert.id,
 		// Stamps every page CONFIDENTIAL (lib/alert-pdf.ts).
-		isConfidential: alert.isConfidential === true,
+		isConfidential: alert.isConfidential === true || alert.confidentialDistrict === true,
 		submittedAt: parseTimestamp(alert.createdAt),
 		date: alert.date,
 		time: alert.time,

@@ -36,6 +36,11 @@ interface SearchableSelectProps {
 	id?: string;
 	/** Applied to the trigger button. */
 	className?: string;
+	/** Make the popover modal: needed inside a Dialog, whose scroll lock would otherwise stop the list scrolling. */
+	modal?: boolean;
+	/** Wired by a Field (hint / error ids, invalid). */
+	"aria-describedby"?: string;
+	"aria-invalid"?: boolean | "true" | "false";
 }
 
 /**
@@ -52,18 +57,23 @@ export function SearchableSelect({
 	disabled,
 	id,
 	className,
+	modal,
+	"aria-describedby": ariaDescribedBy,
+	"aria-invalid": ariaInvalid,
 }: SearchableSelectProps) {
 	const [open, setOpen] = React.useState(false);
 	const selected = options.find((o) => o.value === value);
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={setOpen} modal={modal}>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"
 					variant="outline"
 					role="combobox"
 					aria-expanded={open}
+					aria-describedby={ariaDescribedBy}
+					aria-invalid={ariaInvalid}
 					id={id}
 					disabled={disabled}
 					className={cn(

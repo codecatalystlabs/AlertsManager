@@ -142,6 +142,18 @@ export interface ApiAlert {
 	 */
 	confidentialPeopleOnly?: boolean;
 	/**
+	 * The signal lies in a confidential DISTRICT whose list names the viewer
+	 * (alertsMIS services/confidential_districts.go): what they open, print or
+	 * download is confidential. Never set on a placeholder.
+	 */
+	confidentialDistrict?: boolean;
+	/**
+	 * On the reply to a create or an edit: the signal lies in a confidential
+	 * district whose list does not name the person who saved it, so they can
+	 * no longer open it.
+	 */
+	hiddenAfterSave?: boolean;
+	/**
 	 * A locked placeholder: a confidential signal outside the viewer's reach.
 	 * It carries only its id, dates, district and pipeline position, keeps its
 	 * place in every count, and cannot be opened.
@@ -383,6 +395,8 @@ export function normalizeAlertFromApi(raw: unknown): ApiAlert {
 		confidentialAt: str(body.confidentialAt ?? body.confidential_at) ?? null,
 		confidentialBy: str(body.confidentialBy ?? body.confidential_by) ?? null,
 		confidentialPeopleOnly: bool(body.confidentialPeopleOnly ?? body.confidential_people_only),
+		confidentialDistrict: bool(body.confidentialDistrict ?? body.confidential_district),
+		hiddenAfterSave: bool(body.hiddenAfterSave ?? body.hidden_after_save),
 		restricted: bool(body.restricted),
 		createdAt: str(body.createdAt ?? body.created_at),
 		updatedAt: str(body.updatedAt ?? body.updated_at),

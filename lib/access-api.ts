@@ -247,6 +247,86 @@ export function fetchAccessAudit(q: { page?: number; limit?: number; table?: "us
 	);
 }
 
+// ── Confidential districts ──────────────────────────────────────────────────
+// alertsMIS services/confidential_districts.go. National accounts holding
+// districts.confidential_manage only.
+
+/** An account on a confidential district's list, or one that could be. */
+export interface DistrictViewer {
+	id: number;
+	name: string;
+	username: string;
+	role: string;
+	scope: Scope;
+	/** "National", "Bugisu + Kotido", "Mbale City". */
+	area: string;
+	/** Can open the district's signals right now (active, area covers it). */
+	eligible: boolean;
+	/** A district account whose role works the district's signals. */
+	doesSignalWork: boolean;
+}
+
+/** A marked district, as GET /confidential-districts returns it. */
+export interface ConfidentialDistrict {
+	id: number;
+	district: string;
+	since: string;
+	by: string;
+	reason: string;
+	/** How many signals the mark covers now. */
+	signals: number;
+	viewers: DistrictViewer[];
+	/** How many on the list can open the signals right now; 0 = nobody can. */
+	eligibleViewers: number;
+	/** The district's own accounts doing its signal work, not on the list. */
+	leftOut: DistrictViewer[];
+}
+
+export interface DistrictCandidates {
+	district: string;
+	signals: number;
+	candidates: DistrictViewer[];
+}
+
+/** One change to a confidential district, newest first. */
+export interface DistrictHistoryEntry {
+	id: number;
+	action: "district_confidential_set" | "district_confidential_access_changed" | "district_confidential_cleared" | string;
+	actor: string;
+	detail: {
+		district?: string;
+		reason?: string;
+		viewers?: string[];
+		added?: string[];
+		removed?: string[];
+		voidedLinks?: number;
+	};
+	timestamp: string;
+}
+
+export async function fetchConfidentialDistricts(): Promise<ConfidentialDistrict[]> {
+	return (await call<{ districts: ConfidentialDistrict[] }>("/confidential-districts")).districts;
+}
+
+export const fetchDistrictCandidates = (district: string) =>
+	call<DistrictCandidates>(`/confidential-districts/candidates${query({ district })}`);
+
+export const markDistrictConfidential = (input: { district: string; reason: string; userIds: number[] }) =>
+	call<ConfidentialDistrict>("/confidential-districts", json("POST", input));
+
+export const setDistrictViewers = (id: number, userIds: number[]) =>
+	call<ConfidentialDistrict>(`/confidential-districts/${id}/viewers`, json("PUT", { userIds }));
+
+export const unmarkDistrictConfidential = (id: number, reason: string) =>
+	call<{ id: number; district: string; confidential: false }>(
+		`/confidential-districts/${id}/unmark`,
+		json("POST", { reason })
+	);
+
+export async function fetchDistrictHistory(id: number): Promise<DistrictHistoryEntry[]> {
+	return (await call<{ history: DistrictHistoryEntry[] }>(`/confidential-districts/${id}/history`)).history;
+}
+
 // ── The caller's own account ────────────────────────────────────────────────
 
 /** Saves the caller's own details and stores the refreshed session. */

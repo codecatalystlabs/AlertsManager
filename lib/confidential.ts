@@ -13,6 +13,12 @@
  * colleague left off the list gets the same placeholder, flagged
  * `confidentialPeopleOnly` so the lock can say why.
  *
+ * A whole DISTRICT can be confidential too (alertsMIS
+ * services/confidential_districts.go): only the accounts on its list open its
+ * signals. Everyone else gets the same placeholder, worded the same — it does
+ * not say the district is marked. A signal a listed viewer opens is flagged
+ * `confidentialDistrict`, so it carries the badge and documents are stamped.
+ *
  * This module only names the two states and the words used for them, so
  * every table, dialog and document says the same thing. Pure: no React.
  */
@@ -27,6 +33,13 @@ export interface ConfidentialFlags {
 	confidential?: boolean | null;
 	/** Limited to named people of its district, not everyone there. */
 	confidentialPeopleOnly?: boolean | null;
+	/** In a confidential district whose list names the viewer. */
+	confidentialDistrict?: boolean | null;
+}
+
+/** In a confidential district the viewer is on the list of. */
+export function isInConfidentialDistrict(row: ConfidentialFlags | null | undefined): boolean {
+	return row?.confidentialDistrict === true;
 }
 
 /** Limited to named people (whether or not the viewer is one of them). */
@@ -41,7 +54,15 @@ export function isRestricted(row: ConfidentialFlags | null | undefined): boolean
 
 /** Confidential, whether or not the viewer can see it whole. */
 export function isConfidentialRow(row: ConfidentialFlags | null | undefined): boolean {
-	return row?.isConfidential === true || row?.restricted === true;
+	return row?.isConfidential === true || row?.restricted === true || row?.confidentialDistrict === true;
+}
+
+/**
+ * Whether what the viewer opens, prints or downloads about this signal is
+ * confidential: confidential on its own, or in a confidential district.
+ */
+export function readsAsConfidential(row: ConfidentialFlags | null | undefined): boolean {
+	return row?.isConfidential === true || row?.confidentialDistrict === true;
 }
 
 /** A source-feed record behind a confidential signal the viewer cannot see. */
@@ -73,8 +94,16 @@ export function restrictedHint(district?: string | null, peopleOnly = false): st
 		: `Confidential signal. Only ${districtAccounts(district)} can open it. It still counts in every total.`;
 }
 
-/** What the badge says to a district account that can see it. */
-export function confidentialHint(district?: string | null, peopleOnly = false): string {
+/**
+ * What the badge says to someone who can see it. `districtWide`: the signal's
+ * district is confidential and the viewer is on its list (a signal also
+ * confidential on its own is worded by its own rule).
+ */
+export function confidentialHint(district?: string | null, peopleOnly = false, districtWide = false): string {
+	if (districtWide) {
+		const where = district?.trim() || "This district";
+		return `Confidential: ${where} is a confidential district. Only the people on its list can open its signals; everyone else sees a locked row.`;
+	}
 	return peopleOnly
 		? "Confidential: only the people chosen can see this signal. Everyone else, in the district and beyond, sees a locked row."
 		: `Confidential: only ${districtAccounts(district)} can see this signal. National and regional accounts see a locked row.`;
@@ -141,3 +170,11 @@ export const CONFIDENTIAL_TEXT_PREFIX = "CONFIDENTIAL — handle in confidence. 
  * own quick export.
  */
 export const CONFIDENTIAL_RESTRICTED_VALUE = "Yes (details restricted)";
+
+/**
+ * What the staff form and the edit dialog say when the signal just saved lies
+ * in a confidential district whose list does not name the person who saved
+ * it (the reply's `hiddenAfterSave`).
+ */
+export const HIDDEN_AFTER_SAVE_TEXT =
+	"This district is confidential. Only people on its list can open this signal, so it now shows to you as a locked row.";

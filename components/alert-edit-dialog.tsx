@@ -52,6 +52,7 @@ import {
 	useSourceOfAlertOptions,
 } from "@/hooks/use-lookup-options";
 import { useToast } from "@/hooks/use-toast";
+import { HIDDEN_AFTER_SAVE_TEXT } from "@/lib/confidential";
 
 /** Fields the edit form requires — unchanged; listed once for the per-field messages. */
 const EDIT_REQUIRED = [
@@ -296,15 +297,19 @@ export function AlertEditDialog({
 				history: formData.history,
 			};
 
-			await AuthService.updateAlert(alert.id as number, alertData);
+			const saved = await AuthService.updateAlert(alert.id as number, alertData);
 
 			setSuccess("Alert updated.");
 
-			
+			// Moved into a confidential district whose list does not name this
+			// account: it is closed to them from now on, and they should know why
+			// the row turns into a lock.
 			toast({
 				title: "Alert updated",
-				description: `${altCode(alert.id)} has been updated.`,
-				duration: 5000,
+				description: saved?.hiddenAfterSave
+					? `${altCode(alert.id)} has been updated. ${HIDDEN_AFTER_SAVE_TEXT}`
+					: `${altCode(alert.id)} has been updated.`,
+				duration: saved?.hiddenAfterSave ? 9000 : 5000,
 			});
 
 			setTimeout(() => {

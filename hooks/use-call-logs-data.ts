@@ -168,6 +168,8 @@ export interface AlertLog {
     confidentialBy?: string | null;
     /** Limited to named people of its district (lib/confidential.ts). */
     confidentialPeopleOnly?: boolean;
+    /** In a confidential district whose list names the viewer (lib/confidential.ts). */
+    confidentialDistrict?: boolean;
     /** A locked placeholder for a confidential signal the viewer cannot open. */
     restricted?: boolean;
     createdAt: string;

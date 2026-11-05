@@ -197,7 +197,7 @@ export function AlertDetailsDialog({
 							alertFrom={alert.alertFrom}
 							arrivedAt={alert.forwardedAt || alert.createdAt}
 						/>
-						{alert.isConfidential && (
+						{(alert.isConfidential || alert.confidentialDistrict) && (
 							<ConfidentialBadge district={alert.alertCaseDistrict} interactive={false} />
 						)}
 						{onToggleConfidential && !alert.isConfidential && (
@@ -243,6 +243,22 @@ export function AlertDetailsDialog({
 					    because "which gate is it at?" frames everything below
 					    it — the fields only mean something once you know
 					    whether they are still being established. */}
+					{/* A confidential district: the viewer is on its list. Said
+					    once, beside the signal's own notice when it has one. */}
+					{alert.confidentialDistrict && (
+						<p
+							role="note"
+							className="flex items-start gap-1.5 rounded-md border border-foreground/15 bg-muted px-2.5 py-2 text-xs text-foreground"
+						>
+							<Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+							<span className="min-w-0">
+								{alert.alertCaseDistrict?.trim() || "This district"} is a confidential district. Only the
+								people on its list can open its signals; everyone else sees a locked row. Anything you
+								print or download from it is stamped confidential.
+							</span>
+						</p>
+					)}
+
 					<StageRail signal={alert} />
 
 					{/* Status and verification */}

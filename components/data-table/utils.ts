@@ -107,10 +107,12 @@ export interface ExportMatrix {
  */
 type ConfidentialState = "locked" | "visible" | null
 function confidentialState(original: unknown): ConfidentialState {
-  const o = original as { restricted?: unknown; confidential?: unknown; isConfidential?: unknown } | null
+  const o = original as {
+    restricted?: unknown; confidential?: unknown; isConfidential?: unknown; confidentialDistrict?: unknown
+  } | null
   if (!o || typeof o !== "object") return null
   if (o.restricted === true || o.confidential === true) return "locked"
-  if (o.isConfidential === true) return "visible"
+  if (o.isConfidential === true || o.confidentialDistrict === true) return "visible"
   return null
 }
 

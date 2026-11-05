@@ -105,6 +105,8 @@ export interface ExportableAlert {
 	// --- Confidential signals (lib/confidential.ts) --------------------------
 	/** Confidential — visible only inside its own district. */
 	isConfidential?: boolean | null;
+	/** In a confidential district whose list names the exporter. */
+	confidentialDistrict?: boolean | null;
 	/** A locked placeholder: the exporter cannot see this signal's details. */
 	restricted?: boolean | null;
 }
@@ -332,7 +334,7 @@ export { CONFIDENTIAL_RESTRICTED_VALUE };
 const CONFIDENTIAL_COLUMN: ExportColumn = {
 	header: "Confidential",
 	getValue: (a) =>
-		a.restricted ? CONFIDENTIAL_RESTRICTED_VALUE : a.isConfidential ? "Yes" : "",
+		a.restricted ? CONFIDENTIAL_RESTRICTED_VALUE : a.isConfidential || a.confidentialDistrict ? "Yes" : "",
 };
 
 /**
@@ -363,7 +365,7 @@ function exportValue(col: ExportColumn, alert: ExportableAlert): string | number
  * Placeholders alone do not count: they carry nothing to protect.
  */
 export function exportHoldsConfidential(alerts: ExportableAlert[]): boolean {
-	return alerts.some((a) => a.isConfidential === true && a.restricted !== true);
+	return alerts.some((a) => (a.isConfidential === true || a.confidentialDistrict === true) && a.restricted !== true);
 }
 
 /**

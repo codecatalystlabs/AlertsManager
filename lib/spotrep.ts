@@ -116,11 +116,13 @@ export interface SpotRepAlert {
 	 * WhatsApp text — is stamped CONFIDENTIAL (lib/confidential.ts).
 	 */
 	isConfidential?: boolean | null;
+	/** In a confidential district: stamped the same way. */
+	confidentialDistrict?: boolean | null;
 }
 
 /** Whether the report is about a confidential signal and must say so. */
 export function spotRepIsConfidential(alert: SpotRepAlert | null | undefined): boolean {
-	return alert?.isConfidential === true;
+	return alert?.isConfidential === true || alert?.confidentialDistrict === true;
 }
 
 /** What the caller supplies that the alert record cannot. */

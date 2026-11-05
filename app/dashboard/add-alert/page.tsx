@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangleIcon, ArrowLeft } from "lucide-react";
@@ -11,12 +13,19 @@ import {
 	AddAlertForm,
 	type AlertPayload,
 } from "@/components/add-alert-form";
+import { HIDDEN_AFTER_SAVE_TEXT } from "@/lib/confidential";
 
 export default function DashboardAddAlertPage() {
 	const router = useRouter();
+	// The signal went into a confidential district whose list does not name
+	// this account: say so, and leave time to read it before moving on.
+	const [hiddenAfterSave, setHiddenAfterSave] = useState(false);
+	const hiddenRef = useRef(false);
 
 	const submitAlert = async (payload: AlertPayload) => {
 		const created = await AuthService.createAlert(payload);
+		hiddenRef.current = created?.hiddenAfterSave === true;
+		setHiddenAfterSave(hiddenRef.current);
 		return created?.id ?? null;
 	};
 
@@ -47,10 +56,19 @@ export default function DashboardAddAlertPage() {
 						audience="staff"
 						submitAlert={submitAlert}
 						successMessage="Alert created successfully! The alert has been added to the system."
+						onSubmitStart={() => setHiddenAfterSave(false)}
+						successExtra={
+							hiddenAfterSave ? (
+								<p className="mt-2 flex items-start gap-1.5 text-sm text-foreground">
+									<Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+									{HIDDEN_AFTER_SAVE_TEXT}
+								</p>
+							) : null
+						}
 						onSuccess={() => {
 							setTimeout(() => {
 								router.push("/dashboard/alerts");
-							}, 2000);
+							}, hiddenRef.current ? 7000 : 2000);
 						}}
 						renderActions={(isSubmitting) => (
 							<div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">

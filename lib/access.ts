@@ -59,6 +59,7 @@ export const PERM = {
 	usersManage: "users.manage",
 	rolesManage: "roles.manage",
 	auditView: "audit.view",
+	districtsConfidentialManage: "districts.confidential_manage",
 } as const;
 
 export type Permission = (typeof PERM)[keyof typeof PERM];
@@ -166,7 +167,10 @@ export const PAGE_ACCESS: readonly PageRule[] = [
 	{ path: "/dashboard/lab-requests", anyOf: [PERM.labsView] },
 	{ path: "/dashboard/map", anyOf: [PERM.mapView] },
 	{ path: "/dashboard/reports", anyOf: [PERM.reportsView] },
-	{ path: "/dashboard/users", anyOf: [PERM.usersView, PERM.rolesManage, PERM.auditView] },
+	{
+		path: "/dashboard/users",
+		anyOf: [PERM.usersView, PERM.rolesManage, PERM.auditView, PERM.districtsConfidentialManage],
+	},
 	{ path: "/dashboard/dropdown-options", anyOf: [PERM.referenceManage] },
 	// Looking a facility up needs nothing; editing needs facilities.manage.
 	{ path: "/dashboard/facilities", anyOf: null },
@@ -321,6 +325,19 @@ export function lockedByPeopleList(
 ): boolean {
 	const own = canonicalDistrict(user?.district);
 	return seesConfidential(user) && own !== "" && own === canonicalDistrict(district);
+}
+
+/**
+ * Whether the account may mark districts confidential and choose who sees
+ * them. Mirrors services.CanManageConfidentialDistricts: a NATIONAL account
+ * holding the permission (the built-in administrator is national). On a
+ * regional or district role the permission grants nothing.
+ */
+export function canManageConfidentialDistricts(user: AccessSubject | null | undefined): boolean {
+	return (
+		can(user, PERM.districtsConfidentialManage) &&
+		(user?.isSuperAdmin === true || user?.scope === "national")
+	);
 }
 
 // ── Actions on a source feed ────────────────────────────────────────────────

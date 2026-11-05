@@ -30,6 +30,7 @@ const {
 	canTakeStep,
 	feedActions,
 	seesConfidential,
+	canManageConfidentialDistricts,
 	canFlagConfidential,
 	lockedByPeopleList,
 } = await import("./access.ts");
@@ -187,6 +188,17 @@ check("a national account covers the country", areaLabel(eoc), "All of Uganda");
 		false
 	);
 	check("a district account with no district sees none", seesConfidential({ ...holder, district: " " }), false);
+}
+
+// ── Confidential districts ────────────────────────────────────────────────
+{
+	const perm = [PERM.districtsConfidentialManage];
+	check("built-in admin manages confidential districts", canManageConfidentialDistricts(admin), true);
+	check("a national account with the permission does", canManageConfidentialDistricts({ permissions: perm, scope: "national" }), true);
+	check("a national account without it does not", canManageConfidentialDistricts(eoc), false);
+	check("the permission on a REOC role grants nothing", canManageConfidentialDistricts({ permissions: perm, scope: "region", region: "Bugisu" }), false);
+	check("the permission on a district role grants nothing", canManageConfidentialDistricts({ permissions: perm, scope: "district", district: "Mbale" }), false);
+	check("the permission opens Users & Access", canOpen({ permissions: perm, scope: "national" }, "/dashboard/users"), true);
 }
 
 console.log(`access.test.ts: ${passed} checks passed`);

@@ -12,6 +12,7 @@ import {
 	type ConfidentialFlags,
 	confidentialHint,
 	isConfidentialRow,
+	isInConfidentialDistrict,
 	isPeopleOnly,
 	isRestricted,
 	restrictedHint,
@@ -48,6 +49,7 @@ export function ConfidentialBadge({
 	district,
 	restricted = false,
 	peopleOnly = false,
+	districtWide = false,
 	interactive = true,
 	className,
 }: {
@@ -55,6 +57,11 @@ export function ConfidentialBadge({
 	restricted?: boolean;
 	/** A signal the viewer CAN open that is limited to chosen people. */
 	peopleOnly?: boolean;
+	/**
+	 * A signal the viewer CAN open because they are on its confidential
+	 * district's list (and it is not confidential on its own).
+	 */
+	districtWide?: boolean;
 	/**
 	 * false where the reason is already spelled out beside it (the details
 	 * dialog's notice): a plain chip, not a focus stop — a dialog focuses its
@@ -66,7 +73,7 @@ export function ConfidentialBadge({
 	const user = useCurrentUser();
 	const hint = restricted
 		? restrictedHint(district, lockedByPeopleList(user, district))
-		: confidentialHint(district, peopleOnly);
+		: confidentialHint(district, peopleOnly, districtWide);
 	if (!interactive) {
 		return (
 			<Badge className={cn(BADGE_CLASS, className)}>
@@ -167,6 +174,7 @@ export function lockRestrictedColumns<T extends ConfidentialFlags>(
 								district={district?.(row)}
 								restricted={isRestricted(row)}
 								peopleOnly={isPeopleOnly(row)}
+								districtWide={isInConfidentialDistrict(row) && row.isConfidential !== true}
 							/>
 						</span>
 					);
