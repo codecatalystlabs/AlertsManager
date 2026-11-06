@@ -4,6 +4,8 @@ import { normalizeSourceOfAlert } from "@/lib/source-of-alert";
 export interface ApiAlert {
 	id?: number;
 	status: string;
+	/** Whether the death was due to trauma; null means not recorded. */
+	isTraumaDeath?: boolean | null;
 	date: string;
 	time: string;
 	callTaker?: string;
@@ -231,6 +233,7 @@ export function normalizeAlertFromApi(raw: unknown): ApiAlert {
 	return {
 		id: num(body.id ?? body.ID),
 		status: str(body.status) ?? "Pending",
+		isTraumaDeath: boolOrNull(body.isTraumaDeath ?? body.is_trauma_death),
 		date: str(body.date) ?? new Date().toISOString(),
 		time: str(body.time) ?? new Date().toISOString(),
 		callTaker: str(body.callTaker ?? body.call_taker),

@@ -20,6 +20,7 @@ export interface AlertPdfData {
 	date: string; // yyyy-mm-dd from the form
 	time: string; // HH:MM from the form
 	status: string;
+	isTraumaDeath?: boolean | null;
 	callTaker?: string;
 	alertReportedBefore?: string;
 	personReporting: string;
@@ -237,6 +238,9 @@ export async function downloadAlertConfirmationPdf(
 		{ label: "Date", value: formatFormDate(data.date) },
 		{ label: "Time", value: dash(data.time) },
 		{ label: "Signal Status", value: dash(data.status) },
+		...(data.status === "Dead"
+			? [{ label: "Trauma Death", value: data.isTraumaDeath == null ? "Not recorded" : data.isTraumaDeath ? "Yes" : "No" }]
+			: []),
 		// Response is assigned at verification, so an intake confirmation has
 		// none — drop the row rather than print an empty one.
 		...(data.response?.trim()

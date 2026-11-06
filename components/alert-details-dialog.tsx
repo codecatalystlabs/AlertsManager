@@ -403,6 +403,12 @@ export function AlertDetailsDialog({
 								label="Patient Sex"
 								value={alert.alertCaseSex}
 							/>
+							{alert.status === "Dead" && (
+								<Field
+									label="Trauma Death"
+									value={alert.isTraumaDeath == null ? "Not recorded" : alert.isTraumaDeath ? "Yes" : "No"}
+								/>
+							)}
 							{/* Minimum dataset item 4. Rendered even when 0,
 							    because "nobody affected any more" is a real
 							    answer — only an absent value shows as blank. */}

@@ -118,4 +118,16 @@ check("sla time present", Boolean(sla.time), true);
 check("sla verificationTime", sla.verificationTime, "2026-07-24T10:00:00Z");
 check("sla caseVerificationDesk", sla.caseVerificationDesk, "Sample Collected");
 
+for (const [name, input, expected] of [
+	["trauma death yes", { isTraumaDeath: true }, true],
+	["trauma death no", { isTraumaDeath: false }, false],
+	["trauma death unanswered", { isTraumaDeath: null }, null],
+	["legacy trauma death", {}, null],
+	["snake-case trauma death yes", { is_trauma_death: 1 }, true],
+	["snake-case trauma death no", { is_trauma_death: 0 }, false],
+] as const) {
+	const [alert] = normalizeAlertsList([{ status: "Dead", ...input }]);
+	check(name, alert.isTraumaDeath, expected);
+}
+
 console.log(`ok — ${passed} assertions passed`);

@@ -66,6 +66,10 @@ function toPdfData(
 		date: values.date || getLocalDateString(),
 		time: values.time || getLocalTimeString(),
 		status: values.status || PUBLIC_DEFAULTS.status,
+		isTraumaDeath:
+			values.status === "Dead" && values.traumaDeath !== ""
+				? values.traumaDeath === "yes"
+				: null,
 		callTaker: values.callTaker || PUBLIC_DEFAULTS.callTaker,
 		alertReportedBefore:
 			values.alertReportedBefore === "yes"

@@ -65,6 +65,7 @@ export interface User {
 export interface Alert {
     id?: number
     status: string
+    isTraumaDeath?: boolean | null
     date: string
     time: string
     callTaker?: string
@@ -846,4 +847,4 @@ export class AuthService {
             return null
         }
     }
-} 
+}

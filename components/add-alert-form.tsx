@@ -139,6 +139,7 @@ export interface AlertFormValues {
   personReporting: string;
   contactNumber: string;
   status: string;
+  traumaDeath: "" | "yes" | "no";
   region: string;
   district: string;
   subcounty: string;
@@ -176,6 +177,7 @@ export function createEmptyAlertFormValues(): AlertFormValues {
     personReporting: "",
     contactNumber: "",
     status: "",
+    traumaDeath: "",
     region: "",
     district: "",
     subcounty: "",
@@ -247,6 +249,10 @@ export function buildAlertPayload(
     village: values.village || "",
     contactNumber: values.contactNumber,
     status,
+    isTraumaDeath:
+      status === "Dead" && values.traumaDeath !== ""
+        ? values.traumaDeath === "yes"
+        : null,
     // Response type, symptoms, lab samples and notes are staff findings
     // recorded on the verification form, not reporter input — a new signal
     // is created with them unset rather than guessed at intake.
@@ -735,29 +741,58 @@ export function AddAlertForm({
   // The person's condition — Alive / Dead / Unknown. It was labelled "Signal
   // Status", which read like a workflow state (pending, verified…).
   const statusField = (
-    <Field
-      htmlFor="status"
-      label={isPublic ? "Is the person alive?" : "Patient status"}
-      required={required("status")}
-      optional={!required("status")}
-      error={errorFor("status")}
-      labelAside={<FieldHint text={FIELD_HINTS.status} />}
-    >
-      {(control) => (
-        <Select value={values.status} onValueChange={(v) => setField("status", v)}>
-          <SelectTrigger {...control} className={SELECT_CLASS}>
-            <SelectValue placeholder="Alive, dead or unknown" />
-          </SelectTrigger>
-          <SelectContent>
-            {statusOptions.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <>
+      <Field
+        htmlFor="status"
+        label={isPublic ? "Is the person alive?" : "Patient status"}
+        required={required("status")}
+        optional={!required("status")}
+        error={errorFor("status")}
+        labelAside={<FieldHint text={FIELD_HINTS.status} />}
+      >
+        {(control) => (
+          <Select
+            value={values.status}
+            onValueChange={(status) =>
+              setValues((prev) => ({
+                ...prev,
+                status,
+                traumaDeath: status === "Dead" ? prev.traumaDeath : "",
+              }))
+            }
+          >
+            <SelectTrigger {...control} className={SELECT_CLASS}>
+              <SelectValue placeholder="Alive, dead or unknown" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
+      {values.status === "Dead" && (
+        <FieldGroup
+          legend="Was the death due to trauma?"
+          optional
+          hint="Trauma means a physical injury. Leave unanswered if you do not know."
+        >
+          <ChoiceGroup
+            name={`traumaDeath${uid}`}
+            value={values.traumaDeath}
+            onValueChange={(v) => setField("traumaDeath", v as AlertFormValues["traumaDeath"])}
+            onClear={() => setField("traumaDeath", "")}
+            options={[
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" },
+            ]}
+          />
+        </FieldGroup>
       )}
-    </Field>
+    </>
   );
 
   // Staff intake only — EBS triage question 1 is a desk decision, so the public
