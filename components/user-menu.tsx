@@ -38,16 +38,10 @@ export function UserMenu() {
 
 	const handleLogout = async () => {
 		if (isLoggingOut) return;
-		try {
-			setIsLoggingOut(true);
-			await AuthService.logout();
-			window.location.href = "/add-alert";
-		} catch (error) {
-			console.error("Logout error:", error);
-			window.location.href = "/add-alert";
-		} finally {
-			setIsLoggingOut(false);
-		}
+		setIsLoggingOut(true);
+		// A MoH sign-in leaves through the MoH sign-out page (it ends the MoH
+		// session and returns to /login); a password sign-in goes to the form.
+		await AuthService.signOutAndLeave("/add-alert");
 	};
 
 	return (

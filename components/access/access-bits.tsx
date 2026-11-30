@@ -1,10 +1,12 @@
 "use client";
 
-import { Lock, MapPin, TriangleAlert } from "lucide-react";
+import { Link2, Loader2, Lock, MapPin, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SCOPE_LABEL, type Scope } from "@/lib/access";
 import { missingArea } from "@/lib/access-admin";
 import type { ManagedUser, RoleRef } from "@/lib/access-api";
+import type { SsoLink } from "@/lib/auth";
+import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 
 /**
@@ -97,6 +99,47 @@ export function StatusBadge({ active }: { active: boolean }) {
 	) : (
 		<Badge variant="outline" className="border-border bg-muted text-muted-foreground">
 			Inactive
+		</Badge>
+	);
+}
+
+/**
+ * An account's MoH sign-in link: "Linked" (and whether its Keycloak roles are
+ * current), or "Not linked".
+ */
+export function SsoBadge({ sso }: { sso?: SsoLink }) {
+	if (!sso?.linked) {
+		return <span className="whitespace-nowrap text-xs text-muted-foreground">Not linked</span>;
+	}
+	const since = sso.linkedAt ? `Linked ${formatDateTime(sso.linkedAt)}` : "Linked";
+	if (sso.syncStatus === "failed") {
+		return (
+			<Badge
+				variant="outline"
+				className="gap-1 whitespace-nowrap border-warning/40 bg-warning/10 text-warning"
+				title={`${since}. Its roles could not be pushed to Keycloak: ${sso.syncError || "unknown error"}`}
+			>
+				<TriangleAlert aria-hidden className="h-3 w-3" />
+				Linked · sync failed
+			</Badge>
+		);
+	}
+	if (sso.syncStatus === "pending") {
+		return (
+			<Badge variant="outline" className="gap-1 whitespace-nowrap" title={`${since}. Pushing its roles to Keycloak…`}>
+				<Loader2 aria-hidden className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+				Linked · syncing
+			</Badge>
+		);
+	}
+	return (
+		<Badge
+			variant="outline"
+			className="gap-1 whitespace-nowrap border-success/30 bg-success/10 text-success"
+			title={sso.syncedAt ? `${since}. Roles last pushed to Keycloak ${formatDateTime(sso.syncedAt)}.` : since}
+		>
+			<Link2 aria-hidden className="h-3 w-3" />
+			Linked
 		</Badge>
 	);
 }

@@ -80,7 +80,7 @@ export function AccessLogPanel({ actor, groups }: { actor: User | null; groups: 
 						<SelectContent>
 							<SelectItem value="all">All changes</SelectItem>
 							<SelectItem value="users">Accounts</SelectItem>
-							<SelectItem value="roles">Roles</SelectItem>
+							{(actor?.isSuperAdmin || actor?.scope === "national") && <SelectItem value="roles">Roles</SelectItem>}
 						</SelectContent>
 					</Select>
 				</div>

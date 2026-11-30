@@ -159,20 +159,9 @@ export default function PublicAddAlertPage() {
 										variant="inverse"
 										size="sm"
 										className="h-8"
-										onClick={async () => {
-											try {
-												await AuthService.logout();
-												window.location.href =
-													"/add-alert";
-											} catch (error) {
-												console.error(
-													"Logout error:",
-													error
-												);
-												window.location.href =
-													"/add-alert";
-											}
-										}}
+										onClick={() =>
+											AuthService.signOutAndLeave("/add-alert")
+										}
 									>
 										<LogIn className="w-4 h-4 rotate-180" />
 										Logout

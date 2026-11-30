@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Lock, X } from "lucide-react";
+import { Link2Off, Loader2, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -34,7 +34,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useDistrictOptions } from "@/hooks/use-district-options";
 import { useRegionOptions } from "@/hooks/use-region-options";
 import { SCOPE_LABEL } from "@/lib/access";
-import { canAssignRole, canonicalArea, matchAreaOption } from "@/lib/access-admin";
+import { canGiveRole, canonicalArea, matchAreaOption } from "@/lib/access-admin";
 import {
 	AccessApiError,
 	createUser,
@@ -43,7 +43,10 @@ import {
 	type Role,
 	type UserInput,
 } from "@/lib/access-api";
-import type { User } from "@/lib/auth";
+import type { SsoLink, User } from "@/lib/auth";
+import { formatDateTime } from "@/lib/format-date";
+import { ssoInUse, unlinkUser, useAuthConfig } from "@/lib/sso";
+import { SsoBadge } from "@/components/access/access-bits";
 
 /** User types offered by the form; an account's own value is kept if it differs. */
 const USER_TYPES = ["District", "REOC", "MoH", "MoH Call Centre", "EMS"] as const;
@@ -107,22 +110,82 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 	const { toast } = useToast();
 	const isEdit = user !== null;
 	const isSelf = isEdit && actor?.id === user.id;
+	const isNational = actor?.isSuperAdmin || actor?.scope === "national";
 	const [form, setForm] = useState<FormState>(() => initialState(user));
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const bodyRef = useRef<HTMLDivElement>(null);
 
+	// MoH single sign-on. A linked account's name and email come from its MoH
+	// account (copied at every sign-in), so they are read-only here while
+	// sign-in is through MoH; and only administrator accounts keep a password
+	// here, for emergency sign-in.
+	const { config: authConfig } = useAuthConfig();
+	const ssoMode = authConfig?.provider === "keycloak";
+	const [link, setLink] = useState<SsoLink | undefined>(user?.sso);
+	const [confirmUnlink, setConfirmUnlink] = useState(false);
+	const [unlinking, setUnlinking] = useState(false);
+	const kcOwned = ssoMode && Boolean(link?.linked);
+	const confirmRef = useRef<HTMLDivElement>(null);
+	const keepLinkedRef = useRef<HTMLButtonElement>(null);
+	const unlinkRef = useRef<HTMLButtonElement>(null);
+	const confirmWasOpen = useRef(false);
+	// The Unlink button gives way to the confirmation, so focus moves with it
+	// (and back on "Keep linked"); the dialog body scrolls, so it is brought
+	// into view too, or it could open below the fold and look like nothing
+	// happened.
+	useEffect(() => {
+		if (confirmUnlink) {
+			confirmRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+			keepLinkedRef.current?.focus({ preventScroll: true });
+		} else if (confirmWasOpen.current) {
+			unlinkRef.current?.focus({ preventScroll: true });
+		}
+		confirmWasOpen.current = confirmUnlink;
+	}, [confirmUnlink]);
+
 	useEffect(() => {
 		if (!open) return;
 		setForm(initialState(user));
 		setErrors({});
 		setFormError(null);
+		setLink(user?.sso);
+		setConfirmUnlink(false);
 	}, [open, user]);
+
+	const doUnlink = async () => {
+		if (!user) return;
+		setUnlinking(true);
+		try {
+			const saved = await unlinkUser(user.id);
+			setLink(saved.sso);
+			setConfirmUnlink(false);
+			toast({ title: `${user.username} unlinked`, description: "Their MoH account no longer opens this account." });
+			onSaved(saved);
+		} catch (err) {
+			toast({
+				title: "Could not unlink",
+				description: err instanceof Error ? err.message : undefined,
+				variant: "destructive",
+			});
+		} finally {
+			setUnlinking(false);
+		}
+	};
 
 	const { regions, regionOptions } = useRegionOptions();
 	const { districts } = useDistrictOptions();
 	const role = roles.find((r) => r.id === form.roleId) ?? null;
+	const area = actor?.userAdminArea;
+	const allowedDistricts = useMemo(
+		() => isNational ? districts : districts.filter((d) => area?.districts.includes(canonicalArea(d))),
+		[isNational, districts, area]
+	);
+	const allowedRegions = useMemo(
+		() => isNational ? regions : regions.filter((r) => area?.regions.includes(r.trim().toLowerCase())),
+		[isNational, regions, area]
+	);
 
 	// The chosen region's own districts are covered already, so the extra-
 	// district picker leaves them out (unless already picked, so they can be
@@ -131,10 +194,10 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 	const { districts: inRegion } = useDistrictOptions(undefined, regionId);
 	const extraDistrictOptions = useMemo(() => {
 		const covered = new Set(regionId ? inRegion.map(canonicalArea) : []);
-		return districts
+		return allowedDistricts
 			.filter((d) => !covered.has(canonicalArea(d)) || form.districts.includes(d))
 			.map((d) => ({ value: d, label: d }));
-	}, [districts, inRegion, regionId, form.districts]);
+	}, [allowedDistricts, inRegion, regionId, form.districts]);
 
 	// Preselect the stored area even when the picker spells it differently.
 	useEffect(() => {
@@ -148,8 +211,8 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 	}, [open, user, regions, districts]);
 
 	const assignable = useMemo(
-		() => roles.filter((r) => canAssignRole(actor, r) || r.id === user?.role?.id),
-		[roles, actor, user]
+		() => roles.filter((r) => !isNational || canGiveRole(actor, r) || r.id === user?.role?.id),
+		[roles, actor, isNational, user]
 	);
 
 	const userTypes = useMemo(() => {
@@ -206,7 +269,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			region: role?.scope === "region" ? form.region || null : null,
 			district: role?.scope === "district" ? form.district : null,
 			districts: role?.scope === "region" ? form.districts : null,
-			password: isSelf ? "" : form.password,
+			password: isSelf || !showPassword ? "" : form.password,
 		};
 		if (isSelf) {
 			// Role and area are locked on one's own account; send them back
@@ -219,7 +282,12 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		setSaving(true);
 		try {
 			const saved = isEdit ? await updateUser(user.id, input) : await createUser(input);
-			toast({ title: isEdit ? `${saved.username} updated` : `Account ${saved.username} created` });
+			toast({
+				title: isEdit ? `${saved.username} updated` : `Account ${saved.username} created`,
+				description: saved.confidentialDistricts?.length
+					? `Signals in ${saved.confidentialDistricts.join(", ")} are restricted. A national admin can give this person access.`
+					: undefined,
+			});
 			onSaved(saved);
 			onOpenChange(false);
 		} catch (err) {
@@ -234,6 +302,12 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 		}
 	};
 
+	// While sign-in is through MoH, only an administrator account keeps a
+	// password here (emergency sign-in); everyone else's is on the MoH side.
+	const showPassword = !isSelf && (!ssoMode || Boolean(role?.isSystem));
+
+	const fromMoh = (key: keyof FormState) => kcOwned && (key === "firstName" || key === "lastName" || key === "email");
+
 	const text = (
 		key: keyof FormState,
 		label: string,
@@ -246,10 +320,13 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			required={mark === "required"}
 			optional={mark === "optional"}
 			error={errors[key]}
+			hint={fromMoh(key) ? "From their MoH account; changed there." : undefined}
 		>
 			<Input
 				value={String(form[key] ?? "")}
 				onChange={(ev) => set(key, ev.target.value as never)}
+				readOnly={fromMoh(key)}
+				className={fromMoh(key) ? "bg-muted/60 text-muted-foreground" : undefined}
 				{...props}
 			/>
 		</Field>
@@ -410,7 +487,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 												</SelectTrigger>
 												<SelectContent>
 													<SelectItem value={NO_REGION}>No region (districts only)</SelectItem>
-													{regions.map((r) => (
+													{allowedRegions.map((r) => (
 														<SelectItem key={r} value={r}>
 															{r}
 														</SelectItem>
@@ -428,7 +505,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 													<SelectValue placeholder="Choose the district" />
 												</SelectTrigger>
 												<SelectContent>
-													{districts.map((d) => (
+													{allowedDistricts.map((d) => (
 														<SelectItem key={d} value={d}>
 															{d}
 														</SelectItem>
@@ -502,7 +579,78 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 							)}
 						</FormSection>
 
-						{!isSelf && (
+						{isEdit && ssoInUse(authConfig) && (
+							<FormSection
+								title="MoH sign-in"
+								divided
+								description={
+									link?.linked
+										? "This account opens when its linked MoH account signs in."
+										: `Links on its own when someone signs in with a verified MoH email matching ${user.email || "this account's email"} — as long as no other active account shares it. Otherwise link it from the MoH sign-in tab.`
+								}
+							>
+								<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+									<SsoBadge sso={link} />
+									{link?.linked && link.linkedAt && (
+										<span className="text-xs text-muted-foreground">since {formatDateTime(link.linkedAt)}</span>
+									)}
+									{link?.linked && !isSelf && !confirmUnlink && (
+										<Button
+											ref={unlinkRef}
+											type="button"
+											variant="ghost-destructive"
+											size="xs"
+											className="gap-1"
+											onClick={() => setConfirmUnlink(true)}
+										>
+											<Link2Off aria-hidden className="h-3.5 w-3.5" />
+											Unlink
+										</Button>
+									)}
+								</div>
+								{link?.syncStatus === "failed" && link.syncError && (
+									<p className="surface-warning rounded-md border px-3 py-2 text-xs text-foreground">
+										Its roles could not be pushed to Keycloak: {link.syncError}
+									</p>
+								)}
+								{confirmUnlink && (
+									<div
+										ref={confirmRef}
+										role="group"
+										aria-label="Confirm unlinking"
+										className="surface-danger flex flex-wrap items-center gap-2 rounded-md border px-3 py-2"
+									>
+										<p className="min-w-0 flex-1 basis-60 text-xs leading-snug text-foreground">
+											Their MoH account will no longer open this account, and loses this
+											system&apos;s roles in Keycloak. Their next MoH sign-in waits on the MoH
+											sign-in tab to be linked again.
+										</p>
+										<div className="flex gap-2">
+											<Button
+												ref={keepLinkedRef}
+												type="button"
+												variant="outline"
+												size="xs"
+												onClick={() => setConfirmUnlink(false)}
+												disabled={unlinking}
+											>
+												Keep linked
+											</Button>
+											<Button type="button" variant="destructive" size="xs" onClick={doUnlink} disabled={unlinking}>
+												{unlinking ? (
+													<Loader2 aria-hidden className="animate-spin" />
+												) : (
+													<Link2Off aria-hidden className="h-3.5 w-3.5" />
+												)}
+												Unlink
+											</Button>
+										</div>
+									</div>
+								)}
+							</FormSection>
+						)}
+
+						{showPassword && (
 							<FormSection title="Password" divided>
 								<Field
 									label={isEdit ? "Set a new password" : "Password"}
@@ -510,9 +658,13 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 									optional
 									error={errors.password}
 									hint={
-										isEdit
-											? `At least ${MIN_PASSWORD} characters.`
-											: "Blank = default password 123456789. The user can change it from their profile."
+										ssoMode
+											? "Only for emergency sign-in when MoH sign-in is unavailable. At least " +
+												MIN_PASSWORD +
+												" characters."
+											: isEdit
+												? `At least ${MIN_PASSWORD} characters.`
+												: "Blank = default password 123456789. The user can change it from their profile."
 									}
 								>
 									<PasswordInput

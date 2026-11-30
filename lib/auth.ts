@@ -47,7 +47,8 @@ export interface User {
     scope?: Scope
     /** The built-in administrator: every permission. */
     isSuperAdmin?: boolean
-    /** Permission codes the role grants (see lib/access.ts PERM). */
+    /** Effective permissions and the geographic boundary for user management. */
+    userAdminArea?: { districts: string[]; regions: string[] }
     permissions?: string[]
     /** District a district-scoped account is limited to. */
     district?: string | null
@@ -57,8 +58,20 @@ export interface User {
     districts?: string[] | null
     isActive?: boolean
     lastLoginAt?: string | null
+    /** The account's link to a MoH Keycloak account (single sign-on). */
+    sso?: SsoLink
     createdAt: string
     updatedAt: string
+}
+
+/** An account's MoH Keycloak link and its role-sync state. */
+export interface SsoLink {
+    linked: boolean
+    linkedAt: string | null
+    /** "pending" | "synced" | "failed", or "" when nothing is synced. */
+    syncStatus: '' | 'pending' | 'synced' | 'failed'
+    syncError?: string
+    syncedAt: string | null
 }
 
 // Alert interface to match the Go struct
@@ -274,13 +287,19 @@ export class AuthService {
         }
     }
 
-    static async logout(): Promise<void> {
+    /**
+     * Ends the session. Resolves to the MoH Keycloak sign-out URL when the
+     * session came from a MoH sign-in (the browser must go there next, or the
+     * MoH session survives and the next "Sign in" needs no password), else null.
+     */
+    static async logout(): Promise<string | null> {
+        let logoutUrl: string | null = null
         try {
             // Call the logout API endpoint if we have a token
             const token = this.getToken()
             if (token) {
                 try {
-                    await fetch(`${API_BASE_URL}/users/logout`, {
+                    const response = await fetch(`${API_BASE_URL}/users/logout`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -288,6 +307,12 @@ export class AuthService {
                         },
                         credentials: 'omit',
                     })
+                    if (response.ok) {
+                        const body = await response.json().catch(() => null)
+                        if (typeof body?.logoutUrl === 'string' && /^https?:\/\//.test(body.logoutUrl)) {
+                            logoutUrl = body.logoutUrl
+                        }
+                    }
                     // Note: We don't throw errors here because we want to clear local storage regardless
                 } catch (error) {
                     console.warn('Logout API call failed, but continuing with local cleanup:', error)
@@ -297,6 +322,42 @@ export class AuthService {
             // Always clear local storage, regardless of API call success
             this.clearLocalStorage()
         }
+        return logoutUrl
+    }
+
+    /**
+     * Signs out and leaves: to the MoH sign-out page when the session was a MoH
+     * sign-in (it returns the browser to /login), otherwise to `fallback`.
+     */
+    static async signOutAndLeave(fallback: string): Promise<void> {
+        let next = fallback
+        try {
+            next = (await this.logout()) ?? fallback
+        } finally {
+            window.location.href = next
+        }
+    }
+
+    /**
+     * Stores a session handed over by POST /auth/session — the MoH sign-in's
+     * one-time code swapped for the same {token, user} POST /login returns.
+     */
+    static async completeSsoSignIn(code: string): Promise<LoginResponse> {
+        const response = await fetch(`${API_BASE_URL}/auth/session`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code }),
+            credentials: 'omit',
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || !data?.token) {
+            throw new Error(
+                typeof data?.error === 'string' ? data.error : 'That sign-in link has expired. Please sign in again.'
+            )
+        }
+        this.setToken(data.token)
+        if (data.user) this.setUser(data.user)
+        return data
     }
 
     static clearLocalStorage(): void {

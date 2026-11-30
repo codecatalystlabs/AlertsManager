@@ -39,7 +39,7 @@ import {
 import { StatCard, accentInk } from "@/components/ui/stat-card";
 import { useToast } from "@/hooks/use-toast";
 import { can, PERM } from "@/lib/access";
-import { canAssignRole } from "@/lib/access-admin";
+import { canGiveRole } from "@/lib/access-admin";
 import {
 	fetchUsers,
 	fetchUserStats,
@@ -52,18 +52,22 @@ import {
 } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
 import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
-import { AreaCell, RoleBadge, StatusBadge } from "@/components/access/access-bits";
+import { AreaCell, RoleBadge, SsoBadge, StatusBadge } from "@/components/access/access-bits";
+import { ssoInUse, useAuthConfig } from "@/lib/sso";
 import { UserFormDialog } from "@/components/access/user-form-dialog";
 
 /** The Users tab's filters; owned by the page so the Roles tab can set them. */
 export interface UsersFilter {
 	search: string;
+	createdBy?: number | "unknown";
 	roleId: number | "none" | "all";
 	status: "all" | "active" | "inactive";
 	area: "all" | "missing";
+	/** MoH sign-in link (shown once single sign-on is in use). */
+	sso: "all" | "linked" | "unlinked" | "failed";
 }
 
-export const NO_USERS_FILTER: UsersFilter = { search: "", roleId: "all", status: "all", area: "all" };
+export const NO_USERS_FILTER: UsersFilter = { search: "", roleId: "all", status: "all", area: "all", sso: "all" };
 
 const EMPTY_PAGE: UsersPage = { users: [], pagination: { page: 1, limit: 10, total: 0, pages: 1 } };
 
@@ -86,6 +90,9 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 	const { toast } = useToast();
 	const canView = can(actor, PERM.usersView);
 	const canManage = can(actor, PERM.usersManage);
+	const isNational = actor?.isSuperAdmin || actor?.scope === "national";
+	const { config: authConfig } = useAuthConfig();
+	const showSso = ssoInUse(authConfig);
 
 	// The page number belongs to the filter it was chosen under: a new filter
 	// starts again at page 1 without a second fetch.
@@ -122,9 +129,11 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 			page,
 			limit: pageSize,
 			search: filter.search,
+			createdBy: filter.createdBy,
 			roleId: filter.roleId,
 			status: filter.status,
 			area: filter.area,
+			sso: filter.sso,
 		};
 		Promise.all([fetchUsers(query), fetchUserStats()])
 			.then(([users, s]) => {
@@ -155,8 +164,9 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 	const mayManage = useCallback(
 		(u: ManagedUser) => {
 			if (!canManage) return false;
+			if (u.mayManage !== undefined) return u.mayManage;
 			const role = u.role ? rolesById.get(u.role.id) : undefined;
-			return !role || canAssignRole(actor, role);
+			return !role || canGiveRole(actor, role);
 		},
 		[canManage, rolesById, actor]
 	);
@@ -209,7 +219,9 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 			{
 				id: "role",
 				header: "Role",
-				cell: ({ row }) => <RoleBadge role={row.original.role} legacyLevel={row.original.level} />,
+				cell: ({ row }) => (
+					<RoleBadge role={row.original.role} legacyLevel={row.original.level} />
+				),
 			},
 			{
 				id: "area",
@@ -221,6 +233,23 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 				header: "Status",
 				cell: ({ row }) => <StatusBadge active={row.original.isActive} />,
 			},
+			...(showSso
+				? [
+						{
+							id: "sso",
+							header: "MoH sign-in",
+							cell: ({ row }) => <SsoBadge sso={row.original.sso} />,
+						} satisfies ColumnDef<ManagedUser>,
+					]
+				: []),
+			...(isNational ? [{
+				id: "createdBy",
+				header: "Created by",
+				cell: ({ row }) => {
+					const { createdBy, createdById } = row.original;
+					return <span className="whitespace-nowrap text-xs">{createdBy || (createdById ? `Account #${createdById}` : "Before tracking")}</span>;
+				},
+			} satisfies ColumnDef<ManagedUser>] : []),
 			{
 				id: "lastLogin",
 				header: "Last sign-in",
@@ -299,13 +328,18 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 					]
 				: []),
 		],
-		[actor, canManage, mayManage, busyId, setActive]
+		[actor, canManage, isNational, mayManage, busyId, setActive, showSso]
 	);
 
 	if (!canView) return null;
 
 	const filtered =
-		filter.search !== "" || filter.roleId !== "all" || filter.status !== "all" || filter.area !== "all";
+		filter.search !== "" ||
+		filter.roleId !== "all" ||
+		filter.status !== "all" ||
+		filter.area !== "all" ||
+		filter.sso !== "all" ||
+		filter.createdBy !== undefined;
 	const toggle = (patch: Partial<UsersFilter>, isOn: boolean) =>
 		onFilterChange(isOn ? NO_USERS_FILTER : { ...NO_USERS_FILTER, ...patch });
 
@@ -412,6 +446,41 @@ export function UsersPanel({ actor, roles, filter, onFilterChange, onAccountsCha
 								<SelectItem value="inactive">Inactive</SelectItem>
 							</SelectContent>
 						</Select>
+						{showSso && (
+							<Select
+								value={filter.sso}
+								onValueChange={(v) => onFilterChange({ ...filter, sso: v as UsersFilter["sso"] })}
+							>
+								<SelectTrigger className="h-8 w-40" aria-label="Filter by MoH sign-in link">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="all">Any MoH link</SelectItem>
+									<SelectItem value="linked">Linked</SelectItem>
+									<SelectItem value="unlinked">Not linked</SelectItem>
+									<SelectItem value="failed">Sync failed</SelectItem>
+								</SelectContent>
+							</Select>
+						)}
+						{isNational && (
+							<Select
+								value={String(filter.createdBy ?? "all")}
+								onValueChange={(v) => onFilterChange({ ...filter, createdBy: v === "all" ? undefined : v === "unknown" ? v : Number(v) })}
+							>
+								<SelectTrigger className="h-8 w-40" aria-label="Filter by creator">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="all">Any creator</SelectItem>
+									<SelectItem value="unknown">Before tracking</SelectItem>
+									{stats?.creators?.map((creator) => (
+										<SelectItem key={creator.id} value={String(creator.id)}>
+											{creator.username || `Account #${creator.id}`}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						)}
 						{filter.area === "missing" && (
 							<Button
 								variant="outline"

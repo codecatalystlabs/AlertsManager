@@ -6,7 +6,7 @@
  * 422, the message per field, so a form can mark the field to fix instead of
  * showing one generic line.
  */
-import { AuthService, type User } from "@/lib/auth";
+import { AuthService, type SsoLink, type User } from "@/lib/auth";
 import { getClientApiBaseUrl } from "@/lib/api-config";
 import type { Scope } from "@/lib/access";
 
@@ -37,7 +37,13 @@ export interface ManagedUser {
 	/** Districts a region-scoped (REOC) account covers on top of its region. */
 	districts: string[];
 	isActive: boolean;
+	mayManage?: boolean;
+	createdById?: number | null;
+	createdBy?: string;
+	confidentialDistricts?: string[];
 	lastLoginAt: string | null;
+	/** Link to a MoH Keycloak account and its role-sync state. */
+	sso?: SsoLink;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -91,6 +97,7 @@ export interface UserStats {
 	/** Scoped role, no area: signs in and sees nothing. */
 	missingArea: number;
 	byRole: { roleId: number; name: string; count: number }[];
+	creators?: { id: number; username: string }[];
 }
 
 export interface AuditEntry {
@@ -216,6 +223,9 @@ export interface UserQuery {
 	status?: "active" | "inactive" | "all";
 	/** "missing": scoped role with no area assigned. */
 	area?: "missing" | "all";
+	/** MoH sign-in link: linked, not linked, or a role-sync state. */
+	createdBy?: number | "unknown";
+	sso?: "linked" | "unlinked" | "pending" | "synced" | "failed" | "all";
 }
 
 export function fetchUsers(q: UserQuery = {}): Promise<UsersPage> {
@@ -225,8 +235,10 @@ export function fetchUsers(q: UserQuery = {}): Promise<UsersPage> {
 			limit: q.limit ?? 10,
 			search: q.search?.trim(),
 			role_id: q.roleId,
+			created_by: q.createdBy,
 			status: q.status,
 			area: q.area,
+			sso: q.sso,
 		})}`
 	);
 }

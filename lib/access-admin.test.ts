@@ -32,6 +32,7 @@ const {
 	toggleGroup,
 	neededBy,
 	canAssignRole,
+	canGiveRole,
 	canonicalArea,
 	matchAreaOption,
 	missingArea,
@@ -103,6 +104,25 @@ check("a role with more than the manager holds", canAssignRole(manager, { isSyst
 check("the built-in administrator role", canAssignRole(manager, { isSystem: true, permissions: [] }), false);
 check("a super-admin may assign anything", canAssignRole({ isSuperAdmin: true }, { isSystem: true, permissions: [] }), true);
 check("nobody signed in", canAssignRole(null, { isSystem: false, permissions: [] }), false);
+
+const reoc = { scope: "region", permissions: ["users.view", "users.manage", "signals.view"] };
+const district = (permissions: string[]) => ({ isSystem: false, scope: "district" as const, permissions });
+check("a REOC gives a district role", canGiveRole(reoc, district(["signals.view"])), true);
+check("a REOC gives a region role", canGiveRole(reoc, { isSystem: false, scope: "region", permissions: ["signals.view"] }), true);
+check("a REOC cannot give a national role", canGiveRole(reoc, { isSystem: false, scope: "national", permissions: ["signals.view"] }), false);
+check(
+	"a district account cannot give a region role",
+	canGiveRole({ scope: "district", permissions: ["users.view", "users.manage"] }, { isSystem: false, scope: "region", permissions: [] }),
+	false
+);
+check("Manage users alone cannot hand on Manage users", canGiveRole(reoc, district(["users.view", "users.manage"])), false);
+check(
+	"Grant user administration hands on Manage users",
+	canGiveRole({ ...reoc, permissions: [...reoc.permissions, "users.grant_admin"] }, district(["users.view", "users.manage"])),
+	true
+);
+check("a national user manager gives any scope", canGiveRole({ scope: "national", permissions: ["signals.view"] }, { isSystem: false, scope: "region", permissions: ["signals.view"] }), true);
+check("a super-admin gives anything", canGiveRole({ isSuperAdmin: true }, { isSystem: true, scope: "national", permissions: [] }), true);
 
 // --- Areas --------------------------------------------------------------------
 

@@ -168,20 +168,9 @@ export default function EVDDefinitionPage() {
 										variant="inverse"
 										size="sm"
 										className="h-8"
-										onClick={async () => {
-											try {
-												await AuthService.logout();
-												window.location.href =
-													"/evd-definition";
-											} catch (error) {
-												console.error(
-													"Logout error:",
-													error
-												);
-												window.location.href =
-													"/evd-definition";
-											}
-										}}
+										onClick={() =>
+											AuthService.signOutAndLeave("/evd-definition")
+										}
 									>
 										<LogIn className="w-4 h-4 rotate-180" />
 										Logout

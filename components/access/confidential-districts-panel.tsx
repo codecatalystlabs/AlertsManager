@@ -253,7 +253,7 @@ function DistrictRow({
 				<p className="flex items-start gap-1.5 text-xs text-warning">
 					<TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
 					<span className="min-w-0 [overflow-wrap:anywhere]">
-						Not on the list, so they can&apos;t triage, verify, assess or record feedback on its signals:{" "}
+						Their area includes this district, but they need to be added to the list to open its signals.{" "}
 						{viewerSentence(cd.leftOut.map((v) => v.name), 4)}.
 					</span>
 				</p>

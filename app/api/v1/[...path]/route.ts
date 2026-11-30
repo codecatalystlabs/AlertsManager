@@ -43,11 +43,35 @@ function buildUpstreamUrl(path: string[], search: string): string {
 	return `${apiBase}/${encodedPath}${search}`;
 }
 
-function getRequestHeaders(request: NextRequest): Headers {
+/**
+ * The MoH sign-in round trip (/auth/sso/start → Keycloak → /auth/callback) is
+ * the one place the API uses a cookie: a short-lived state cookie that ties
+ * the callback to the browser that started it. Only that cookie is forwarded,
+ * and only on /auth paths — never the rest of the localhost jar.
+ */
+const SSO_COOKIE_PREFIX = "ebs_sso_";
+
+function isAuthPath(path: string[]): boolean {
+	return path[0] === "auth";
+}
+
+function ssoCookies(request: NextRequest): string {
+	return request.cookies
+		.getAll()
+		.filter((c) => c.name.startsWith(SSO_COOKIE_PREFIX))
+		.map((c) => `${c.name}=${c.value}`)
+		.join("; ");
+}
+
+function getRequestHeaders(request: NextRequest, path: string[]): Headers {
 	const headers = new Headers();
 	for (const header of FORWARDED_REQUEST_HEADERS) {
 		const value = request.headers.get(header);
 		if (value) headers.set(header, value);
+	}
+	if (isAuthPath(path)) {
+		const cookie = ssoCookies(request);
+		if (cookie) headers.set("cookie", cookie);
 	}
 	return headers;
 }
@@ -79,9 +103,13 @@ async function proxyApiRequest(
 	try {
 		const upstreamResponse = await fetch(upstreamUrl, {
 			method: request.method,
-			headers: getRequestHeaders(request),
+			headers: getRequestHeaders(request, path),
 			body: await getRequestBody(request),
 			cache: "no-store",
+			// Hand redirects to the browser (the MoH sign-in sends it to
+			// Keycloak and back); following them here would fetch Keycloak's
+			// sign-in page server-side instead.
+			redirect: "manual",
 		});
 
 		return new Response(await upstreamResponse.arrayBuffer(), {

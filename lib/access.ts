@@ -57,6 +57,7 @@ export const PERM = {
 
 	usersView: "users.view",
 	usersManage: "users.manage",
+	usersGrantAdmin: "users.grant_admin",
 	rolesManage: "roles.manage",
 	auditView: "audit.view",
 	districtsConfidentialManage: "districts.confidential_manage",

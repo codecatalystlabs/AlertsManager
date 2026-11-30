@@ -10,6 +10,7 @@ import {
 	CalendarDays,
 	Check,
 	Edit3,
+	ExternalLink,
 	IdCard,
 	KeyRound,
 	Loader2,
@@ -41,6 +42,7 @@ import {
 import { groupHeld } from "@/components/access/permission-labels";
 import { Field, FieldMessage } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { useAuthConfig } from "@/lib/sso";
 import { userFullName, userInitials } from "@/lib/user-name";
 
 type ProfileForm = Pick<
@@ -163,6 +165,10 @@ export default function ProfilePage() {
 	const [success, setSuccess] = useState<string | null>(null);
 	const [isEditing, setIsEditing] = useState(false);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+	// Signed in with a linked MoH account: its name, email and password live
+	// in the MoH account (copied here at every sign-in), so they are changed there.
+	const { config: authConfig } = useAuthConfig();
+	const fromMoh = authConfig?.provider === "keycloak" && Boolean(user?.sso?.linked);
 
 	useEffect(() => {
 		const fetchUserProfile = async () => {
@@ -439,13 +445,16 @@ export default function ProfilePage() {
 
 								<div className="divide-y">
 									<DetailRow label="First name" fieldId="firstName" value={user.firstName} editing={isEditing}
-										input={<EditableField id="firstName" error={fieldErrors.firstName} value={form.firstName} onChange={handleFieldChange} />} />
+										locked={fromMoh ? "From your MoH account" : undefined}
+										input={fromMoh ? undefined : <EditableField id="firstName" error={fieldErrors.firstName} value={form.firstName} onChange={handleFieldChange} />} />
 									<DetailRow label="Last name" fieldId="lastName" value={user.lastName} editing={isEditing}
-										input={<EditableField id="lastName" error={fieldErrors.lastName} value={form.lastName} onChange={handleFieldChange} />} />
+										locked={fromMoh ? "From your MoH account" : undefined}
+										input={fromMoh ? undefined : <EditableField id="lastName" error={fieldErrors.lastName} value={form.lastName} onChange={handleFieldChange} />} />
 									<DetailRow label="Other name" fieldId="otherName" value={user.otherName} optional editing={isEditing}
 										input={<EditableField id="otherName" error={fieldErrors.otherName} value={form.otherName} onChange={handleFieldChange} />} />
 									<DetailRow label="Email" fieldId="email" value={user.email} editing={isEditing}
-										input={<EditableField id="email" type="email" error={fieldErrors.email} value={form.email} onChange={handleFieldChange} />} />
+										locked={fromMoh ? "From your MoH account" : undefined}
+										input={fromMoh ? undefined : <EditableField id="email" type="email" error={fieldErrors.email} value={form.email} onChange={handleFieldChange} />} />
 									<DetailRow label="Affiliation" fieldId="affiliation" value={user.affiliation} editing={isEditing}
 										input={<EditableField id="affiliation" error={fieldErrors.affiliation} value={form.affiliation} onChange={handleFieldChange} />} />
 									<DetailRow label="User type" value={user.userType} locked="Set by admin" />
@@ -456,8 +465,17 @@ export default function ProfilePage() {
 							<YourAccessCard user={user} />
 						</TabsContent>
 
-						<TabsContent value="security" className="mt-0">
-							<ChangePasswordCard />
+						<TabsContent value="security" className="mt-0 space-y-4">
+							{fromMoh ? (
+								<>
+									<MohAccountCard accountUrl={authConfig?.accountUrl} />
+									{/* Administrators keep a password here for emergency
+									    sign-in when MoH sign-in is unavailable. */}
+									{user.isSuperAdmin && <ChangePasswordCard title="Emergency sign-in password" />}
+								</>
+							) : (
+								<ChangePasswordCard />
+							)}
 						</TabsContent>
 
 						<TabsContent value="activity" className="mt-0">
@@ -669,7 +687,34 @@ function YourAccessCard({ user }: { user: User }) {
 const MIN_PASSWORD = 8;
 
 /** Change one's own password; the current one is required. */
-function ChangePasswordCard() {
+/** Where a MoH-signed-in person changes their password: the MoH account page. */
+function MohAccountCard({ accountUrl }: { accountUrl?: string }) {
+	return (
+		<Card className="shadow-sm">
+			<CardContent className="space-y-3">
+				<div className="flex items-center gap-2">
+					<KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden />
+					<h2 className="text-sm font-semibold text-slate-950">Password</h2>
+				</div>
+				<p className="max-w-[65ch] text-pretty text-sm text-muted-foreground">
+					You sign in with your Ministry of Health account. Change your password, your name or your email, and
+					see where you are signed in, on the MoH account page. Changes reach this system the next time you sign in.
+				</p>
+				{accountUrl && (
+					<Button asChild size="sm" variant="outline" className="gap-1.5">
+						<a href={accountUrl} target="_blank" rel="noopener noreferrer">
+							Open the MoH account page
+							<ExternalLink className="h-3.5 w-3.5" aria-hidden />
+							<span className="sr-only">(opens in a new tab)</span>
+						</a>
+					</Button>
+				)}
+			</CardContent>
+		</Card>
+	);
+}
+
+function ChangePasswordCard({ title = "Change password" }: { title?: string }) {
 	const [current, setCurrent] = useState("");
 	const [next, setNext] = useState("");
 	const [confirm, setConfirm] = useState("");
@@ -729,7 +774,7 @@ function ChangePasswordCard() {
 			<CardContent>
 				<div className="mb-3 flex items-center gap-2">
 					<KeyRound className="h-4 w-4 text-muted-foreground" />
-					<h2 className="text-sm font-semibold text-slate-950">Change password</h2>
+					<h2 className="text-sm font-semibold text-slate-950">{title}</h2>
 				</div>
 				<form
 					className="space-y-3"

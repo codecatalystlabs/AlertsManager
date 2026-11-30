@@ -127,6 +127,31 @@ export function canAssignRole(actor: AccessSubject | null | undefined, role: Pic
 	return role.permissions.every((p) => held.has(p));
 }
 
+/** Whether the role lets its holders create and manage accounts, or hand that on. */
+export function managesUsers(role: Pick<Role, "permissions">): boolean {
+	return role.permissions.includes(PERM.usersManage) || role.permissions.includes(PERM.usersGrantAdmin);
+}
+
+/**
+ * Mirrors the server's Principal.CanAssignUserRole: whether the actor may give
+ * this role to an account (or manage an account holding it). On top of
+ * canAssignRole, the role's scope must fit inside the actor's — national gives
+ * any, a region gives region and district roles, a district only district
+ * roles — and a role that itself manages users needs Grant user
+ * administration. The account's area is checked separately.
+ */
+export function canGiveRole(
+	actor: AccessSubject | null | undefined,
+	role: Pick<Role, "isSystem" | "permissions" | "scope">
+): boolean {
+	if (!actor || !canAssignRole(actor, role)) return false;
+	if (actor.isSuperAdmin) return true;
+	const scope = actor.scope ?? "national";
+	const fits = scope === "national" || role.scope === "district" || (scope === "region" && role.scope === "region");
+	if (!fits) return false;
+	return !managesUsers(role) || (actor.permissions ?? []).includes(PERM.usersGrantAdmin);
+}
+
 // ── Areas ───────────────────────────────────────────────────────────────────
 
 /** "Kampala District" / "kampala" / "Masaka City" → "kampala" / "masaka". */
@@ -266,6 +291,49 @@ export function auditSentence(entry: Pick<AuditEntry, "action" | "table" | "reco
 		}
 		case "role_deleted":
 			return { text: `deleted role ${role}`, details: [] };
+		case "login": {
+			const how =
+				d.method === "keycloak"
+					? "with their MoH account"
+					: d.method === "break_glass"
+						? "with the emergency administrator password"
+						: "with a password";
+			return { text: `signed in ${how}`, details: [] };
+		}
+		case "identity_linked": {
+			const moh = [str(d.mohUsername), str(d.mohEmail)].filter(Boolean).join(", ");
+			const via =
+				d.method === "auto"
+					? "automatically (verified email matched)"
+					: d.method === "identity_sync"
+						? "through the MoH platform's linking tool"
+						: "";
+			return { text: `linked ${who} to a MoH account${moh ? ` (${moh})` : ""}${via ? ` ${via}` : ""}`, details: [] };
+		}
+		case "identity_unlinked":
+			return { text: `unlinked ${who} from their MoH account`, details: [] };
+		case "sso_login_refused": {
+			const moh = str(d.mohUsername) || str(d.mohEmail) || "a MoH account";
+			return { text: `MoH account ${moh} signed in but matches no account here; waiting to be linked`, details: [] };
+		}
+		case "sso_pending_dismissed": {
+			const moh = str(d.mohUsername) || str(d.mohEmail) || "a MoH account";
+			return { text: `dismissed MoH account ${moh} from the waiting-to-link list`, details: [] };
+		}
+		case "sso_sync_requested":
+			return { text: "started a sync of roles to the MoH Keycloak", details: [] };
+		case "sso_accounts_exported":
+			return { text: `exported ${typeof d.rows === "number" ? plural(d.rows, "account") : "accounts"} for MoH SSO`, details: [] };
+		case "sso_drift_reverted": {
+			const moh = str(d.mohUsername);
+			const kc = str(d.keycloakRole);
+			return {
+				text: moh
+					? `took back Keycloak role ${kc} from MoH account ${moh}: it was assigned outside this system`
+					: `deleted Keycloak role ${kc}: no role here matches it`,
+				details: [],
+			};
+		}
 	}
 	// An action this screen does not know yet (e.g. a data clean-up): still
 	// say something readable rather than dropping the row.

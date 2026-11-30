@@ -9,10 +9,11 @@ import { accessKnown, can, canManageConfidentialDistricts, PERM } from "@/lib/ac
 import { AccessLogPanel } from "@/components/access/access-log-panel";
 import { ConfidentialDistrictsPanel } from "@/components/access/confidential-districts-panel";
 import { RolesPanel } from "@/components/access/roles-panel";
+import { SsoPanel } from "@/components/access/sso-panel";
 import { NO_USERS_FILTER, UsersPanel, type UsersFilter } from "@/components/access/users-panel";
 import { usePermissionCatalogue, useRoles } from "@/components/access/use-access-data";
 
-type Tab = "users" | "roles" | "districts" | "log";
+type Tab = "users" | "roles" | "sso" | "districts" | "log";
 
 /**
  * Users & Access: accounts, the roles they hold, the confidential districts
@@ -32,6 +33,9 @@ export default function UsersAccessPage() {
 		const out: { value: Tab; label: string }[] = [];
 		if (seesUsers) out.push({ value: "users", label: "Users" });
 		if (seesRoles) out.push({ value: "roles", label: "Roles & permissions" });
+		// MoH single sign-on: account links, the Keycloak role sync, and the
+		// email clean-up that has to happen before switching sign-in over.
+		if (seesUsers) out.push({ value: "sso", label: "MoH sign-in" });
 		if (seesDistricts) out.push({ value: "districts", label: "Confidential districts" });
 		if (seesLog) out.push({ value: "log", label: "Access log" });
 		return out;
@@ -48,6 +52,11 @@ export default function UsersAccessPage() {
 
 	const showMissingArea = useCallback((roleId: number) => {
 		setUsersFilter({ ...NO_USERS_FILTER, roleId, area: "missing" });
+		setTab("users");
+	}, []);
+
+	const showUsers = useCallback((patch: Partial<UsersFilter>) => {
+		setUsersFilter({ ...NO_USERS_FILTER, ...patch });
 		setTab("users");
 	}, []);
 
@@ -106,6 +115,9 @@ export default function UsersAccessPage() {
 						groups={catalogue.data}
 						onShowMissingArea={showMissingArea}
 					/>
+				</TabsContent>
+				<TabsContent value="sso" className="mt-2.5">
+					<SsoPanel actor={actor} onShowUsers={showUsers} />
 				</TabsContent>
 				<TabsContent value="districts" className="mt-2.5">
 					<ConfidentialDistrictsPanel actor={actor} />
