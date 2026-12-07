@@ -306,8 +306,8 @@ export function AlertVerificationDialog({
 					fieldVerificationRequest: "",
 					deskVerificationActions: legacyDeskValue(outcome, []),
 					verifiedBy,
-					verificationDate: new Date().toISOString(),
-					verificationTime: new Date().toTimeString().slice(0, 5),
+					// No verification date/time: the server stamps it from its
+					// own clock, because this device's clock may be wrong.
 				});
 
 				let alertId: number | null = null;
@@ -354,7 +354,6 @@ export function AlertVerificationDialog({
 			}
 
 			// ---- A signal already on the register -------------------------
-			const now = new Date();
 			const escalating = answer === "escalate";
 			await AuthService.verifyAlert(alert.id, {
 				token: verificationToken,
@@ -371,11 +370,9 @@ export function AlertVerificationDialog({
 				// the status or etiology the signal already carries.
 				status: (answer === "confirm" && status) || undefined,
 				response: (answer === "confirm" && etiology) || undefined,
-				// An escalation is not a verification, so it stamps no
-				// verification time — the server keeps the signal unverified
-				// and the field visit supplies the real timestamp.
-				verificationDate: escalating ? undefined : now.toISOString(),
-				verificationTime: escalating ? undefined : now.toISOString(),
+				// No verification date/time: the server stamps it from its own
+				// clock when this answer verifies the signal (an escalation
+				// gets none). This device's clock may be wrong.
 				verifiedBy,
 				isVerified: !escalating,
 			});

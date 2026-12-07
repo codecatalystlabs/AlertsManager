@@ -8,25 +8,6 @@ export function buildEidsrVerifyPayload(
 		riskAssessmentLevel?: string;
 	}
 ): EidsrMessageVerifyPayload {
-	// Guard against an empty/invalid date: new Date("").toISOString() throws
-	// RangeError. When invalid, omit verificationDate (the field is optional and
-	// the backend tolerates a missing date).
-	const parsedDate = new Date(String(formData.verificationDate ?? ""));
-	const verificationDate = Number.isNaN(parsedDate.getTime())
-		? undefined
-		: parsedDate;
-	const verificationTime = new Date();
-	const timeStr = String(formData.verificationTime ?? "");
-	const [hours, minutes] = timeStr.split(":");
-	if (hours != null && minutes != null) {
-		verificationTime.setHours(
-			parseInt(hours, 10),
-			parseInt(minutes, 10),
-			0,
-			0
-		);
-	}
-
 	const deskAction = String(
 		formData.deskVerificationActions || formData.actions || ""
 	);
@@ -34,8 +15,8 @@ export function buildEidsrVerifyPayload(
 
 	const payload: EidsrMessageVerifyPayload = {
 		status: String(formData.status || "") || undefined,
-		verificationDate: verificationDate?.toISOString(),
-		verificationTime: verificationTime.toISOString(),
+		// No verificationDate/verificationTime: the server stamps the
+		// verification from its own clock (the device's may be wrong).
 		personReporting: String(formData.personReporting || "") || undefined,
 		contactNumber: String(formData.contactNumber || "") || undefined,
 		sourceOfAlert: String(formData.sourceOfAlert || "") || undefined,
