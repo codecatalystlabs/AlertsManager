@@ -25,6 +25,11 @@ const nextConfig = {
   experimental: {
     turbopackFileSystemCacheForDev: false,
   },
+  // `next dev` blocks its dev resources (JS chunks, HMR) for any origin other
+  // than localhost, so opening the dev server from another machine via the LAN
+  // IP hangs at "Checking authentication…". Allow private-LAN hosts; the DHCP
+  // address changes, hence the wildcard. Dev-only: `next start` ignores this.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
 }
 
 export default nextConfig
