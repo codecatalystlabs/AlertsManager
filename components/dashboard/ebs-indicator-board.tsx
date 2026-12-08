@@ -235,14 +235,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 			ink: AMBER_INK,
 		},
 		{
-			title: "Signals",
-			value: signals.toLocaleString(),
-			sub: shareText(signals, triaged, "triaged"),
-			hint: "Triaged and matched to an EBS signal definition (Annex I/II code) — the performance tables' Signal.",
-			icon: Workflow,
-			ink: AMBER_INK,
-		},
-		{
 			title: "Triaged within 24h",
 			value: triage ? triage.numerator.toLocaleString() : "—",
 			sub: triage && triage.rateBase
@@ -250,6 +242,14 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 				: "nothing timed in scope",
 			hint: triage ? hintFor(triage) : undefined,
 			icon: Timer,
+			ink: AMBER_INK,
+		},
+		{
+			title: "Signals",
+			value: signals.toLocaleString(),
+			sub: shareText(signals, triaged, "triaged"),
+			hint: "Triaged and matched to an EBS signal definition (Annex I/II code) — the performance tables' Signal.",
+			icon: Workflow,
 			ink: AMBER_INK,
 		},
 		{

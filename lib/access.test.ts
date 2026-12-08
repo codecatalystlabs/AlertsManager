@@ -26,6 +26,7 @@ const {
 	firstOpenPath,
 	areaLabel,
 	assignedDistricts,
+	assignedRegions,
 	signalActions,
 	canTakeStep,
 	feedActions,
@@ -154,6 +155,27 @@ check(
 check("a REOC may hold districts only", areaLabel({ scope: "region", districts: ["Lira District"] }), "Lira District");
 check("a REOC with neither says so", areaLabel({ scope: "region", region: " ", districts: [] }), "No region or districts assigned");
 check("districts never widen a district account", assignedDistricts({ scope: "district", districts: ["Lira District"] }).length, 0);
+check(
+	"a REOC names every region it holds",
+	areaLabel({ scope: "region", region: "Acholi", regions: ["Acholi", "Lango"] }),
+	"Acholi and Lango regions"
+);
+check(
+	"three regions and a district read as one list",
+	areaLabel({ scope: "region", region: "Acholi", regions: ["Acholi", "Lango", "West Nile"], districts: ["Kotido District"] }),
+	"Acholi, Lango and West Nile regions + Kotido District"
+);
+check(
+	"a session saved before multi-region accounts still reads its region",
+	assignedRegions({ scope: "region", region: "Acholi" }).join("|"),
+	"Acholi"
+);
+check(
+	"regions are kept once each, case ignored",
+	assignedRegions({ scope: "region", region: "Acholi", regions: ["acholi", " Lango ", ""] }).join("|"),
+	"Acholi|Lango"
+);
+check("regions never widen a district account", assignedRegions({ scope: "district", region: "Acholi", regions: ["Lango"] }).length, 0);
 check("a scoped account without an area says so", areaLabel({ scope: "district", district: " " }), "No district assigned");
 check("a national account covers the country", areaLabel(eoc), "All of Uganda");
 
@@ -168,7 +190,7 @@ check("a national account covers the country", areaLabel(eoc), "All of Uganda");
 	const viewer = { ...holder, permissions: [PERM.signalsView, PERM.signalsConfidentialView] };
 	check("a district holder sees confidential signals", seesConfidential(holder), true);
 	check("…and marks its own district's", canFlagConfidential(holder, "Mbale"), true);
-	check("…City/District twins count as one", canFlagConfidential(holder, "Mbale City"), true);
+	check("…not the namesake City, a different district", canFlagConfidential(holder, "Mbale City"), false);
 	check("…never another district's", canFlagConfidential(holder, "Gulu District"), false);
 	check("…never a signal with no district", canFlagConfidential(holder, ""), false);
 	check("a view-only holder cannot mark", canFlagConfidential(viewer, "Mbale"), false);

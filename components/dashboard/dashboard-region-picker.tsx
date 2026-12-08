@@ -16,13 +16,19 @@ interface DashboardRegionPickerProps {
 	value: string;
 	onChange: (value: string) => void;
 	disabled?: boolean;
+	/**
+	 * A REOC's own regions. When given, only these are offered and "all" means
+	 * all of them — never the whole country.
+	 */
+	only?: readonly string[];
 }
 
 export const DashboardRegionPicker = memo<DashboardRegionPickerProps>(
-	({ value, onChange, disabled = false }) => {
-		const { regions, loading } = useRegionOptions(
+	({ value, onChange, disabled = false, only }) => {
+		const { regions: everyRegion, loading } = useRegionOptions(
 			value === "all" ? "" : value
 		);
+		const regions = only ?? everyRegion;
 
 		return (
 			<div className="space-y-1">
@@ -32,18 +38,18 @@ export const DashboardRegionPicker = memo<DashboardRegionPickerProps>(
 				<Select
 					value={value}
 					onValueChange={onChange}
-					disabled={disabled || loading}
+					disabled={disabled || (loading && !only)}
 				>
 					<SelectTrigger
 						id="dashboard-region"
 						className="h-8 w-[160px] text-xs"
 					>
 						<SelectValue
-							placeholder={loading ? "Loading…" : "All Regions"}
+							placeholder={loading && !only ? "Loading…" : only ? "All my regions" : "All Regions"}
 						/>
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value="all">All Regions</SelectItem>
+						<SelectItem value="all">{only ? "All my regions" : "All Regions"}</SelectItem>
 						{regions.map((region) => (
 							<SelectItem key={region} value={region}>
 								{region}

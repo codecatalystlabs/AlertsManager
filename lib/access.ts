@@ -74,8 +74,10 @@ export interface AccessSubject {
 	isSuperAdmin?: boolean | null;
 	scope?: string | null;
 	region?: string | null;
+	/** Every region a region-scoped (REOC) account covers; region is the first. */
+	regions?: readonly string[] | null;
 	district?: string | null;
-	/** Districts a region-scoped (REOC) account covers on top of its region. */
+	/** Districts a region-scoped (REOC) account covers on top of its regions. */
 	districts?: readonly string[] | null;
 }
 
@@ -106,32 +108,60 @@ export function isDistrictScoped(user: AccessSubject | null | undefined): boolea
 }
 
 /**
- * Whether the account's role limits it to a region and/or a set of districts
- * (the REOC scope).
+ * Whether the account's role limits it to one or more regions and/or a set of
+ * districts (the REOC scope).
  */
 export function isRegionScoped(user: AccessSubject | null | undefined): boolean {
 	return user?.scope === "region";
 }
 
-/** The districts a region-scoped account covers on top of its region. */
+/**
+ * Every region an account holds, in order, each once (case ignored): regions
+ * when the server sent them, else the single region. Works on any shape that
+ * carries region/regions — a session, a managed account, a form.
+ */
+export function accountRegions(user: { region?: string | null; regions?: readonly string[] | null } | null | undefined): string[] {
+	const out: string[] = [];
+	for (const r of [user?.region ?? "", ...(user?.regions ?? [])]) {
+		const name = r.trim();
+		if (name && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+	}
+	return out;
+}
+
+/**
+ * The regions a region-scoped account covers. Sessions saved before
+ * multi-region accounts carry region alone; that still reads as one region.
+ */
+export function assignedRegions(user: AccessSubject | null | undefined): string[] {
+	return isRegionScoped(user) ? accountRegions(user) : [];
+}
+
+/** The districts a region-scoped account covers on top of its regions. */
 export function assignedDistricts(user: AccessSubject | null | undefined): string[] {
 	if (!isRegionScoped(user)) return [];
 	return (user?.districts ?? []).map((d) => d.trim()).filter(Boolean);
 }
 
+/** "Acholi region", "Acholi and Lango regions", "Acholi, Lango and Teso regions". */
+export function regionsPhrase(regions: readonly string[]): string {
+	if (regions.length === 0) return "";
+	if (regions.length === 1) return `${regions[0]} region`;
+	return `${regions.slice(0, -1).join(", ")} and ${regions[regions.length - 1]} regions`;
+}
+
 /**
  * The account's area in words: "Kampala District", "Acholi region", "Acholi
- * region + Lira District", "All of Uganda", or "No district assigned" for a
- * scoped role missing its area.
+ * and Lango regions + Lira District", "All of Uganda", or "No district
+ * assigned" for a scoped role missing its area.
  */
 export function areaLabel(user: AccessSubject | null | undefined): string {
 	if (isDistrictScoped(user)) return user?.district?.trim() || "No district assigned";
 	if (isRegionScoped(user)) {
-		const region = user?.region?.trim();
+		const regions = regionsPhrase(assignedRegions(user));
 		const districts = assignedDistricts(user).join(", ");
-		if (region && districts) return `${region} region + ${districts}`;
-		if (region) return `${region} region`;
-		return districts || "No region or districts assigned";
+		if (regions && districts) return `${regions} + ${districts}`;
+		return regions || districts || "No region or districts assigned";
 	}
 	return "All of Uganda";
 }
@@ -139,7 +169,7 @@ export function areaLabel(user: AccessSubject | null | undefined): string {
 /** The label a scope carries in the UI. */
 export const SCOPE_LABEL: Record<Scope, string> = {
 	national: "National",
-	region: "Region + districts",
+	region: "Regions + districts",
 	district: "One district",
 };
 
@@ -268,12 +298,16 @@ export function canTakeStep(actions: SignalActions, key: string): boolean {
 
 // ── Confidential signals ────────────────────────────────────────────────────
 
-/** Canonical district name: "Mbale City" / "Mbale District" / "mbale" → "mbale". */
+/**
+ * Canonical district name, as the API's services.CanonicalDistrict:
+ * "Mbale District" / "mbale" → "mbale"; "Mbale City" → "mbale city" (a City is
+ * a different district from its namesake District).
+ */
 function canonicalDistrict(name: string | null | undefined): string {
 	return (name ?? "")
 		.trim()
 		.toLowerCase()
-		.replace(/\s+(district|city)$/, "")
+		.replace(/\s+district$/, "")
 		.trim();
 }
 
@@ -297,8 +331,8 @@ export function seesConfidential(user: AccessSubject | null | undefined): boolea
 /**
  * Whether the account may mark (or unmark) a signal located in `district`
  * confidential: only an account of that same district holding the mark
- * permission. City/District twins count as the same district, as everywhere
- * else.
+ * permission. "Mbale" and "Mbale District" are the same district; "Mbale City"
+ * is a different one.
  */
 export function canFlagConfidential(
 	user: AccessSubject | null | undefined,

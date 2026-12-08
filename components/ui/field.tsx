@@ -457,8 +457,14 @@ export function focusFirstInvalid(root?: HTMLElement | null) {
 	const scope = root ?? document;
 	const el = scope.querySelector<HTMLElement>('[aria-invalid="true"]');
 	if (!el) return;
+	// A FieldGroup marks its fieldset invalid, and a fieldset takes no focus:
+	// send focus to the first control inside it instead.
+	const target =
+		el.tagName === "FIELDSET"
+			? (el.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])') ?? el)
+			: el;
 	el.scrollIntoView({ block: "center", behavior: "smooth" });
-	el.focus({ preventScroll: true });
+	target.focus({ preventScroll: true });
 }
 
 /* ----------------------------------------------------------------- footer */

@@ -24,9 +24,11 @@ import { DashboardRegionPicker } from "./dashboard-region-picker";
 import { areaLabel } from "@/lib/access";
 
 /** A REOC's area in a few words: "Acholi", "Acholi + 2 districts", "Lira District". */
-function reocChip(region: string | undefined, districts: readonly string[]): string {
+function reocChip(regions: readonly string[], districts: readonly string[]): string {
 	const more = (n: number) => `${n} ${n === 1 ? "district" : "districts"}`;
-	if (region) return districts.length ? `${region} + ${more(districts.length)}` : region;
+	// Two regions fit by name; more collapse to a count (named on hover).
+	const named = regions.length > 2 ? `${regions.length} regions` : regions.join(", ");
+	if (named) return districts.length ? `${named} + ${more(districts.length)}` : named;
 	if (districts.length === 1) return districts[0];
 	return districts.length ? more(districts.length) : "No region or districts assigned";
 }
@@ -110,7 +112,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 			scopedToDistrict,
 			assignedDistrict,
 			scopedToRegion,
-			assignedRegion,
+			assignedRegions,
 			assignedDistricts,
 			scopeLabel,
 		} = scope;
@@ -186,15 +188,26 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 									title={`You can only see data for your assigned area: ${areaLabel(scope.user)}`}
 								>
 									<MapPin className="h-3.5 w-3.5 text-primary" aria-hidden />
-									<span>{reocChip(assignedRegion, assignedDistricts)}</span>
+									<span>{reocChip(assignedRegions, assignedDistricts)}</span>
 								</div>
 							</ScopeField>
+							{/* Several regions: narrow to one of them. The server keeps
+							    any region filter inside the account's area. */}
+							{assignedRegions.length > 1 && (
+								<DashboardRegionPicker
+									value={region}
+									onChange={setRegion}
+									disabled={loading}
+									only={assignedRegions}
+								/>
+							)}
 							<DashboardDistrictPicker
 								value={district}
 								onChange={setDistrict}
 								disabled={loading}
-								region={assignedRegion || "all"}
-								extraDistricts={assignedDistricts}
+								region={region}
+								areaRegions={assignedRegions}
+								extraDistricts={region === "all" ? assignedDistricts : []}
 							/>
 						</>
 					) : (

@@ -9,8 +9,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import useSWR from "swr";
 import { useDistrictOptions } from "@/hooks/use-district-options";
 import { useRegionOptions } from "@/hooks/use-region-options";
+import { fetchDistrictNamesByRegion } from "@/lib/fetch-admin-units";
 
 interface DashboardDistrictPickerProps {
 	/** Selected district name, or "all" for no district filter. */
@@ -23,6 +25,11 @@ interface DashboardDistrictPickerProps {
 	 */
 	region?: string;
 	/**
+	 * A REOC's regions, used while no region is selected: the list is then the
+	 * districts of all of them.
+	 */
+	areaRegions?: readonly string[];
+	/**
 	 * A REOC's own districts. When given, the list is the region's districts
 	 * (if any) plus these — never the whole country.
 	 */
@@ -30,26 +37,35 @@ interface DashboardDistrictPickerProps {
 }
 
 export const DashboardDistrictPicker = memo<DashboardDistrictPickerProps>(
-	({ value, onChange, disabled = false, region, extraDistricts }) => {
-		// Resolve the selected region name → id so the District list can be scoped
-		// to it, mirroring the call-logs Region → District cascade.
+	({ value, onChange, disabled = false, region, areaRegions, extraDistricts }) => {
+		// Resolve the region names in play → ids so the District list can be
+		// scoped to them, mirroring the call-logs Region → District cascade. A
+		// selected region wins; otherwise a REOC's own regions apply.
 		const { regionOptions } = useRegionOptions(
 			region === "all" ? "" : region
 		);
-		const selectedRegionId =
-			region && region !== "all"
-				? regionOptions.find((r) => r.name === region)?.id
-				: undefined;
+		const regionIds = useMemo(() => {
+			const names = region && region !== "all" ? [region] : (areaRegions ?? []);
+			return names
+				.map((name) => regionOptions.find((r) => r.name === name)?.id)
+				.filter((id): id is number => id !== undefined);
+		}, [region, areaRegions, regionOptions]);
+		const singleRegionId = regionIds.length === 1 ? regionIds[0] : undefined;
 
 		const { districts: regionDistricts, loading } = useDistrictOptions(
 			value === "all" ? "" : value,
-			selectedRegionId
+			singleRegionId
+		);
+		const { data: severalRegions } = useSWR(
+			regionIds.length > 1 ? ["district-options-regions", ...regionIds] : null,
+			async () => (await Promise.all(regionIds.map(fetchDistrictNamesByRegion))).flat()
 		);
 		const districts = useMemo(() => {
-			if (!extraDistricts) return regionDistricts;
-			const base = selectedRegionId ? regionDistricts : [];
-			return [...new Set([...base, ...extraDistricts])].sort((a, b) => a.localeCompare(b));
-		}, [regionDistricts, extraDistricts, selectedRegionId]);
+			const inRegions =
+				regionIds.length > 1 ? (severalRegions ?? []) : singleRegionId ? regionDistricts : null;
+			if (!extraDistricts) return inRegions ?? regionDistricts;
+			return [...new Set([...(inRegions ?? []), ...extraDistricts])].sort((a, b) => a.localeCompare(b));
+		}, [regionDistricts, severalRegions, extraDistricts, regionIds, singleRegionId]);
 
 		return (
 			<div className="space-y-1">

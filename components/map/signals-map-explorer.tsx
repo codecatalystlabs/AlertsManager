@@ -78,19 +78,21 @@ function refOf(f: GeoFeature): AreaRef {
 	return { uid: f.properties.uid, name: f.properties.name, bbox: f.properties.bbox };
 }
 
-/** Mirrors the backend's CanonicalDistrict: "Gulu City" and "Gulu District" are one place. */
+/**
+ * Mirrors the backend's CanonicalDistrict: strips " district" only, so "Gulu
+ * City" and "Gulu District" are two different areas with their own counts.
+ */
 function canonicalDistrict(name: string): string {
 	let s = name.trim().toLowerCase();
 	if (s.endsWith(" district")) s = s.slice(0, -" district".length);
-	if (s.endsWith(" city")) s = s.slice(0, -" city".length);
 	return s.trim();
 }
 
 /**
  * uid → the uid of the polygon that carries its canonical district's count.
- * A City/District pair shares ONE count, which the server puts on the
- * "… District" polygon (choosePrimaries); opening the City member must still
- * read that count, trend and timeline.
+ * Every district polygon carries its own count (a City and its namesake
+ * District have distinct keys), so this maps each uid to itself unless two
+ * boundaries ever share a key — the server's choosePrimaries guard.
  */
 function districtPrimaries(features: GeoFeature[]): Map<string, string> {
 	const isDistrict = (f: GeoFeature) => f.properties.name.toLowerCase().endsWith(" district");

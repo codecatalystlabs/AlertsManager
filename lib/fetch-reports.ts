@@ -631,7 +631,7 @@ export async function fetchManagementReport(
  * columns do not build on. */
 export interface RegionalPerformanceRow {
 	region: string;
-	/** District table only — canonical ("Gulu" = Gulu City + Gulu District). */
+	/** District table only — canonical ("Gulu" = Gulu District; "Gulu City" is its own row). */
 	district?: string;
 	rawData: number;
 	triaged: number;

@@ -63,7 +63,7 @@ const DISTRICT_COLUMN: RegionalColumn = {
 	key: "district",
 	header: "District",
 	description:
-		'Case district. City and District units share a row ("Gulu" counts Gulu City and Gulu District), as every district filter does. "Unknown" = no district recorded.',
+		'Case district. A City and the District of the same name are separate rows ("Gulu" is Gulu District; "Gulu City" is the city). "Unknown" = no district recorded.',
 	format: (r) => r.district ?? "",
 	value: (r) => r.district ?? "",
 };
@@ -240,13 +240,13 @@ export function regionalReportFileName(
 }
 
 /**
- * A district as the performance tables name it: "Gulu City" and "Gulu
- * District" are both "Gulu", the one row that counts them (mirrors Go
- * services.districtDisplayName). Unlike lib/district-name, " City" IS
- * stripped — the server's district filter and grouping are canonical.
+ * A district as the performance tables name it: "Gulu District" is "Gulu",
+ * "Gulu City" stays "Gulu City" — two areas, two rows (mirrors Go
+ * services.districtDisplayName and lib/district-name). The server's district
+ * filter and grouping are canonical on the same rule.
  */
 export function performanceDistrictName(name: string): string {
-	return name.trim().replace(/\s+(district|city)$/i, "").trim();
+	return name.trim().replace(/\s+district$/i, "").trim();
 }
 
 interface DistrictUnit {
@@ -259,8 +259,8 @@ interface RegionUnit {
 }
 
 /**
- * District picker options for the performance filters: official districts,
- * City and District units merged under one name, limited to the given regions
+ * District picker options for the performance filters: official districts
+ * under their table names (a City apart from its District), limited to the given regions
  * (none = every district). Each option carries its region so a region change
  * can drop picks that fall outside it.
  */
@@ -282,17 +282,18 @@ export function performanceDistrictOptions(
 }
 
 /**
- * District picker options for a region-scoped (REOC) account: its region's
- * districts plus the districts assigned to it individually, once each. An
- * account with neither is offered none — never the whole country.
+ * District picker options for a region-scoped (REOC) account: the districts
+ * of each of its regions plus the districts assigned to it individually, once
+ * each. An account with neither is offered none — never the whole country.
  */
 export function areaDistrictOptions(
 	districts: DistrictUnit[],
 	regions: RegionUnit[],
-	region: string,
+	areaRegions: readonly string[],
 	assigned: readonly string[]
 ): { name: string; region: string }[] {
-	const inRegion = region.trim() ? performanceDistrictOptions(districts, regions, [region]) : [];
+	const named = areaRegions.map((r) => r.trim()).filter(Boolean);
+	const inRegion = named.length ? performanceDistrictOptions(districts, regions, named) : [];
 	const want = new Set(assigned.map((d) => performanceDistrictName(d).toLowerCase()).filter(Boolean));
 	const extra = want.size
 		? performanceDistrictOptions(districts, regions, []).filter((d) => want.has(d.name.toLowerCase()))

@@ -82,8 +82,8 @@ export function RolesPanel({ actor, roles, loading, error, onReload, groups, onS
 		<div className="space-y-2.5">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-sm text-muted-foreground">
-					A role is a set of permissions and how much of the country its holders see. The region or district
-					itself is chosen on each account.
+					A role is a set of permissions and how much of the country its holders see. The regions or district
+					are chosen on each account.
 				</p>
 				{canManage && (
 					<Button size="sm" className="h-8 gap-1.5" onClick={() => open(null)}>

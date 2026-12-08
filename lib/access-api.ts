@@ -33,8 +33,12 @@ export interface ManagedUser {
 	/** Mirror of the role's name, or the legacy label of an account with none. */
 	level: string;
 	district: string | null;
+	/** First region of a region-scoped account (mirror of regions[0]). */
 	region: string | null;
-	/** Districts a region-scoped (REOC) account covers on top of its region. */
+	/** Every region a region-scoped (REOC) account covers. Optional: older
+	 *  servers send region alone. */
+	regions?: string[];
+	/** Districts a region-scoped (REOC) account covers on top of its regions. */
 	districts: string[];
 	isActive: boolean;
 	mayManage?: boolean;
@@ -127,9 +131,13 @@ export interface UserInput {
 	affiliation: string;
 	userType: string;
 	roleId: number | null;
+	/** Every region of a region-scoped role (regions, districts or both). */
+	regions?: string[] | null;
+	/** The first of regions, for a backend that predates multi-region accounts
+	 *  (it then stores a narrower area rather than dropping the region). */
 	region?: string | null;
 	district?: string | null;
-	/** A region-scoped role's extra districts (region, districts or both). */
+	/** A region-scoped role's extra districts. */
 	districts?: string[] | null;
 }
 

@@ -52,9 +52,12 @@ export interface User {
     permissions?: string[]
     /** District a district-scoped account is limited to. */
     district?: string | null
-    /** Region a region-scoped account is limited to. */
+    /** First region of a region-scoped account (mirror of regions[0]). */
     region?: string | null
-    /** Districts a region-scoped (REOC) account covers on top of its region. */
+    /** Every region a region-scoped (REOC) account covers. Missing from
+     *  sessions saved before multi-region accounts: read via assignedRegions. */
+    regions?: string[] | null
+    /** Districts a region-scoped (REOC) account covers on top of its regions. */
     districts?: string[] | null
     isActive?: boolean
     lastLoginAt?: string | null

@@ -127,7 +127,12 @@ check("a super-admin gives anything", canGiveRole({ isSuperAdmin: true }, { isSy
 // --- Areas --------------------------------------------------------------------
 
 check("canonical district", canonicalArea(" Kampala District "), "kampala");
-check("canonical city", canonicalArea("Masaka City"), "masaka");
+check("a City keeps its name (a different area)", canonicalArea("Masaka City"), "masaka city");
+check(
+	"a short name never preselects the City of that name",
+	matchAreaOption(["Lira City", "Lira District"], "lira"),
+	"Lira District"
+);
 check(
 	"stored short name preselects the official option",
 	matchAreaOption(["Gulu District", "Kampala District"], "kampala"),
@@ -177,6 +182,16 @@ check(
 	"a REOC created with extra districts",
 	say("user_created", { username: "jdoe", role: "REOC", region: "Acholi", districts: "Lira District, Oyam District" }).text,
 	"created account jdoe with role REOC (Acholi + Lira District, Oyam District)"
+);
+check(
+	"a REOC created with two regions",
+	say("user_created", { username: "jdoe", role: "REOC", regions: "Acholi, Lango", districts: "" }).text,
+	"created account jdoe with role REOC (Acholi, Lango)"
+);
+check(
+	"a REOC's regions changed",
+	say("user_updated", { username: "jdoe", changes: { regions: { from: "Acholi", to: "Acholi, Lango" } } }).text,
+	"set jdoe's regions to Acholi, Lango"
 );
 check(
 	"a REOC's districts changed",

@@ -41,7 +41,7 @@ const SCOPES: { value: Scope; label: string; hint: string }[] = [
 	{
 		value: "region",
 		label: "Region + districts",
-		hint: "Sees a region and/or a set of districts; both are chosen on each account.",
+		hint: "Sees one or more regions and/or a set of districts; both are chosen on each account.",
 	},
 	{ value: "district", label: "One district", hint: "Sees one district; the district is chosen on each account." },
 ];

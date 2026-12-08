@@ -39,7 +39,7 @@ import {
 } from "@/components/filters/date-range-filter";
 import { ErrorAlert } from "@/components/dashboard";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { areaLabel, assignedDistricts, isDistrictScoped, isRegionScoped } from "@/lib/access";
+import { areaLabel, assignedDistricts, assignedRegions, isDistrictScoped, isRegionScoped } from "@/lib/access";
 import { describeDateRange, resolveDateRangePreset, toLocalISODate } from "@/lib/date-range-presets";
 import {
 	fetchDistrictUnits,
@@ -139,7 +139,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 	const scopedToDistrict = isDistrictScoped(user);
 	const scopedToRegion = !scopedToDistrict && isRegionScoped(user);
 	const assignedDistrict = user?.district?.trim() || "";
-	const assignedRegion = user?.region?.trim() || "";
+	const areaRegions = useMemo(() => assignedRegions(user), [user]);
 	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
 
 	const { data: regionUnits } = useSWR("region-options", fetchRegions);
@@ -154,14 +154,14 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 			.map((r) => r.name);
 	}, [regionUnits, districtUnits]);
 
-	// A REOC picks among its region's districts and its own; everyone else
+	// A REOC picks among its regions' districts and its own; everyone else
 	// among the districts of the chosen regions.
 	const districtOptions = useMemo(
 		() =>
 			scopedToRegion
-				? areaDistrictOptions(districtUnits ?? [], regionUnits ?? [], assignedRegion, extraDistricts)
+				? areaDistrictOptions(districtUnits ?? [], regionUnits ?? [], areaRegions, extraDistricts)
 				: performanceDistrictOptions(districtUnits ?? [], regionUnits ?? [], filters.regions),
-		[districtUnits, regionUnits, scopedToRegion, assignedRegion, extraDistricts, filters.regions]
+		[districtUnits, regionUnits, scopedToRegion, areaRegions, extraDistricts, filters.regions]
 	);
 
 	// Divisions only mean something inside one district.

@@ -512,12 +512,11 @@ function deathsOf(scope: ManagementScope): number {
 }
 
 /**
- * One district's key and name: "Gulu City" and "Gulu District" are one
- * district, "Gulu", as on District performance and the dashboard — counted
- * apart, "Districts reporting" read two districts where the other pages read
- * one.
+ * One district's key and name: "Gulu District" and "gulu" are one district,
+ * "Gulu", as on District performance and the dashboard. "Gulu City" is a
+ * different district and keeps its own row and name.
  */
-const DISTRICT_UNIT_SUFFIX = /\s+(district|city)$/i;
+const DISTRICT_UNIT_SUFFIX = /\s+district$/i;
 function districtKey(name: string): string {
 	return name.trim().replace(DISTRICT_UNIT_SUFFIX, "").toLowerCase();
 }

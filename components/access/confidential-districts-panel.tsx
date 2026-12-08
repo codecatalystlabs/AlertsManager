@@ -51,13 +51,14 @@ import { cn } from "@/lib/utils";
 const COUNT = new Intl.NumberFormat("en-UG");
 const REASON_MAX = 500;
 
+/** The API's services.CanonicalDistrict: " district" only — a City is its own district. */
 function canonical(name: string | null | undefined): string {
-	return (name ?? "").trim().toLowerCase().replace(/\s+(district|city)$/, "").trim();
+	return (name ?? "").trim().toLowerCase().replace(/\s+district$/, "").trim();
 }
 
-/** "Mbale accounts" for "Mbale District" / "Mbale City" / "Mbale". */
+/** "Mbale accounts" for "Mbale District" / "Mbale"; "Mbale City accounts" for the city. */
 function accountsOf(district: string): string {
-	const base = district.trim().replace(/\s+(district|city)$/i, "");
+	const base = district.trim().replace(/\s+district$/i, "");
 	return `${base || district} accounts`;
 }
 
@@ -308,9 +309,12 @@ function DistrictAccessDialog({
 				.map((d) => ({ value: d, label: d })),
 		[options.districts, markedKeys]
 	);
-	const twin = useMemo(() => {
-		const k = canonical(district);
-		return k ? options.districts.find((d) => d !== district && canonical(d) === k) : undefined;
+	// The namesake City/District ("Mbale City" for "Mbale District"): a
+	// different district the mark does NOT cover, so say so.
+	const namesake = useMemo(() => {
+		const base = (name: string) => name.trim().toLowerCase().replace(/\s+(district|city)$/, "");
+		const b = district ? base(district) : "";
+		return b ? options.districts.find((d) => d !== district && base(d) === b) : undefined;
 	}, [district, options.districts]);
 
 	useEffect(() => {
@@ -445,8 +449,8 @@ function DistrictAccessDialog({
 								required
 								error={shownError("district")}
 								hint={
-									twin
-										? `Covers ${twin} too: the two are treated as one district everywhere.`
+									namesake
+										? `${namesake} is a separate district and is not covered. Mark it on its own if it needs the same protection.`
 										: signals != null && district
 											? `${COUNT.format(signals)} signal${signals === 1 ? "" : "s"} recorded in ${district} today.`
 											: undefined

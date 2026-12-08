@@ -8,10 +8,10 @@
  * It exits non-zero on the first failed assertion.
  *
  * WHY THIS FILE EXISTS: the district table is filtered and grouped by the
- * server's CANONICAL district ("Gulu" = Gulu City + Gulu District). If the
- * picker offered "Gulu City" the server would still count both, and the row
- * would read "Gulu" — so the picker, the row label and the division lookup
- * must all strip the same suffixes. The ranking sort is pinned too: a "(%)"
+ * server's CANONICAL district ("Gulu" = Gulu District; "Gulu City" is a
+ * different area). The picker, the row label and the division lookup must all
+ * strip the same suffix (" District" only) or a pick would select one row and
+ * label another. The ranking sort is pinned too: a "(%)"
  * with no signals behind it must never rank as the best or worst district.
  */
 import assert from "node:assert/strict";
@@ -48,13 +48,13 @@ const row = (district: string, region: string, rawData: number, signals: number,
 	verifiedWithin24h: within, riskAssessed: 0, alerts: 0,
 });
 
-// Suffixes: City and District units share one name; nothing else is touched.
-assert.equal(performanceDistrictName("Gulu City"), "Gulu");
+// Suffixes: " District" is dropped; a City keeps its name (a different area).
+assert.equal(performanceDistrictName("Gulu City"), "Gulu City");
 assert.equal(performanceDistrictName(" Gulu District "), "Gulu");
 assert.equal(performanceDistrictName("Madi-Okollo District"), "Madi-Okollo");
 assert.equal(performanceDistrictName("Kampala"), "Kampala");
 
-// Options: merged, region-scoped, carrying their region.
+// Options: City and District apart, region-scoped, carrying their region.
 const regions = [{ id: 1, name: "Acholi" }, { id: 3, name: "Bugisu" }];
 const units = [
 	{ name: "Gulu City", regionId: 1 },
@@ -65,21 +65,30 @@ const units = [
 assert.deepEqual(performanceDistrictOptions(units, regions, []), [
 	{ name: "Agago", region: "Acholi" },
 	{ name: "Gulu", region: "Acholi" },
-	{ name: "Mbale", region: "Bugisu" },
+	{ name: "Gulu City", region: "Acholi" },
+	{ name: "Mbale City", region: "Bugisu" },
 ]);
 assert.deepEqual(
 	performanceDistrictOptions(units, regions, ["bugisu"]).map((o) => o.name),
-	["Mbale"]
+	["Mbale City"]
 );
 
-// A REOC is offered its region's districts plus its own, and never the whole
+// A REOC is offered its regions' districts plus its own, and never the whole
 // country when it has neither.
 assert.deepEqual(
-	areaDistrictOptions(units, regions, "Bugisu", ["Gulu City", "Mbale District"]).map((o) => o.name),
-	["Gulu", "Mbale"]
+	areaDistrictOptions(units, regions, ["Bugisu"], ["Gulu City", "Mbale District"]).map((o) => o.name),
+	// Bugisu holds Mbale City; the assigned Gulu City is added; Mbale District
+	// is not in `units`, and is NOT satisfied by Mbale City.
+	["Gulu City", "Mbale City"]
 );
-assert.deepEqual(areaDistrictOptions(units, regions, "", ["Agago District"]).map((o) => o.name), ["Agago"]);
-assert.deepEqual(areaDistrictOptions(units, regions, "", []), []);
+assert.deepEqual(areaDistrictOptions(units, regions, [], ["Agago District"]).map((o) => o.name), ["Agago"]);
+assert.deepEqual(areaDistrictOptions(units, regions, [], []), []);
+assert.deepEqual(areaDistrictOptions(units, regions, [" "], []), []);
+// A REOC holding two regions is offered the districts of both.
+assert.deepEqual(
+	areaDistrictOptions(units, regions, ["Acholi", "Bugisu"], []).map((o) => o.name),
+	["Agago", "Gulu", "Gulu City", "Mbale City"]
+);
 
 // Columns: the district table labels by district, then region, then the funnel.
 assert.deepEqual(

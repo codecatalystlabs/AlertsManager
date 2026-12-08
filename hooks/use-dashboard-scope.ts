@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { areaLabel, assignedDistricts, isDistrictScoped, isRegionScoped } from "@/lib/access";
+import { areaLabel, assignedDistricts, assignedRegions, isDistrictScoped, isRegionScoped } from "@/lib/access";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { User } from "@/lib/auth";
 import {
@@ -46,8 +46,9 @@ export interface DashboardScope {
 	scopedToDistrict: boolean;
 	assignedDistrict: string | undefined;
 	scopedToRegion: boolean;
-	assignedRegion: string | undefined;
-	/** Districts a REOC covers on top of its region. */
+	/** Every region a REOC covers (empty for other scopes). */
+	assignedRegions: string[];
+	/** Districts a REOC covers on top of its regions. */
 	assignedDistricts: string[];
 	/** One line describing what the figures cover, for the page subtitle. */
 	scopeLabel: string;
@@ -67,7 +68,7 @@ export function useDashboardScope(): DashboardScope {
 	const scopedToDistrict = isDistrictScoped(user);
 	const assignedDistrict = user?.district?.trim();
 	const scopedToRegion = isRegionScoped(user);
-	const assignedRegion = user?.region?.trim();
+	const areaRegions = useMemo(() => assignedRegions(user), [user]);
 	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
 
 	const setRegion = useCallback((value: string) => {
@@ -91,10 +92,12 @@ export function useDashboardScope(): DashboardScope {
 	const scopeLabel =
 		scopedToDistrict && assignedDistrict
 			? `Showing data for ${withDistrictWord(assignedDistrict)} only`
-			: scopedToRegion && (assignedRegion || extraDistricts.length > 0)
+			: scopedToRegion && (areaRegions.length > 0 || extraDistricts.length > 0)
 				? district !== "all"
 					? `Showing data for ${withDistrictWord(district)} (${areaLabel(user)})`
-					: `Showing data for ${areaLabel(user)} only`
+					: region !== "all"
+						? `Showing data for ${region} region (${areaLabel(user)})`
+						: `Showing data for ${areaLabel(user)} only`
 				: isUnbounded
 					? "Showing all-time data"
 					: "Showing data for the selected range";
@@ -115,7 +118,7 @@ export function useDashboardScope(): DashboardScope {
 		scopedToDistrict,
 		assignedDistrict,
 		scopedToRegion,
-		assignedRegion,
+		assignedRegions: areaRegions,
 		assignedDistricts: extraDistricts,
 		scopeLabel,
 	};

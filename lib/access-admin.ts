@@ -154,12 +154,16 @@ export function canGiveRole(
 
 // ── Areas ───────────────────────────────────────────────────────────────────
 
-/** "Kampala District" / "kampala" / "Masaka City" → "kampala" / "masaka". */
+/**
+ * "Kampala District" / "kampala" → "kampala"; "Masaka City" → "masaka city".
+ * The API's services.CanonicalDistrict: a City is a different area from its
+ * namesake District, so " city" is kept.
+ */
 export function canonicalArea(name: string | null | undefined): string {
 	return (name ?? "")
 		.trim()
 		.toLowerCase()
-		.replace(/\s+(district|city)$/, "")
+		.replace(/\s+district$/, "")
 		.trim();
 }
 
@@ -183,7 +187,8 @@ export function matchAreaOption(options: readonly string[], stored: string | nul
 
 /**
  * Whether an account's role needs an area it does not have. A region-scoped
- * (REOC) account needs a region, districts, or both.
+ * (REOC) account needs regions, districts, or both; region is the first of its
+ * regions, so it alone tells whether there are any.
  */
 export function missingArea(
 	scope: Scope | undefined,
@@ -242,14 +247,15 @@ export function auditSentence(entry: Pick<AuditEntry, "action" | "table" | "reco
 
 	switch (entry.action) {
 		case "user_created": {
-			const area = str(d.district) || [str(d.region), str(d.districts)].filter(Boolean).join(" + ");
+			// Entries written before multi-region accounts carry region.
+			const area = str(d.district) || [str(d.regions) || str(d.region), str(d.districts)].filter(Boolean).join(" + ");
 			return { text: `created account ${who} with role ${str(d.role) || "—"}${area ? ` (${area})` : ""}`, details: [] };
 		}
 		case "user_updated": {
 			const parts: string[] = [];
 			const roleChange = changes.role as Change | undefined;
 			if (roleChange) parts.push(`changed ${who}'s role from ${roleChange.from || "no role"} to ${roleChange.to || "no role"}`);
-			for (const area of ["district", "region", "districts"] as const) {
+			for (const area of ["district", "region", "regions", "districts"] as const) {
 				const c = changes[area] as Change | undefined;
 				if (!c) continue;
 				parts.push(c.to ? `set ${who}'s ${area} to ${c.to}` : `cleared ${who}'s ${area}`);

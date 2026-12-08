@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard, accentInk } from "@/components/ui/stat-card";
 import { useToast } from "@/hooks/use-toast";
-import { can, PERM } from "@/lib/access";
+import { accountRegions, can, PERM } from "@/lib/access";
 import { fetchUsers, type ManagedUser } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
 import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
@@ -707,7 +707,7 @@ function LinkDialog({
 													</span>
 													<span className="block break-all text-xs text-muted-foreground">
 														@{u.username} · {u.email || "no email"} · {u.role?.name ?? "No role"}
-														{u.district ? ` · ${u.district}` : u.region ? ` · ${u.region}` : ""}
+														{u.district ? ` · ${u.district}` : accountRegions(u).length ? ` · ${accountRegions(u).join(", ")}` : ""}
 													</span>
 												</span>
 											</label>
