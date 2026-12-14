@@ -133,6 +133,10 @@ export function AlertEditDialog({
 		alertCaseAge: "",
 		numberAffected: "",
 		alertCaseSex: "",
+		alertCaseOccupation: "",
+		/** "" (not answered), "Yes" or "No". */
+		alertCaseHistoryOfTravel: "",
+		alertCaseTravelDetails: "",
 		pointOfContactName: "",
 		pointOfContactPhone: "",
 		history: "",
@@ -187,6 +191,12 @@ export function AlertEditDialog({
 						? String(alert.numberAffected)
 						: "",
 				alertCaseSex: alert.alertCaseSex || "",
+				alertCaseOccupation: alert.alertCaseOccupation || "",
+				alertCaseHistoryOfTravel:
+					alert.alertCaseHistoryOfTravel === "Yes" || alert.alertCaseHistoryOfTravel === "No"
+						? alert.alertCaseHistoryOfTravel
+						: "",
+				alertCaseTravelDetails: alert.alertCaseTravelDetails || "",
 				pointOfContactName: alert.pointOfContactName || "",
 				pointOfContactPhone: alert.pointOfContactPhone || "",
 				history: alert.history || "",
@@ -292,6 +302,13 @@ export function AlertEditDialog({
 				alertCaseAge: parseInt(formData.alertCaseAge) || 0,
 				numberAffected: parseNumberAffected(formData.numberAffected),
 				alertCaseSex: formData.alertCaseSex,
+				alertCaseOccupation: formData.alertCaseOccupation.trim(),
+				// Clearing the answer clears it on the server too (null = not answered).
+				alertCaseHistoryOfTravel: formData.alertCaseHistoryOfTravel || null,
+				alertCaseTravelDetails:
+					formData.alertCaseHistoryOfTravel === "Yes"
+						? formData.alertCaseTravelDetails.trim()
+						: "",
 				pointOfContactName: formData.pointOfContactName,
 				pointOfContactPhone: formData.pointOfContactPhone,
 				history: formData.history,
@@ -584,6 +601,44 @@ export function AlertEditDialog({
 										]}
 									/>
 								</FieldGroup>
+								<Field label="Occupation" htmlFor={fid("alertCaseOccupation")} optional className="sm:col-span-1 lg:col-span-2">
+									<Input
+										value={formData.alertCaseOccupation}
+										onChange={(e) => handleInputChange("alertCaseOccupation", e.target.value)}
+										placeholder="e.g. farmer, trader, health worker"
+										autoComplete="off"
+										maxLength={255}
+										className={CONTROL}
+									/>
+								</Field>
+								<FieldGroup legend="History of travel" optional className="sm:col-span-1 lg:col-span-2">
+									<ChoiceGroup
+										value={formData.alertCaseHistoryOfTravel}
+										onValueChange={(value) => handleInputChange("alertCaseHistoryOfTravel", value)}
+										onClear={() => handleInputChange("alertCaseHistoryOfTravel", "")}
+										options={[
+											{ value: "Yes", label: "Yes" },
+											{ value: "No", label: "No" },
+										]}
+									/>
+								</FieldGroup>
+								{formData.alertCaseHistoryOfTravel === "Yes" && (
+									<Field
+										label="Travel details"
+										htmlFor={fid("alertCaseTravelDetails")}
+										optional
+										className="col-span-full"
+										hint="Where they went, when, and how long they stayed."
+									>
+										<Textarea
+											value={formData.alertCaseTravelDetails}
+											onChange={(e) => handleInputChange("alertCaseTravelDetails", e.target.value)}
+											rows={2}
+											placeholder="e.g. Kasese to Goma, DRC, 2–9 December; came back by bus"
+											className="min-h-16"
+										/>
+									</Field>
+								)}
 								<Field label="Next of kin name" htmlFor={fid("pointOfContactName")} optional className="sm:col-span-1 lg:col-span-2">
 									<Input
 										value={formData.pointOfContactName}

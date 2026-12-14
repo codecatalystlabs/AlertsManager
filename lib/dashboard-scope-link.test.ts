@@ -6,11 +6,25 @@
  *   node --experimental-strip-types lib/dashboard-scope-link.test.ts
  */
 import assert from "node:assert/strict";
-import {
-	scopeFromSearchParams,
-	withDashboardScope,
-	type DashboardLinkScope,
-} from "./dashboard-scope-link.ts";
+import { registerHooks } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, resolve as resolvePath } from "node:path";
+import type { DashboardLinkScope } from "./dashboard-scope-link.ts";
+
+// dashboard-scope-link.ts imports a sibling through the "@/..." path alias,
+// which bare node cannot resolve; map it to the project root.
+const projectRoot = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
+registerHooks({
+	resolve(specifier, context, nextResolve) {
+		if (specifier.startsWith("@/")) {
+			const target = resolvePath(projectRoot, specifier.slice(2));
+			return { url: pathToFileURL(`${target}.ts`).href, shortCircuit: true };
+		}
+		return nextResolve(specifier, context);
+	},
+});
+
+const { scopeFromSearchParams, withDashboardScope } = await import("./dashboard-scope-link.ts");
 
 let passed = 0;
 const check = (name: string, fn: () => void) => {
@@ -22,17 +36,17 @@ const check = (name: string, fn: () => void) => {
 const unscoped: DashboardLinkScope = {
 	from: "",
 	to: "",
-	region: "all",
-	district: "all",
-	division: "all",
+	regions: [],
+	districts: [],
+	divisions: [],
 	disease: "all",
 };
 const scoped: DashboardLinkScope = {
 	from: "2026-09-01",
 	to: "2026-09-30",
-	region: "Tooro",
-	district: "Kasese",
-	division: "all",
+	regions: ["Tooro"],
+	districts: ["Kasese District", "Kasese City"],
+	divisions: [],
 	disease: "EbolaVirusDisease,ViralHemorrhagicFever",
 };
 
@@ -49,8 +63,8 @@ check("a scope is appended, keeping the stage", () => {
 	assert.equal(url.searchParams.get("from_date"), "2026-09-01");
 	assert.equal(url.searchParams.get("to_date"), "2026-09-30");
 	assert.equal(url.searchParams.get("region"), "Tooro");
-	assert.equal(url.searchParams.get("district"), "Kasese");
-	assert.equal(url.searchParams.get("division"), null, "\"all\" is not sent");
+	assert.equal(url.searchParams.get("district"), "Kasese District,Kasese City", "several picks travel comma-separated");
+	assert.equal(url.searchParams.get("division"), null, "no pick is not sent");
 	assert.equal(url.searchParams.get("disease"), "EbolaVirusDisease,ViralHemorrhagicFever");
 });
 
@@ -59,9 +73,9 @@ check("round trip: what the link carries is what the list applies", () => {
 	assert.deepEqual(scopeFromSearchParams(url.searchParams), {
 		fromDate: "2026-09-01",
 		toDate: "2026-09-30",
-		region: "Tooro",
-		district: "Kasese",
-		division: "all",
+		regions: ["Tooro"],
+		districts: ["Kasese District", "Kasese City"],
+		divisions: [],
 		disease: "EbolaVirusDisease,ViralHemorrhagicFever",
 	});
 });
@@ -76,11 +90,18 @@ check("one dimension set replaces the rest with \"no filter\"", () => {
 	assert.deepEqual(scopeFromSearchParams(new URLSearchParams("district=Gulu")), {
 		fromDate: "",
 		toDate: "",
-		region: "all",
-		district: "Gulu",
-		division: "all",
+		regions: [],
+		districts: ["Gulu"],
+		divisions: [],
 		disease: "all",
 	});
+});
+
+check("an old single-name link still opens its list; \"all\" means no pick", () => {
+	const scope = scopeFromSearchParams(new URLSearchParams("region=all&district=Gulu&division=all"));
+	assert.deepEqual(scope?.regions, []);
+	assert.deepEqual(scope?.districts, ["Gulu"]);
+	assert.deepEqual(scope?.divisions, []);
 });
 
 console.log(`dashboard-scope-link: ${passed} checks passed`);

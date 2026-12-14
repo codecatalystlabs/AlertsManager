@@ -47,13 +47,13 @@ const AdminOverviewCharts = dynamic(
  */
 export function SignalOverviewPanel(): React.JSX.Element {
 	const scope = useDashboardScope();
-	const { range, district, region, division, response, isUnbounded } = scope;
+	const { range, districtParam, regionParam, divisionParam, response, isUnbounded } = scope;
 	const { summary, loading, error, refetch } = useDashboardSummary(
 		range,
-		district,
-		region,
+		districtParam,
+		regionParam,
 		response,
-		division
+		divisionParam
 	);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -139,8 +139,9 @@ export function SignalOverviewPanel(): React.JSX.Element {
 					scope={{
 						fromDate: range.from || undefined,
 						toDate: range.to || undefined,
-						district,
-						region,
+						district: districtParam,
+						region: regionParam,
+						division: divisionParam,
 					}}
 				/>
 			</div>

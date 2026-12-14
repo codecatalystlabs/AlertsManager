@@ -61,6 +61,11 @@ import { cn } from "@/lib/utils";
 import { SignalSummaryCard } from "@/components/signal-summary";
 import { alertEntryStatus, alertResponse } from "@/constants";
 import { resolveAlertResponseCode } from "@/lib/resolve-alert-response";
+import {
+	traumaAnswerOf,
+	traumaDeathPayload,
+	type TraumaAnswer,
+} from "@/lib/trauma-death";
 
 /**
  * Verification — EBS step 3, asked as the one question it actually is.
@@ -195,6 +200,10 @@ export function AlertVerificationDialog({
 	// intake gets corrected, not re-entered from scratch. Optional: left blank,
 	// no status is sent and the stored one stands.
 	const [status, setStatus] = useState("");
+	// Whether a death was due to trauma. Asked only beside a Dead status — a
+	// 6767, eCHIS or POE signal arrives without it, so verification is the
+	// first place anyone can answer it. Prefilled from the signal; optional.
+	const [traumaDeath, setTraumaDeath] = useState<TraumaAnswer>("");
 	// Suspected etiology — what the verifier thinks this is. Also prefilled, and
 	// also optional: "we do not know yet" is a normal answer at verification.
 	const [etiology, setEtiology] = useState("");
@@ -237,6 +246,7 @@ export function AlertVerificationDialog({
 		setDiscardReason("");
 		setNote("");
 		setStatus(entryStatusOf(alert.status));
+		setTraumaDeath(traumaAnswerOf(alert.isTraumaDeath));
 		setEtiology(resolveAlertResponseCode(String(alert.response ?? "")));
 		setError(null);
 		setSuccess(null);
@@ -250,6 +260,7 @@ export function AlertVerificationDialog({
 	}, [isOpen, alert?.id, isTokenlessMode]);
 
 	const isFieldLevel = level === VERIFICATION_LEVEL_FIELD;
+	const traumaIdBase = `vtrauma${useId().replace(/:/g, "")}`;
 
 	const outcome: VerificationOutcome | "" =
 		answer === "confirm"
@@ -296,8 +307,12 @@ export function AlertVerificationDialog({
 		try {
 			// ---- 6767 / eCHIS / POE: verify the signal into alerts --------
 			if (isTokenlessMode) {
+				const sentStatus = answer === "confirm" ? status : "";
 				const payload = buildEidsrVerifyPayload({
-					status: answer === "confirm" ? status : "",
+					status: sentStatus,
+					isTraumaDeath: sentStatus
+						? traumaDeathPayload(sentStatus, traumaDeath)
+						: undefined,
 					response: answer === "confirm" ? etiology : "",
 					verificationOutcome: outcome,
 					verificationNote: trimmedNote,
@@ -369,6 +384,13 @@ export function AlertVerificationDialog({
 				// Omitted when blank, so an untouched field never overwrites
 				// the status or etiology the signal already carries.
 				status: (answer === "confirm" && status) || undefined,
+				// Sent with the status and only with it: the server writes
+				// the two together, so null clears an answer the verifier
+				// removed, and an untouched status leaves both alone.
+				isTraumaDeath:
+					answer === "confirm" && status
+						? traumaDeathPayload(status, traumaDeath)
+						: undefined,
 				response: (answer === "confirm" && etiology) || undefined,
 				// No verification date/time: the server stamps it from its own
 				// clock when this answer verifies the signal (an escalation
@@ -570,7 +592,14 @@ export function AlertVerificationDialog({
 									hint="Prefilled from the signal. Change it if the person's status has changed; leave it as it is and the recorded status stands."
 								>
 									{(control) => (
-										<Select value={status} onValueChange={setStatus}>
+										<Select
+											value={status}
+											onValueChange={(next) => {
+												setStatus(next);
+												// The trauma answer belongs to a death.
+												if (next !== "Dead") setTraumaDeath("");
+											}}
+										>
 											<SelectTrigger {...control} className="w-full sm:w-64">
 												<SelectValue placeholder="Alive, dead or unknown" />
 											</SelectTrigger>
@@ -584,6 +613,29 @@ export function AlertVerificationDialog({
 										</Select>
 									)}
 								</Field>
+							)}
+
+							{/* The trauma question, as the add-alert form asks it.
+							    Signals from 6767, eCHIS and POE never had it
+							    asked, so this is where their deaths get it. */}
+							{answer === "confirm" && status === "Dead" && (
+								<FieldGroup
+									legend={<span id={traumaIdBase}>Was the death due to trauma?</span>}
+									optional
+									hint="Trauma means a physical injury. Leave unanswered if you do not know."
+								>
+									<ChoiceGroup<"yes" | "no">
+										name={traumaIdBase}
+										aria-labelledby={traumaIdBase}
+										value={traumaDeath}
+										onValueChange={(v) => setTraumaDeath(v)}
+										onClear={() => setTraumaDeath("")}
+										options={[
+											{ value: "yes", label: "Yes" },
+											{ value: "no", label: "No" },
+										]}
+									/>
+								</FieldGroup>
 							)}
 
 							{/* Suspected etiology — the same disease taxonomy the

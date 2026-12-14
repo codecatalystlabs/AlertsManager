@@ -18,6 +18,7 @@ import {
 	CommandList,
 } from "@/components/ui/command";
 import type { GeoFeature, GeoFeatureCollection } from "@/lib/fetch-geo";
+import { matchesSearch, normalizeForSearch } from "@/lib/option-search";
 
 export type MapSearchHit =
 	| { kind: "region"; feature: GeoFeature }
@@ -84,9 +85,10 @@ export function MapSearchDialog({
 				<Command
 					className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
 					filter={(value, search, keywords) => {
-						const v = value.toLowerCase();
-						const q = search.trim().toLowerCase();
-						if (!v.includes(q)) return 0;
+						// The app-wide matching rule (lib/option-search), ranked.
+						if (!matchesSearch(value, search)) return 0;
+						const v = normalizeForSearch(value);
+						const q = normalizeForSearch(search);
 						// Name-prefix matches first; among equals, areas that carry
 						// signals first — so "Gulu" ranks Gulu District (which holds
 						// the pair's count) above Gulu City.

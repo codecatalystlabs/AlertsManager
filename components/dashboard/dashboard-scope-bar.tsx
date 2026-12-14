@@ -18,9 +18,7 @@ import {
 import { DISEASE_SCOPE_OPTIONS } from "@/lib/disease-scope";
 import type { DashboardScope } from "@/hooks/use-dashboard-scope";
 import { DashboardRangePicker } from "./dashboard-range-picker";
-import { DashboardDistrictPicker } from "./dashboard-district-picker";
-import { DashboardDivisionPicker } from "./dashboard-division-picker";
-import { DashboardRegionPicker } from "./dashboard-region-picker";
+import { LocationFilterFields } from "@/components/filters/location-filter-fields";
 import { areaLabel } from "@/lib/access";
 
 /** A REOC's area in a few words: "Acholi", "Acholi + 2 districts", "Lira District". */
@@ -100,14 +98,12 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 		isDownloadingExcel,
 	}) => {
 		const {
-			region,
-			district,
-			division,
+			regions,
+			districts,
+			divisions,
 			response,
 			setRange,
-			setRegion,
-			setDistrict,
-			setDivision,
+			setLocation,
 			setResponse,
 			scopedToDistrict,
 			assignedDistrict,
@@ -116,6 +112,9 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 			assignedDistricts,
 			scopeLabel,
 		} = scope;
+
+		const fieldClass = "space-y-1 w-[180px] max-sm:w-full";
+		const triggerClass = "h-8 w-full text-xs";
 
 		const lockedChip =
 			"flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 text-xs font-medium text-foreground";
@@ -191,46 +190,42 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 									<span>{reocChip(assignedRegions, assignedDistricts)}</span>
 								</div>
 							</ScopeField>
-							{/* Several regions: narrow to one of them. The server keeps
-							    any region filter inside the account's area. */}
-							{assignedRegions.length > 1 && (
-								<DashboardRegionPicker
-									value={region}
-									onChange={setRegion}
-									disabled={loading}
-									only={assignedRegions}
-								/>
-							)}
-							<DashboardDistrictPicker
-								value={district}
-								onChange={setDistrict}
+							{/* Narrow inside the area: several regions and districts at
+							    once. The server keeps every pick inside the account's
+							    area. */}
+							<LocationFilterFields
+								idPrefix="dashboard"
+								value={{ regions, districts, divisions }}
+								onChange={setLocation}
+								area={{ regions: assignedRegions, districts: assignedDistricts }}
+								hide={{ region: assignedRegions.length <= 1 }}
 								disabled={loading}
-								region={region}
-								areaRegions={assignedRegions}
-								extraDistricts={region === "all" ? assignedDistricts : []}
+								fieldClassName={fieldClass}
+								triggerClassName={triggerClass}
 							/>
 						</>
 					) : (
-						<>
-							<DashboardRegionPicker
-								value={region}
-								onChange={setRegion}
-								disabled={loading}
-							/>
-							<DashboardDistrictPicker
-								value={district}
-								onChange={setDistrict}
-								disabled={loading}
-								region={region}
-							/>
-						</>
+						<LocationFilterFields
+							idPrefix="dashboard"
+							value={{ regions, districts, divisions }}
+							onChange={setLocation}
+							disabled={loading}
+							fieldClassName={fieldClass}
+							triggerClassName={triggerClass}
+						/>
 					)}
-					<DashboardDivisionPicker
-						value={division}
-						onChange={setDivision}
-						disabled={loading}
-						district={scopedToDistrict ? assignedDistrict : district}
-					/>
+					{scopedToDistrict && (
+						<LocationFilterFields
+							idPrefix="dashboard"
+							value={{ regions: [], districts: [], divisions }}
+							onChange={setLocation}
+							hide={{ region: true, district: true }}
+							divisionDistricts={assignedDistrict ? [assignedDistrict] : []}
+							disabled={loading}
+							fieldClassName={fieldClass}
+							triggerClassName={triggerClass}
+						/>
+					)}
 					<ScopeField label="Response type" htmlFor="dashboard-response">
 						<Select value={response} onValueChange={setResponse} disabled={loading}>
 							<SelectTrigger id="dashboard-response" className="h-8 w-[160px] text-xs">

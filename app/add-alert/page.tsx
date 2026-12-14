@@ -88,6 +88,14 @@ function toPdfData(
 		caseName: values.caseName,
 		caseAge: values.caseAge,
 		caseSex: values.caseSex,
+		caseOccupation: values.caseOccupation,
+		historyOfTravel:
+			values.historyOfTravel === "yes"
+				? "Yes"
+				: values.historyOfTravel === "no"
+					? "No"
+					: "",
+		travelDetails: values.historyOfTravel === "yes" ? values.travelDetails : "",
 		nextOfKinName: values.nextOfKinName,
 		nextOfKinPhone: values.nextOfKinPhone,
 		caseDescription: values.caseDescription,

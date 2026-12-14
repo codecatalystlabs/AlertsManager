@@ -21,6 +21,7 @@ import {
 	type DiscardLevelFilter,
 } from "@/lib/discard-level";
 import { scopeFromSearchParams, scopeKey } from "@/lib/dashboard-scope-link";
+import { toListParam } from "@/lib/location-filter";
 import { diseaseScopeLabel } from "@/lib/disease-scope";
 import { ErrorAlert } from "@/components/dashboard";
 import { TriageDialog } from "@/components/triage";
@@ -421,13 +422,14 @@ export default function CallLogsPage(): React.JSX.Element {
 			/>
 
 			{/* The pipeline itself, above the list it filters. Scoped to the same
-			    region/district the list is showing, so the strip never reports a
-			    national total beside a district queue. */}
+			    regions/districts/divisions the list is showing, so the strip never
+			    reports a national total beside a district queue. */}
 			<PipelineStrip
 				activeStage={viewStage}
 				params={{
-					region: filters.region,
-					district: filters.district,
+					region: toListParam(filters.regions),
+					district: toListParam(filters.districts),
+					division: toListParam(filters.divisions),
 					from_date: filters.fromDate,
 					to_date: filters.toDate,
 				}}

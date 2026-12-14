@@ -19,6 +19,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { commandFilter } from "@/lib/option-search";
 
 export interface SelectOption {
 	value: string;
@@ -92,7 +93,7 @@ export function SearchableSelect({
 				align="start"
 				className="w-[--radix-popover-trigger-width] p-0"
 			>
-				<Command>
+				<Command filter={commandFilter}>
 					<CommandInput placeholder={searchPlaceholder} />
 					<CommandList>
 						<CommandEmpty>{emptyText}</CommandEmpty>
@@ -227,7 +228,7 @@ export function MultiSelect({
 				align="start"
 				className="w-[--radix-popover-trigger-width] p-0"
 			>
-				<Command>
+				<Command filter={commandFilter}>
 					<CommandInput placeholder={searchPlaceholder} />
 					<CommandList>
 						<CommandEmpty>{emptyText}</CommandEmpty>

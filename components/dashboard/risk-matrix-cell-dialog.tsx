@@ -33,8 +33,10 @@ export interface RiskMatrixCellTarget {
 export interface RiskMatrixScope {
 	fromDate?: string;
 	toDate?: string;
+	/** Comma-separated picks, or "all". */
 	district?: string;
 	region?: string;
+	division?: string;
 }
 
 interface Props {
@@ -73,6 +75,7 @@ export function RiskMatrixCellDialog({ target, scope, onClose }: Props) {
 					scope.toDate ?? "",
 					scope.district ?? "all",
 					scope.region ?? "all",
+					scope.division ?? "all",
 				]
 			: null,
 		() =>
@@ -84,6 +87,8 @@ export function RiskMatrixCellDialog({ target, scope, onClose }: Props) {
 				district:
 					scope.district && scope.district !== "all" ? scope.district : undefined,
 				region: scope.region && scope.region !== "all" ? scope.region : undefined,
+				division:
+					scope.division && scope.division !== "all" ? scope.division : undefined,
 				limit: 200,
 				sort_by: "date",
 				order: "desc",

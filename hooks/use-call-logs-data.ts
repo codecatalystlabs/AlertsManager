@@ -24,6 +24,7 @@ import { sourceFilterValues } from '@/lib/source-of-alert';
 import { isSignalOrigin, signalOriginLabel } from '@/lib/signal-origin';
 import { discardLevelLabel, isDiscardLevel } from '@/lib/discard-level';
 import { useInvalidateAlerts } from '@/hooks/use-invalidate-alerts';
+import { describePicks, toListParam } from '@/lib/location-filter';
 
 /** Server-side sort selection for the call-logs list. */
 export interface CallLogsSort {
@@ -130,6 +131,12 @@ export interface AlertLog {
     alertCaseSubCounty: string;
     alertCaseDistrict: string;
     alertCaseNationality: string;
+    alertCaseOccupation?: string;
+    /** Whether a death was due to trauma; null = not recorded. Only set when status is Dead. */
+    isTraumaDeath?: boolean | null;
+    /** "Yes" / "No"; absent = not answered. */
+    alertCaseHistoryOfTravel?: string;
+    alertCaseTravelDetails?: string;
     pointOfContactName: string;
     pointOfContactRelationship: string;
     pointOfContactPhone: string;
@@ -250,16 +257,16 @@ function toApiParams(
         params.verified = 'no';
     }
 
-    if (filters.region && filters.region !== 'all') {
-        params.region = filters.region;
+    if (filters.regions.length) {
+        params.region = toListParam(filters.regions);
     }
 
-    if (filters.district && filters.district !== 'all') {
-        params.district = filters.district;
+    if (filters.districts.length) {
+        params.district = toListParam(filters.districts);
     }
 
-    if (filters.division && filters.division !== 'all') {
-        params.division = filters.division;
+    if (filters.divisions.length) {
+        params.division = toListParam(filters.divisions);
     }
 
     // A disease scope carried in from the dashboard (?disease=): the same
@@ -453,9 +460,16 @@ function buildExportFilterTokens(filters: CallLogsFilters): string[] {
     // "Awaiting-verification", so the label can be the human one.
     const stage = stageLabel(filters.stage);
     if (stage) tokens.push(stage);
-    if (filters.region && filters.region !== 'all') tokens.push(filters.region);
-    if (filters.district && filters.district !== 'all') tokens.push(filters.district);
-    if (filters.division && filters.division !== 'all') tokens.push(filters.division);
+    // Several picks name themselves up to two, then count ("3 districts"),
+    // so a long pick list cannot push the dates off the end of the name.
+    for (const [picks, noun] of [
+        [filters.regions, 'region'],
+        [filters.districts, 'district'],
+        [filters.divisions, 'division'],
+    ] as const) {
+        const label = describePicks(picks, noun, { separator: '+' });
+        if (label) tokens.push(label);
+    }
     if (filters.status && filters.status !== 'all') tokens.push(filters.status);
     if (filters.verification && filters.verification !== 'all') {
         tokens.push(filters.verification);

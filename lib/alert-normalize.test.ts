@@ -130,4 +130,33 @@ for (const [name, input, expected] of [
 	check(name, alert.isTraumaDeath, expected);
 }
 
+// --- Person affected: occupation and history of travel ----------------------
+// The normalizer is a whitelist; without these the details dialog and the
+// export show blanks for values the API returned.
+
+const [travelCamel] = normalizeAlertsList([
+	{
+		id: 8,
+		alertCaseOccupation: "Trader",
+		alertCaseHistoryOfTravel: "Yes",
+		alertCaseTravelDetails: "Goma, DRC, 2–9 December",
+	},
+]);
+check("camelCase occupation", travelCamel.alertCaseOccupation, "Trader");
+check("camelCase history of travel", travelCamel.alertCaseHistoryOfTravel, "Yes");
+check("camelCase travel details", travelCamel.alertCaseTravelDetails, "Goma, DRC, 2–9 December");
+
+const [travelSnake] = normalizeAlertsList([
+	{
+		id: 9,
+		alert_case_occupation: "Butcher",
+		alert_case_history_of_travel: "No",
+	},
+]);
+check("snake_case occupation", travelSnake.alertCaseOccupation, "Butcher");
+check("snake_case history of travel", travelSnake.alertCaseHistoryOfTravel, "No");
+
+const [noTravel] = normalizeAlertsList([{ id: 10 }]);
+check("unanswered history of travel", noTravel.alertCaseHistoryOfTravel, undefined);
+
 console.log(`ok — ${passed} assertions passed`);

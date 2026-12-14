@@ -1,0 +1,442 @@
+{
+  "pkg": "moh-alerts-ui",
+  "globalName": "MohAlertsUI",
+  "shape": "package",
+  "buildCmd": "node .design-sync/build-ds.mjs",
+  "entry": ".design-sync/.cache/pkg/index.ts",
+  "srcDir": "../../../components",
+  "tsconfig": "../../../tsconfig.json",
+  "cssEntry": "styles.css",
+  "extraEntries": [
+    "lucide-react",
+    "./recharts.ts"
+  ],
+  "storyImports": {
+    "bundle": [
+      "lucide-react",
+      "recharts"
+    ]
+  },
+  "componentSrcMap": {
+    "AccordionContent": null,
+    "AccordionItem": null,
+    "AccordionTrigger": null,
+    "AlertDescription": null,
+    "AlertDialogAction": null,
+    "AlertDialogCancel": null,
+    "AlertDialogContent": null,
+    "AlertDialogDescription": null,
+    "AlertDialogFooter": null,
+    "AlertDialogHeader": null,
+    "AlertDialogOverlay": null,
+    "AlertDialogPortal": null,
+    "AlertDialogTitle": null,
+    "AlertDialogTrigger": null,
+    "AlertTitle": null,
+    "AvatarFallback": null,
+    "AvatarImage": null,
+    "BreadcrumbEllipsis": null,
+    "BreadcrumbItem": null,
+    "BreadcrumbLink": null,
+    "BreadcrumbList": null,
+    "BreadcrumbPage": null,
+    "BreadcrumbSeparator": null,
+    "CardContent": null,
+    "CardDescription": null,
+    "CardFooter": null,
+    "CardHeader": null,
+    "CardTitle": null,
+    "CarouselContent": null,
+    "CarouselItem": null,
+    "CarouselNext": null,
+    "CarouselPrevious": null,
+    "ChartCanvasSkeleton": "../../../components/ui/skeletons.tsx",
+    "ChartContainer": "../../../components/ui/chart.tsx",
+    "ChartLegend": null,
+    "ChartLegendContent": null,
+    "ChartSkeleton": "../../../components/ui/skeletons.tsx",
+    "ChartStyle": null,
+    "ChartTooltip": null,
+    "ChartTooltipContent": null,
+    "ChoiceGroup": "../../../components/ui/field.tsx",
+    "CollapsibleContent": null,
+    "CollapsibleTrigger": null,
+    "CommandDialog": null,
+    "CommandEmpty": null,
+    "CommandGroup": null,
+    "CommandInput": null,
+    "CommandItem": null,
+    "CommandList": null,
+    "CommandSeparator": null,
+    "CommandShortcut": null,
+    "ContextMenuCheckboxItem": null,
+    "ContextMenuContent": null,
+    "ContextMenuGroup": null,
+    "ContextMenuItem": null,
+    "ContextMenuLabel": null,
+    "ContextMenuPortal": null,
+    "ContextMenuRadioGroup": null,
+    "ContextMenuRadioItem": null,
+    "ContextMenuSeparator": null,
+    "ContextMenuShortcut": null,
+    "ContextMenuSub": null,
+    "ContextMenuSubContent": null,
+    "ContextMenuSubTrigger": null,
+    "ContextMenuTrigger": null,
+    "CsvIcon": "../../../components/ui/file-type-icons.tsx",
+    "DetailGrid": "../../../components/ui/detail-fields.tsx",
+    "DetailRow": null,
+    "DialogBody": null,
+    "DialogClose": null,
+    "DialogContent": null,
+    "DialogDescription": null,
+    "DialogFooter": null,
+    "DialogHeader": null,
+    "DialogOverlay": null,
+    "DialogPortal": null,
+    "DialogTitle": null,
+    "DialogTrigger": null,
+    "DropdownMenuCheckboxItem": null,
+    "DropdownMenuContent": null,
+    "DropdownMenuGroup": null,
+    "DropdownMenuItem": null,
+    "DropdownMenuLabel": null,
+    "DropdownMenuPortal": null,
+    "DropdownMenuRadioGroup": null,
+    "DropdownMenuRadioItem": null,
+    "DropdownMenuSeparator": null,
+    "DropdownMenuShortcut": null,
+    "DropdownMenuSub": null,
+    "DropdownMenuSubContent": null,
+    "DropdownMenuSubTrigger": null,
+    "DropdownMenuTrigger": null,
+    "ExcelIcon": "../../../components/ui/file-type-icons.tsx",
+    "FieldGroup": "../../../components/ui/field.tsx",
+    "FieldHintText": null,
+    "FieldMessage": null,
+    "FiltersSkeleton": "../../../components/ui/skeletons.tsx",
+    "FormControl": null,
+    "FormDescription": null,
+    "FormErrorSummary": "../../../components/ui/field.tsx",
+    "FormField": null,
+    "FormFooter": "../../../components/ui/field.tsx",
+    "FormItem": null,
+    "FormLabel": null,
+    "FormMessage": null,
+    "FormSection": "../../../components/ui/field.tsx",
+    "HoverCardContent": null,
+    "HoverCardTrigger": null,
+    "InputOTPGroup": null,
+    "InputOTPSeparator": null,
+    "InputOTPSlot": null,
+    "MenubarCheckboxItem": null,
+    "MenubarContent": null,
+    "MenubarGroup": null,
+    "MenubarItem": null,
+    "MenubarLabel": null,
+    "MenubarMenu": null,
+    "MenubarPortal": null,
+    "MenubarRadioGroup": null,
+    "MenubarRadioItem": null,
+    "MenubarSeparator": null,
+    "MenubarShortcut": null,
+    "MenubarSub": null,
+    "MenubarSubContent": null,
+    "MenubarSubTrigger": null,
+    "MenubarTrigger": null,
+    "NavigationMenuContent": null,
+    "NavigationMenuIndicator": null,
+    "NavigationMenuItem": null,
+    "NavigationMenuLink": null,
+    "NavigationMenuList": null,
+    "NavigationMenuTrigger": null,
+    "NavigationMenuViewport": null,
+    "OptionalMark": null,
+    "PaginationContent": null,
+    "PaginationEllipsis": null,
+    "PaginationItem": null,
+    "PaginationLink": null,
+    "PaginationNext": null,
+    "PaginationPrevious": null,
+    "PopoverContent": null,
+    "PopoverTrigger": null,
+    "RadioGroupItem": null,
+    "RadioMark": null,
+    "RequiredLegend": null,
+    "RequiredMark": null,
+    "ResizableHandle": null,
+    "ResizablePanel": null,
+    "ResizablePanelGroup": "../../../components/ui/resizable.tsx",
+    "ScrollBar": null,
+    "SelectContent": null,
+    "SelectGroup": null,
+    "SelectItem": null,
+    "SelectLabel": null,
+    "SelectScrollDownButton": null,
+    "SelectScrollUpButton": null,
+    "SelectSeparator": null,
+    "SelectTrigger": null,
+    "SelectValue": null,
+    "SheetClose": null,
+    "SheetContent": null,
+    "SheetDescription": null,
+    "SheetFooter": null,
+    "SheetHeader": null,
+    "SheetOverlay": null,
+    "SheetPortal": null,
+    "SheetTitle": null,
+    "SheetTrigger": null,
+    "SidebarContent": null,
+    "SidebarFooter": null,
+    "SidebarGroup": null,
+    "SidebarGroupAction": null,
+    "SidebarGroupContent": null,
+    "SidebarGroupLabel": null,
+    "SidebarHeader": null,
+    "SidebarInput": null,
+    "SidebarInset": null,
+    "SidebarMenu": null,
+    "SidebarMenuAction": null,
+    "SidebarMenuBadge": null,
+    "SidebarMenuButton": null,
+    "SidebarMenuItem": null,
+    "SidebarMenuSkeleton": null,
+    "SidebarMenuSub": null,
+    "SidebarMenuSubButton": null,
+    "SidebarMenuSubItem": null,
+    "SidebarProvider": null,
+    "SidebarRail": null,
+    "SidebarSeparator": null,
+    "SidebarTrigger": null,
+    "SortableHeader": null,
+    "StatCardSkeleton": "../../../components/ui/skeletons.tsx",
+    "StatsGridSkeleton": "../../../components/ui/skeletons.tsx",
+    "TableBody": null,
+    "TableCaption": null,
+    "TableCell": null,
+    "TableFooter": null,
+    "TableHead": null,
+    "TableHeader": null,
+    "TableRow": null,
+    "TableSkeleton": "../../../components/ui/skeletons.tsx",
+    "TabsContent": null,
+    "TabsList": null,
+    "TabsTrigger": null,
+    "TextSummaryCell": null,
+    "ToastAction": null,
+    "ToastClose": null,
+    "ToastDescription": null,
+    "ToastProvider": null,
+    "ToastTitle": null,
+    "ToastViewport": null,
+    "ToggleGroupItem": null,
+    "TooltipContent": null,
+    "TooltipProvider": null,
+    "TooltipTrigger": null,
+    "VerificationBadge": "../../../components/ui/status-badges.tsx",
+    "VerificationStatusBadge": "../../../components/ui/status-badges.tsx",
+    "WhenCell": null
+  },
+  "docsMap": {
+    "Accordion": "../../groups/layout.md",
+    "Alert": "../../groups/feedback.md",
+    "AlertDialog": "../../groups/overlays.md",
+    "AspectRatio": "../../groups/layout.md",
+    "Avatar": "../../groups/data-display.md",
+    "Badge": "../../groups/data-display.md",
+    "Breadcrumb": "../../groups/navigation.md",
+    "Button": "../../groups/actions.md",
+    "Card": "../../groups/data-display.md",
+    "Carousel": "../../groups/layout.md",
+    "ChartCanvasSkeleton": "../../groups/feedback.md",
+    "ChartContainer": "../../groups/data-display.md",
+    "ChartSkeleton": "../../groups/feedback.md",
+    "Checkbox": "../../groups/forms.md",
+    "ChoiceGroup": "../../groups/forms.md",
+    "Collapsible": "../../groups/layout.md",
+    "Command": "../../groups/actions.md",
+    "ConfirmDeleteDialog": "../../groups/overlays.md",
+    "ContextMenu": "../../groups/actions.md",
+    "CsvIcon": "../../groups/data-display.md",
+    "DataTable": "../../groups/data-display.md",
+    "DetailGrid": "../../groups/data-display.md",
+    "Dialog": "../../groups/overlays.md",
+    "DropdownMenu": "../../groups/actions.md",
+    "ExcelIcon": "../../groups/data-display.md",
+    "ExportMenu": "../../groups/actions.md",
+    "Field": "../../groups/forms.md",
+    "FieldGroup": "../../groups/forms.md",
+    "FieldHint": "../../groups/forms.md",
+    "FiltersSkeleton": "../../groups/feedback.md",
+    "FlagStripe": "../../groups/layout.md",
+    "Form": "../../groups/forms.md",
+    "FormErrorSummary": "../../groups/forms.md",
+    "FormFooter": "../../groups/forms.md",
+    "FormSection": "../../groups/forms.md",
+    "HoverCard": "../../groups/overlays.md",
+    "Input": "../../groups/forms.md",
+    "InputOTP": "../../groups/forms.md",
+    "Label": "../../groups/forms.md",
+    "Menubar": "../../groups/actions.md",
+    "MultiSelect": "../../groups/forms.md",
+    "NavigationMenu": "../../groups/navigation.md",
+    "PageHeader": "../../groups/layout.md",
+    "Pagination": "../../groups/navigation.md",
+    "PasswordInput": "../../groups/forms.md",
+    "Popover": "../../groups/overlays.md",
+    "Progress": "../../groups/data-display.md",
+    "RadioGroup": "../../groups/forms.md",
+    "ResizablePanelGroup": "../../groups/layout.md",
+    "ScrollArea": "../../groups/layout.md",
+    "SearchableSelect": "../../groups/forms.md",
+    "Select": "../../groups/forms.md",
+    "Separator": "../../groups/layout.md",
+    "Sheet": "../../groups/overlays.md",
+    "Sidebar": "../../groups/navigation.md",
+    "Skeleton": "../../groups/feedback.md",
+    "Slider": "../../groups/forms.md",
+    "StatCard": "../../groups/data-display.md",
+    "StatCardSkeleton": "../../groups/feedback.md",
+    "StatsGridSkeleton": "../../groups/feedback.md",
+    "Switch": "../../groups/forms.md",
+    "Table": "../../groups/data-display.md",
+    "TableSkeleton": "../../groups/feedback.md",
+    "Tabs": "../../groups/navigation.md",
+    "Textarea": "../../groups/forms.md",
+    "Toast": "../../groups/feedback.md",
+    "Toaster": "../../groups/feedback.md",
+    "Toggle": "../../groups/actions.md",
+    "ToggleGroup": "../../groups/actions.md",
+    "Tooltip": "../../groups/overlays.md",
+    "VerificationBadge": "../../groups/data-display.md",
+    "VerificationStatusBadge": "../../groups/data-display.md"
+  },
+  "overrides": {
+    "Accordion": {
+      "cardMode": "column"
+    },
+    "AlertDialog": {
+      "cardMode": "single"
+    },
+    "Card": {
+      "cardMode": "column"
+    },
+    "Carousel": {
+      "cardMode": "column"
+    },
+    "ChartCanvasSkeleton": {
+      "cardMode": "column"
+    },
+    "ChartContainer": {
+      "cardMode": "column"
+    },
+    "ChartSkeleton": {
+      "cardMode": "column"
+    },
+    "Command": {
+      "cardMode": "single"
+    },
+    "ConfirmDeleteDialog": {
+      "cardMode": "single"
+    },
+    "ContextMenu": {
+      "cardMode": "single",
+      "primaryStory": "SignalRow"
+    },
+    "DataTable": {
+      "cardMode": "column"
+    },
+    "DetailGrid": {
+      "cardMode": "column"
+    },
+    "Dialog": {
+      "cardMode": "single",
+      "primaryStory": "ForwardSignal"
+    },
+    "DropdownMenu": {
+      "cardMode": "single",
+      "primaryStory": "SignalRowActions"
+    },
+    "ExportMenu": {
+      "cardMode": "single",
+      "primaryStory": "SignalRegister"
+    },
+    "FiltersSkeleton": {
+      "cardMode": "column"
+    },
+    "FormErrorSummary": {
+      "cardMode": "column"
+    },
+    "FormFooter": {
+      "cardMode": "column"
+    },
+    "FormSection": {
+      "cardMode": "column"
+    },
+    "HoverCard": {
+      "cardMode": "single",
+      "primaryStory": "SignalPreview"
+    },
+    "Menubar": {
+      "cardMode": "single",
+      "primaryStory": "ExportMenuOpen"
+    },
+    "MultiSelect": {
+      "cardMode": "single",
+      "primaryStory": "OpenRegionFilter"
+    },
+    "NavigationMenu": {
+      "cardMode": "single"
+    },
+    "PageHeader": {
+      "cardMode": "column"
+    },
+    "Pagination": {
+      "cardMode": "column"
+    },
+    "Popover": {
+      "cardMode": "single"
+    },
+    "ResizablePanelGroup": {
+      "cardMode": "column"
+    },
+    "SearchableSelect": {
+      "cardMode": "single",
+      "primaryStory": "OpenDistrictPicker"
+    },
+    "Select": {
+      "cardMode": "single",
+      "primaryStory": "OpenGroupedByRegion"
+    },
+    "Sheet": {
+      "cardMode": "single",
+      "primaryStory": "FilterSignals"
+    },
+    "Sidebar": {
+      "cardMode": "single"
+    },
+    "StatsGridSkeleton": {
+      "cardMode": "column"
+    },
+    "Table": {
+      "cardMode": "column"
+    },
+    "TableSkeleton": {
+      "cardMode": "column"
+    },
+    "Tabs": {
+      "cardMode": "column"
+    },
+    "Toast": {
+      "cardMode": "single"
+    },
+    "Toaster": {
+      "cardMode": "single"
+    },
+    "Tooltip": {
+      "cardMode": "single",
+      "primaryStory": "IconButtonHint"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}

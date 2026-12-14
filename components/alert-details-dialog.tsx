@@ -147,7 +147,7 @@ function NoteBlock({
 			<p className="text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
 				{label}
 			</p>
-			<p className="mt-1 whitespace-pre-wrap rounded-md bg-muted px-2.5 py-1.5 text-sm leading-snug">
+			<p className="mt-1 whitespace-pre-wrap rounded-md bg-muted px-2.5 py-1.5 text-sm leading-snug [overflow-wrap:anywhere]">
 				{value}
 			</p>
 		</div>
@@ -403,6 +403,10 @@ export function AlertDetailsDialog({
 								label="Patient Sex"
 								value={alert.alertCaseSex}
 							/>
+							<Field
+								label="Occupation"
+								value={alert.alertCaseOccupation}
+							/>
 							{alert.status === "Dead" && (
 								<Field
 									label="Trauma Death"
@@ -421,6 +425,10 @@ export function AlertDetailsDialog({
 								}
 							/>
 							<Field
+								label="History of Travel"
+								value={alert.alertCaseHistoryOfTravel}
+							/>
+							<Field
 								label="Next of Kin Name"
 								value={alert.pointOfContactName}
 							/>
@@ -434,6 +442,14 @@ export function AlertDetailsDialog({
 							/>
 						</div>
 
+						<NoteBlock
+							label="Travel Details"
+							value={
+								alert.alertCaseHistoryOfTravel === "Yes"
+									? alert.alertCaseTravelDetails
+									: null
+							}
+						/>
 						<NoteBlock
 							label="Case Description"
 							value={alert.history || "No description provided"}

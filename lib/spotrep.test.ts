@@ -312,4 +312,12 @@ truthy(
 	sparse.recommendations.includes("Intensify surveillance")
 );
 
+// --- A death carries its trauma answer -------------------------------------
+const deathOf = (isTraumaDeath: boolean | null) =>
+	spotRepAutoDraft({ id: 8, alertCaseDistrict: "Gulu", status: "Dead", isTraumaDeath }, { now }).narrative;
+truthy("a trauma death says so", deathOf(true).includes("Patient status at reporting: Dead (trauma death)"));
+truthy("a non-trauma death says so", deathOf(false).includes("Patient status at reporting: Dead (non-trauma death)"));
+truthy("an unanswered death states only the status", deathOf(null).includes("Patient status at reporting: Dead."));
+falsy("an unanswered death is never called non-trauma", deathOf(null).includes("non-trauma"));
+
 console.log(`ok — ${passed} assertions passed`);

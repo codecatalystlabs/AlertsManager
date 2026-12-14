@@ -101,6 +101,10 @@ export interface Alert {
     alertCaseSubCounty?: string
     alertCaseDistrict?: string
     alertCaseNationality?: string
+    alertCaseOccupation?: string
+    /** "Yes" / "No"; absent or null = not answered. */
+    alertCaseHistoryOfTravel?: string | null
+    alertCaseTravelDetails?: string
     pointOfContactName?: string
     pointOfContactRelationship?: string
     pointOfContactPhone?: string
@@ -764,6 +768,11 @@ export class AuthService {
         /** What the desk is asking the field team to check, on an escalation. */
         fieldVerificationRequest?: string
         status?: string
+        /**
+         * Whether a death was due to trauma; null = not known. Sent with the
+         * status, which the server writes it together with.
+         */
+        isTraumaDeath?: boolean | null
         /** Suspected etiology — an alertResponse code. */
         response?: string
         verificationDate?: string

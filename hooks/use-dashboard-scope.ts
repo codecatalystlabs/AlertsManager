@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { areaLabel, assignedDistricts, assignedRegions, isDistrictScoped, isRegionScoped } from "@/lib/access";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { describePicks, toListParam, type LocationPicks } from "@/lib/location-filter";
 import type { User } from "@/lib/auth";
 import {
 	resolveDashboardRange,
@@ -27,17 +28,21 @@ function withDistrictWord(name: string): string {
  */
 export interface DashboardScope {
 	range: DashboardRangeValue;
-	region: string;
-	district: string;
-	/** Division/subcounty within the district; "all" for none. */
-	division: string;
+	/** Picked regions / districts / divisions; empty for every one. */
+	regions: string[];
+	districts: string[];
+	divisions: string[];
+	/** The picks as the API takes them: comma-separated, or "all". */
+	regionParam: string;
+	districtParam: string;
+	divisionParam: string;
 	response: string;
 	setRange: (range: DashboardRangeValue) => void;
-	/** Region scopes the district list, so changing it resets the district. */
-	setRegion: (region: string) => void;
-	/** District scopes the division list, so changing it resets the division. */
-	setDistrict: (district: string) => void;
-	setDivision: (division: string) => void;
+	/**
+	 * Change the region / district / division picks. The picker cascades
+	 * (regions prune districts, districts prune divisions) before calling it.
+	 */
+	setLocation: (change: Partial<LocationPicks>) => void;
 	setResponse: (response: string) => void;
 	/** No date bound and no geography filter — "all-time, everywhere". */
 	isUnbounded: boolean;
@@ -58,9 +63,12 @@ export function useDashboardScope(): DashboardScope {
 	const [range, setRange] = useState<DashboardRangeValue>(() =>
 		resolveDashboardRange(DEFAULT_RANGE_PRESET)
 	);
-	const [region, setRegionState] = useState<string>("all");
-	const [district, setDistrictState] = useState<string>("all");
-	const [division, setDivision] = useState<string>("all");
+	const [location, setLocationState] = useState<LocationPicks>({
+		regions: [],
+		districts: [],
+		divisions: [],
+	});
+	const { regions, districts, divisions } = location;
 	const [response, setResponse] = useState<string>("all");
 
 	// Current user (resolved after mount — localStorage is client-only).
@@ -71,32 +79,32 @@ export function useDashboardScope(): DashboardScope {
 	const areaRegions = useMemo(() => assignedRegions(user), [user]);
 	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
 
-	const setRegion = useCallback((value: string) => {
-		setRegionState(value);
-		setDistrictState("all");
-		setDivision("all");
-	}, []);
-
-	const setDistrict = useCallback((value: string) => {
-		setDistrictState(value);
-		setDivision("all");
+	const setLocation = useCallback((change: Partial<LocationPicks>) => {
+		setLocationState((prev) => ({ ...prev, ...change }));
 	}, []);
 
 	const isUnbounded =
 		!range.from &&
 		!range.to &&
-		district === "all" &&
-		region === "all" &&
-		division === "all";
+		districts.length === 0 &&
+		regions.length === 0 &&
+		divisions.length === 0;
+
+	const districtText =
+		districts.length === 1
+			? withDistrictWord(districts[0])
+			: describePicks(districts, "district");
+	const regionText =
+		regions.length === 1 ? `${regions[0]} region` : describePicks(regions, "region");
 
 	const scopeLabel =
 		scopedToDistrict && assignedDistrict
 			? `Showing data for ${withDistrictWord(assignedDistrict)} only`
 			: scopedToRegion && (areaRegions.length > 0 || extraDistricts.length > 0)
-				? district !== "all"
-					? `Showing data for ${withDistrictWord(district)} (${areaLabel(user)})`
-					: region !== "all"
-						? `Showing data for ${region} region (${areaLabel(user)})`
+				? districtText
+					? `Showing data for ${districtText} (${areaLabel(user)})`
+					: regionText
+						? `Showing data for ${regionText} (${areaLabel(user)})`
 						: `Showing data for ${areaLabel(user)} only`
 				: isUnbounded
 					? "Showing all-time data"
@@ -104,14 +112,15 @@ export function useDashboardScope(): DashboardScope {
 
 	return {
 		range,
-		region,
-		district,
-		division,
+		regions,
+		districts,
+		divisions,
+		regionParam: toListParam(regions) ?? "all",
+		districtParam: toListParam(districts) ?? "all",
+		divisionParam: toListParam(divisions) ?? "all",
 		response,
 		setRange,
-		setRegion,
-		setDistrict,
-		setDivision,
+		setLocation,
 		setResponse,
 		isUnbounded,
 		user,

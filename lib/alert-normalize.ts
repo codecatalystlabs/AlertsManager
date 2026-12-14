@@ -25,6 +25,11 @@ export interface ApiAlert {
 	alertCaseSubCounty?: string;
 	alertCaseDistrict?: string;
 	alertCaseNationality?: string;
+	alertCaseOccupation?: string;
+	/** "Yes" / "No"; absent = not answered. */
+	alertCaseHistoryOfTravel?: string;
+	/** Where, when and how long — only ever present with "Yes". */
+	alertCaseTravelDetails?: string;
 	pointOfContactName?: string;
 	pointOfContactRelationship?: string;
 	pointOfContactPhone?: string;
@@ -260,6 +265,15 @@ export function normalizeAlertFromApi(raw: unknown): ApiAlert {
 		alertCaseDistrict: str(body.alertCaseDistrict ?? body.alert_case_district),
 		alertCaseNationality: str(
 			body.alertCaseNationality ?? body.alert_case_nationality
+		),
+		alertCaseOccupation: str(
+			body.alertCaseOccupation ?? body.alert_case_occupation
+		),
+		alertCaseHistoryOfTravel: str(
+			body.alertCaseHistoryOfTravel ?? body.alert_case_history_of_travel
+		),
+		alertCaseTravelDetails: str(
+			body.alertCaseTravelDetails ?? body.alert_case_travel_details
 		),
 		pointOfContactName: str(
 			body.pointOfContactName ?? body.point_of_contact_name

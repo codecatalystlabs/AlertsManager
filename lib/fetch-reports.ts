@@ -518,11 +518,24 @@ export interface ManagementCascade {
 	ems: number;
 }
 
+/**
+ * The Dead signals split by the trauma question. notRecorded is its own count,
+ * never folded into nonTrauma; the four add up to the Dead section's signals.
+ */
+export interface ManagementDeaths {
+	total: number;
+	trauma: number;
+	nonTrauma: number;
+	notRecorded: number;
+}
+
 export interface ManagementScope {
 	/** Keyed "Alive" / "Dead" / "Unknown". */
 	cascade: Record<string, ManagementCascade>;
 	sections: ManagementStatusSection[];
 	totals: ManagementDistrictRow;
+	/** Absent from a backend older than the trauma split. */
+	deaths?: ManagementDeaths;
 }
 
 export interface ManagementCount {

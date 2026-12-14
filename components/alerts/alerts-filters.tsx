@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { STATUS_OPTIONS } from "@/constants/alerts";
 import { LAYOUT } from "@/constants/layout";
-import { useLocationCascade } from "@/hooks/use-location-cascade";
+import { LocationFilterFields } from "@/components/filters/location-filter-fields";
 import { useSourceOfAlertOptions } from "@/hooks/use-lookup-options";
 import { SLA_FILTER_OPTIONS } from "@/lib/alert-sla";
 import {
@@ -23,10 +23,10 @@ import {
 
 export interface AlertsFilterState {
 	status: string;
-	region: string;
-	district: string;
-	/** Division/subcounty name; "" or "all" = every division. */
-	division: string;
+	/** Picked regions / districts / divisions; empty for every one. */
+	regions: string[];
+	districts: string[];
+	divisions: string[];
 	source: string;
 	fromDate: string;
 	toDate: string;
@@ -49,9 +49,9 @@ const FILTER_GRID_ID = "alerts-filter-grid";
  */
 const HIDDEN_FILTER_KEYS: readonly (keyof AlertsFilterState)[] = [
 	"status",
-	"region",
-	"district",
-	"division",
+	"regions",
+	"districts",
+	"divisions",
 	"source",
 	"sla",
 ];
@@ -67,6 +67,8 @@ const HIDDEN_FILTER_KEYS: readonly (keyof AlertsFilterState)[] = [
 function countHiddenFilters(filters: AlertsFilterState): number {
 	return HIDDEN_FILTER_KEYS.filter((key) => {
 		const value = filters[key];
+		// A pick list counts once, however many it holds; empty is "all".
+		if (Array.isArray(value)) return value.length > 0;
 		return value !== "" && value !== "all";
 	}).length;
 }
@@ -75,18 +77,15 @@ export const AlertsFilters = memo<AlertsFiltersProps>(
 	({ filters, onFiltersChange }) => {
 		// Admin-managed list (Administration -> Dropdown Options).
 		const sourceOptions = useSourceOfAlertOptions();
-		// Region → District → Division cascade (each level scoped to the one
-		// above it), from the official admin-units hierarchy.
-		const {
-			regions,
-			districts: uniqueDistricts,
-			divisions,
-			divisionsLoading,
-			divisionsEnabled,
-		} = useLocationCascade({
-			region: filters.region,
-			district: filters.district,
-		});
+		// Region → District → Division picks, each several at once.
+		const locationPicks = useMemo(
+			() => ({
+				regions: filters.regions,
+				districts: filters.districts,
+				divisions: filters.divisions,
+			}),
+			[filters.regions, filters.districts, filters.divisions]
+		);
 
 		// Collapsed by default, matching the Signal Register: most visits here are
 		// to read the list, not to re-filter it. The quick-range bar and the
@@ -153,113 +152,11 @@ export const AlertsFilters = memo<AlertsFiltersProps>(
 							</Select>
 						</div>
 
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="region-filter" className="text-[11px]">
-								Region
-							</Label>
-							<Select
-								value={filters.region || "all"}
-								onValueChange={(value) =>
-									// Region scopes the district list (and the
-									// divisions below it), so clear both.
-									onFiltersChange({
-										region: value,
-										district: "all",
-										division: "all",
-									})
-								}
-							>
-								<SelectTrigger id="region-filter" className="h-8 text-xs">
-									<SelectValue placeholder="All" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Regions
-									</SelectItem>
-									{regions.map((region) => (
-										<SelectItem
-											key={region}
-											value={region}
-										>
-											{region}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="district-filter" className="text-[11px]">
-								District
-							</Label>
-							<Select
-								value={filters.district}
-								onValueChange={(value) =>
-									// District scopes the division list.
-									onFiltersChange({
-										district: value,
-										division: "all",
-									})
-								}
-							>
-								<SelectTrigger id="district-filter" className="h-8 text-xs">
-									<SelectValue placeholder="All" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Districts
-									</SelectItem>
-									{uniqueDistricts.map(
-										(district) => (
-											<SelectItem
-												key={district}
-												value={district}
-											>
-												{district}
-											</SelectItem>
-										)
-									)}
-								</SelectContent>
-							</Select>
-						</div>
-
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="division-filter" className="text-[11px]">
-								Division
-							</Label>
-							<Select
-								value={filters.division || "all"}
-								onValueChange={(value) =>
-									onFiltersChange({ division: value })
-								}
-								disabled={!divisionsEnabled || divisionsLoading}
-							>
-								<SelectTrigger id="division-filter" className="h-8 text-xs">
-									<SelectValue
-										placeholder={
-											!divisionsEnabled
-												? "Select a district"
-												: divisionsLoading
-												? "Loading…"
-												: "All Divisions"
-										}
-									/>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Divisions
-									</SelectItem>
-									{divisions.map((division) => (
-										<SelectItem
-											key={division}
-											value={division}
-										>
-											{division}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+						<LocationFilterFields
+							idPrefix="alerts"
+							value={locationPicks}
+							onChange={onFiltersChange}
+						/>
 
 						<div className="space-y-1 min-w-0">
 							<Label htmlFor="source-filter" className="text-[11px]">

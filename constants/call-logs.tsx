@@ -113,12 +113,12 @@ export interface CallLogsFilterState {
 	confidential: string;
 	search: string;
 	verification: string;
-	/** Selected region name, or "all" for no region filter. */
-	region: string;
-	/** Selected district name, or "all" for no district filter. */
-	district: string;
-	/** Selected division/subcounty name, or "all" for no division filter. */
-	division: string;
+	/** Picked regions; empty for every region. */
+	regions: string[];
+	/** Picked districts; empty for every district. */
+	districts: string[];
+	/** Picked divisions/subcounties; empty for every division. */
+	divisions: string[];
 	/**
 	 * Disease scope: alertResponse code(s), comma-separated, or "all". Arrives
 	 * only with a link from the dashboard (?disease=) — the filter bar has no
@@ -169,9 +169,9 @@ export const CALL_LOGS_INITIAL_FILTERS: CallLogsFilterState = {
 	stage: "",
 	search: "",
 	verification: "all",
-	region: "all",
-	district: "all",
-	division: "all",
+	regions: [],
+	districts: [],
+	divisions: [],
 	disease: "all",
 	fromDate: "",
 	toDate: "",
@@ -317,6 +317,7 @@ export function alertLogToPdfData(alert: AlertLog): AlertPdfData {
 		date: alert.date,
 		time: alert.time,
 		status: alert.status,
+		isTraumaDeath: alert.isTraumaDeath ?? null,
 		callTaker: alert.callTaker,
 		alertReportedBefore: alert.alertReportedBefore,
 		personReporting: alert.personReporting,
@@ -331,6 +332,10 @@ export function alertLogToPdfData(alert: AlertLog): AlertPdfData {
 		caseName: alert.alertCaseName,
 		caseAge: alert.alertCaseAge,
 		caseSex: alert.alertCaseSex,
+		caseOccupation: alert.alertCaseOccupation,
+		historyOfTravel: alert.alertCaseHistoryOfTravel,
+		travelDetails:
+			alert.alertCaseHistoryOfTravel === "Yes" ? alert.alertCaseTravelDetails : "",
 		nextOfKinName: alert.pointOfContactName,
 		nextOfKinPhone: alert.pointOfContactPhone,
 		caseDescription: alert.history,

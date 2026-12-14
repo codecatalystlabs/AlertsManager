@@ -383,4 +383,31 @@ const stampedCsv = buildCsvLines([{ ...placeholder, restricted: false, personRep
 check("a CSV holding confidential details opens on the stamp", stampedCsv[0], CONFIDENTIAL_STAMP);
 check("…with the header right after", stampedCsv[1].startsWith("Alert ID,"), true);
 
+// --- Trauma death ------------------------------------------------------------
+// Asked beside a Dead status (intake, or verification for 6767/eCHIS/POE
+// signals). An unanswered question must read "Not recorded", never "No".
+
+const deathBase = {
+	id: 6001,
+	date: "2026-12-01T00:00:00",
+	time: "2026-12-01T08:00:00",
+	personReporting: "VHT",
+	contactNumber: "",
+	sourceOfAlert: "Community",
+};
+check("Trauma Death sits beside Status", EXCEL_EXPORT_HEADERS.indexOf("Trauma Death"), EXCEL_EXPORT_HEADERS.indexOf("Status") + 1);
+check("a trauma death says Yes", buildExcelRow({ ...deathBase, status: "Dead", isTraumaDeath: true })["Trauma Death"], "Yes");
+check("a non-trauma death says No", buildExcelRow({ ...deathBase, status: "Dead", isTraumaDeath: false })["Trauma Death"], "No");
+check("an unanswered death says Not recorded", buildExcelRow({ ...deathBase, status: "Dead", isTraumaDeath: null })["Trauma Death"], "Not recorded");
+check("a legacy death with no field says Not recorded", buildExcelRow({ ...deathBase, status: "Dead" })["Trauma Death"], "Not recorded");
+check("someone alive leaves it blank", buildExcelRow({ ...deathBase, status: "Alive", isTraumaDeath: true })["Trauma Death"], "");
+check("a placeholder leaves it blank", locked["Trauma Death"], "");
+const deathCsv = buildCsvLines([
+	{ ...deathBase, status: "Dead", isTraumaDeath: false },
+	{ ...deathBase, id: 6002, status: "Dead", isTraumaDeath: true },
+]);
+check("the CSV carries the column beside Status", deathCsv[0].startsWith("Alert ID,Status,Trauma Death,"), true);
+check("the CSV writes a non-trauma death as No", deathCsv[1].split(",")[2], "No");
+check("the CSV writes a trauma death as Yes", deathCsv[2].split(",")[2], "Yes");
+
 console.log(`ok — ${passed} assertions passed`);

@@ -18,10 +18,13 @@ import {
 } from "@/lib/alert-sla";
 import { feedbackGiven, feedbackIsDue } from "@/lib/alert-feedback";
 import { CONFIDENTIAL_RESTRICTED_VALUE, CONFIDENTIAL_STAMP } from "@/lib/confidential";
+import { traumaDeathLabel } from "@/lib/trauma-death";
 
 export interface ExportableAlert {
 	id?: number;
 	status: string;
+	/** Whether a death was due to trauma; null = not recorded. Only read for Dead. */
+	isTraumaDeath?: boolean | null;
 	date: string;
 	time: string;
 	personReporting: string;
@@ -33,6 +36,10 @@ export interface ExportableAlert {
 	alertCaseName?: string;
 	alertCaseAge?: number;
 	alertCaseSex?: string;
+	alertCaseOccupation?: string;
+	/** "Yes" / "No"; blank = not answered. */
+	alertCaseHistoryOfTravel?: string | null;
+	alertCaseTravelDetails?: string;
 	response?: string;
 	/** Comma-joined signs and symptoms as captured on the alert form. */
 	symptoms?: string | null;
@@ -124,6 +131,10 @@ const SIGNAL_COLUMNS: ExportColumn[] = [
 			a.id != null ? `${altCode(a.id)}` : "",
 	},
 	{ header: "Status", getValue: (a) => a.status ?? "" },
+	// Beside the status it qualifies. Yes / No / "Not recorded" for a death —
+	// an unanswered question never reads as "No" — and blank for anyone not
+	// recorded as dead.
+	{ header: "Trauma Death", getValue: (a) => traumaDeathLabel(a.status, a.isTraumaDeath) },
 	{ header: "Date", getValue: (a) => formatExportDate(a.date) },
 	{ header: "Time", getValue: (a) => formatExportTime(a.time) },
 	{ header: "Reporter", getValue: (a) => a.personReporting ?? "" },
@@ -134,6 +145,13 @@ const SIGNAL_COLUMNS: ExportColumn[] = [
 	{ header: "Case Name", getValue: (a) => a.alertCaseName ?? "" },
 	{ header: "Age", getValue: (a) => a.alertCaseAge ?? "" },
 	{ header: "Sex", getValue: (a) => a.alertCaseSex ?? "" },
+	{ header: "Occupation", getValue: (a) => a.alertCaseOccupation ?? "" },
+	{ header: "History of Travel", getValue: (a) => a.alertCaseHistoryOfTravel ?? "" },
+	{
+		header: "Travel Details",
+		getValue: (a) =>
+			a.alertCaseHistoryOfTravel === "Yes" ? (a.alertCaseTravelDetails ?? "") : "",
+	},
 	{ header: "Response", getValue: (a) => a.response ?? "" },
 	{ header: "Symptoms", getValue: (a) => formatSymptoms(a.symptoms) },
 ];
@@ -410,15 +428,19 @@ const STAGE_COLUMNS: ExportColumn[] = [
  * pipeline order (signal → triage → verification/response → risk → feedback) so
  * a reader scans left to right through the signal's life.
  */
+/** Index just past District in SIGNAL_COLUMNS, where Excel adds Subcounty. */
+const AFTER_DISTRICT = SIGNAL_COLUMNS.findIndex((c) => c.header === "District") + 1;
+
 const EXCEL_COLUMNS: ExportColumn[] = [
 	// Confidential beside the id: the first thing a reader of a full case
 	// record must know is whether it may be passed on.
 	SIGNAL_COLUMNS[0],
 	CONFIDENTIAL_COLUMN,
-	// Subcounty slots in right after District (index 9 of the signal block).
-	...SIGNAL_COLUMNS.slice(1, 9),
+	// Subcounty slots in right after District — found by header, so a
+	// column added earlier in the signal block cannot push it elsewhere.
+	...SIGNAL_COLUMNS.slice(1, AFTER_DISTRICT),
 	{ header: "Subcounty", getValue: (a) => a.subCounty ?? "" },
-	...SIGNAL_COLUMNS.slice(9),
+	...SIGNAL_COLUMNS.slice(AFTER_DISTRICT),
 	...STAGE_COLUMNS,
 	...TRIAGE_COLUMNS,
 	...OUTCOME_SUMMARY_COLUMNS,

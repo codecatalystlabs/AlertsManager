@@ -32,6 +32,14 @@ function text(value: unknown): string {
 	return s === "0" ? "" : s;
 }
 
+/** "Yes — Goma, DRC, 2–9 Dec", a bare "Yes"/"No", or "" when not answered. */
+function travel(a: Record<string, unknown>): string {
+	const answer = text(a.alertCaseHistoryOfTravel);
+	if (answer !== "Yes") return answer === "No" ? "No" : "";
+	const details = text(a.alertCaseTravelDetails);
+	return details ? `Yes — ${details}` : "Yes";
+}
+
 /**
  * The read-only facts of a signal, in the order someone reads them: who, where,
  * from whom, and what was actually reported.
@@ -64,6 +72,8 @@ export function buildSignalSummary(alert: unknown): SummaryItem[] {
 		{ label: "Reported by", value: reporter },
 		{ label: "Source", value: text(a.sourceOfAlert) },
 		{ label: "Number affected", value: count(text(a.numberAffected)) },
+		{ label: "Occupation", value: text(a.alertCaseOccupation) },
+		{ label: "Travel", value: travel(a) },
 		{ label: "Symptoms", value: text(a.symptoms), wide: true },
 		{
 			label: "Description",

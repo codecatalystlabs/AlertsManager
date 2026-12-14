@@ -512,6 +512,24 @@ function deathsOf(scope: ManagementScope): number {
 }
 
 /**
+ * The deaths split by the trauma question — "2 trauma, 1 non-trauma, 1 not
+ * recorded" — or "" when there are none (or the backend predates the split).
+ * "Not recorded" is said out loud rather than dropped, so the parts always
+ * add up to the deaths figure beside them.
+ */
+function deathsSplit(scope: ManagementScope, sep = ", "): string {
+	const d = scope.deaths;
+	if (!d || d.total === 0) return "";
+	return [
+		d.trauma > 0 && `${fmt(d.trauma)} trauma`,
+		d.nonTrauma > 0 && `${fmt(d.nonTrauma)} non-trauma`,
+		d.notRecorded > 0 && `${fmt(d.notRecorded)} not recorded`,
+	]
+		.filter(Boolean)
+		.join(sep);
+}
+
+/**
  * One district's key and name: "Gulu District" and "gulu" are one district,
  * "Gulu", as on District performance and the dashboard. "Gulu City" is a
  * different district and keeps its own row and name.
@@ -615,7 +633,8 @@ export function computeKpis(
 		return {
 			key,
 			label: KPI_META[key].label,
-			hint: KPI_META[key].hint,
+			// The deaths tile says how they split by the trauma question.
+			hint: (key === "deaths" && deathsSplit(report.allPhes, " · ")) || KPI_META[key].hint,
 			value: formatKpi(key, cur),
 			delta: previous ? kpiDelta(key, cur, kpiValue(key, previous)) : null,
 		};
@@ -731,7 +750,7 @@ export function buildInsights(
 					d === 0
 						? { text: "No deaths were reported among the signals.", tone: "good", mark: "✓" }
 						: {
-								text: `${fmt(d)} ${plural(d, "signal")} reported a death (patient status Dead) across ${fmt(districts)} ${plural(districts, "district")}.`,
+								text: `${fmt(d)} ${plural(d, "signal")} reported a death (patient status Dead) across ${fmt(districts)} ${plural(districts, "district")}${deathsSplit(all) ? ` — ${deathsSplit(all)}` : ""}.`,
 								tone: "bad",
 								mark: "†",
 							}
@@ -1054,7 +1073,7 @@ function topDistrictsChart(top: ManagementTopDistrict[], n: number, style: DeckS
 function scopeNote(label: string, scope: ManagementScope): string {
 	const t = scope.totals;
 	const districts = mergedDistricts(scope).filter((d) => d.signals > 0).length;
-	return `${label}: ${fmt(t.signals)} signals from ${fmt(districts)} districts; ${fmt(t.discarded)} discarded, ${fmt(t.pending)} pending verification, ${fmt(t.alerts)} alerts issued. Deaths: ${fmt(deathsOf(scope))}.`;
+	return `${label}: ${fmt(t.signals)} signals from ${fmt(districts)} districts; ${fmt(t.discarded)} discarded, ${fmt(t.pending)} pending verification, ${fmt(t.alerts)} alerts issued. Deaths: ${fmt(deathsOf(scope))}${deathsSplit(scope) ? ` (${deathsSplit(scope)})` : ""}.`;
 }
 
 function chartNote(spec: ChartSpec): string {

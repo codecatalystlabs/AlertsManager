@@ -29,6 +29,8 @@ export class EidsrMessagesFetchError extends Error {
 
 export type EidsrMessageVerifyPayload = {
 	status?: string;
+	/** Whether a death was due to trauma; null = not known. Sent with the status. */
+	isTraumaDeath?: boolean | null;
 	verificationDate?: string;
 	verificationTime?: string;
 	personReporting?: string;

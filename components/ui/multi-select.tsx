@@ -19,10 +19,13 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { commandFilter } from "@/lib/option-search";
 
 export interface MultiSelectOption {
 	value: string;
 	label: string;
+	/** Secondary text under the label (e.g. which districts a division is in); searched too. */
+	description?: string;
 }
 
 interface MultiSelectProps {
@@ -40,6 +43,15 @@ interface MultiSelectProps {
 	/** Popover panel width. */
 	contentClassName?: string;
 	ariaLabel?: string;
+	/** id of the trigger, for a <Label htmlFor>. */
+	id?: string;
+	/** Which edge of the trigger the panel lines up with. */
+	align?: "start" | "center" | "end";
+	/**
+	 * Trigger text for two or more picks, e.g. n => `${n} districts`.
+	 * Defaults to "N selected".
+	 */
+	countLabel?: (count: number) => string;
 	/**
 	 * Make the popover modal. Needed inside a Dialog, whose scroll lock would
 	 * otherwise swallow wheel scrolling in the list.
@@ -64,6 +76,9 @@ export function MultiSelect({
 	className,
 	contentClassName,
 	ariaLabel,
+	id,
+	align = "end",
+	countLabel,
 	modal,
 }: MultiSelectProps) {
 	const [open, setOpen] = React.useState(false);
@@ -81,8 +96,10 @@ export function MultiSelect({
 		count === 0
 			? allLabel
 			: count === 1
-				? (options.find((o) => o.value === selected[0])?.label ?? "1 selected")
-				: `${count} selected`;
+				? (options.find((o) => o.value === selected[0])?.label ?? selected[0])
+				: countLabel
+					? countLabel(count)
+					: `${count} selected`;
 
 	return (
 		<Popover open={open} onOpenChange={setOpen} modal={modal}>
@@ -91,6 +108,7 @@ export function MultiSelect({
 					type="button"
 					variant="outline"
 					size="sm"
+					id={id}
 					role="combobox"
 					aria-expanded={open}
 					aria-label={ariaLabel}
@@ -114,11 +132,15 @@ export function MultiSelect({
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
-				align="end"
+				align={align}
 				className={cn("w-[260px] p-0", contentClassName)}
 			>
-				<Command>
-					<CommandInput placeholder={searchPlaceholder} className="h-9" />
+				<Command filter={commandFilter}>
+					<CommandInput
+						placeholder={searchPlaceholder}
+						aria-label={searchPlaceholder.replace(/…$/, "")}
+						className="h-9 text-base sm:text-sm"
+					/>
 					<CommandList>
 						<CommandEmpty>{emptyText}</CommandEmpty>
 						{count > 0 && (
@@ -137,8 +159,11 @@ export function MultiSelect({
 								return (
 									<CommandItem
 										key={o.value}
-										value={o.label}
+										value={o.value}
+										keywords={o.description ? [o.label, o.description] : [o.label]}
 										onSelect={() => toggle(o.value)}
+										aria-checked={checked}
+										data-checked={checked || undefined}
 									>
 										<div
 											className={cn(
@@ -150,7 +175,15 @@ export function MultiSelect({
 										>
 											{checked && <Check className="h-3 w-3" />}
 										</div>
-										<span className="truncate">{o.label}</span>
+										<span className="flex min-w-0 flex-col">
+											<span className="truncate">{o.label}</span>
+											{o.description && (
+												<span className="truncate text-[11px] text-muted-foreground">
+													{o.description}
+												</span>
+											)}
+										</span>
+										{checked && <span className="sr-only">, selected</span>}
 									</CommandItem>
 								);
 							})}

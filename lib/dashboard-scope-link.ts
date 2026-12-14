@@ -10,17 +10,21 @@
  *
  * The scope travels as URL params the register and the Alerts page read once
  * on arrival (`scopeFromSearchParams`): the same names the API takes, so a
- * link is also a readable record of what was counted.
+ * link is also a readable record of what was counted. Region, district and
+ * division each carry one name or several, comma-separated, as the API takes
+ * them.
  */
+
+import { fromListParam, toListParam } from "@/lib/location-filter";
 
 export interface DashboardLinkScope {
 	/** Inclusive YYYY-MM-DD; "" for unbounded. */
 	from: string;
 	to: string;
-	/** Names, or "all"/"" for no filter. */
-	region: string;
-	district: string;
-	division: string;
+	/** Picked names; empty for no filter. */
+	regions: readonly string[];
+	districts: readonly string[];
+	divisions: readonly string[];
 	/** alertResponse code(s), comma-separated, or "all"/"" for every disease. */
 	disease: string;
 }
@@ -29,9 +33,9 @@ export interface DashboardLinkScope {
 export interface ListScope {
 	fromDate: string;
 	toDate: string;
-	region: string;
-	district: string;
-	division: string;
+	regions: string[];
+	districts: string[];
+	divisions: string[];
 	disease: string;
 }
 
@@ -48,9 +52,9 @@ export function withDashboardScope(href: string, scope?: DashboardLinkScope | nu
 	};
 	put("from_date", scope.from);
 	put("to_date", scope.to);
-	put("region", scope.region);
-	put("district", scope.district);
-	put("division", scope.division);
+	put("region", toListParam(scope.regions) ?? "");
+	put("district", toListParam(scope.districts) ?? "");
+	put("division", toListParam(scope.divisions) ?? "");
 	put("disease", scope.disease);
 	const qs = params.toString();
 	return qs ? `${path}?${qs}` : path;
@@ -76,9 +80,9 @@ export function scopeFromSearchParams(
 	return {
 		fromDate: val("from_date", ""),
 		toDate: val("to_date", ""),
-		region: val("region", "all"),
-		district: val("district", "all"),
-		division: val("division", "all"),
+		regions: fromListParam(params.get("region")),
+		districts: fromListParam(params.get("district")),
+		divisions: fromListParam(params.get("division")),
 		disease: val("disease", "all"),
 	};
 }

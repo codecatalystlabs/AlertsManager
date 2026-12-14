@@ -54,6 +54,12 @@ interface CallLogAlert {
     alertCaseSubCounty: string;
     alertCaseDistrict: string;
     alertCaseNationality: string;
+    alertCaseOccupation?: string;
+    /** Whether a death was due to trauma; null = not recorded. Only set when status is Dead. */
+    isTraumaDeath?: boolean | null;
+    /** "Yes" / "No"; absent = not answered. */
+    alertCaseHistoryOfTravel?: string;
+    alertCaseTravelDetails?: string;
     pointOfContactName: string;
     pointOfContactRelationship: string;
     pointOfContactPhone: string;

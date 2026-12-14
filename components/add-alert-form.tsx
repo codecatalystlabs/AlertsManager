@@ -115,6 +115,10 @@ const FIELD_HINTS = {
   numberAffected:
     "Roughly how many people or animals are affected? An estimate is fine — scale is what triage and risk assessment weigh, and one case is a different signal from forty. Leave blank if you genuinely do not know.",
   caseSex: "Sex of the person affected, if known.",
+  caseOccupation:
+    "What the person affected does for a living, if known. Some work carries its own exposure — handling animals or meat, caring for the sick, mining, trading across a border.",
+  historyOfTravel:
+    "Has the person affected travelled away from home — to another district or another country — in the weeks before falling ill? Where they have been can show where an illness came from. Leave unanswered if you do not know.",
   nextOfKinName:
     "Next of kin or another contact who can be reached if the affected person cannot be.",
   nextOfKinPhone: "Phone number for the next of kin.",
@@ -153,6 +157,11 @@ export interface AlertFormValues {
   caseName: string;
   caseAge: string;
   caseSex: string;
+  caseOccupation: string;
+  /** "History of travel"; "" = not answered. */
+  historyOfTravel: "" | "yes" | "no";
+  /** Where, when and for how long. Only sent while historyOfTravel is "yes". */
+  travelDetails: string;
   /** Minimum dataset item 4. Free text on the way in so "blank" stays distinct from 0. */
   numberAffected: string;
   nextOfKinName: string;
@@ -190,6 +199,9 @@ export function createEmptyAlertFormValues(): AlertFormValues {
     caseName: "",
     caseAge: "",
     caseSex: "",
+    caseOccupation: "",
+    historyOfTravel: "",
+    travelDetails: "",
     numberAffected: "",
     nextOfKinName: "",
     nextOfKinPhone: "",
@@ -281,6 +293,17 @@ export function buildAlertPayload(
     // affected" are different facts, and 0 would assert the second.
     numberAffected: parseNumberAffected(values.numberAffected),
     alertCaseSex: values.caseSex,
+    alertCaseOccupation: values.caseOccupation.trim(),
+    // null when unanswered — "did not ask / did not know" is not "No".
+    alertCaseHistoryOfTravel:
+      values.historyOfTravel === "yes"
+        ? "Yes"
+        : values.historyOfTravel === "no"
+          ? "No"
+          : null,
+    // Only with a "Yes", so details typed and then answered "No" are not saved.
+    alertCaseTravelDetails:
+      values.historyOfTravel === "yes" ? values.travelDetails.trim() : "",
     labSamplesCollected: "",
     pointOfContactName: values.nextOfKinName || "",
     pointOfContactRelationship: "Family",
@@ -879,6 +902,54 @@ export function AddAlertForm({
       {/* Staff intake asks for this up in Basic information; on the public form
           it belongs with the person it describes. */}
       {isPublic && statusField}
+      <TextField
+        id="caseOccupation"
+        tip={FIELD_HINTS.caseOccupation}
+        label={isPublic ? "Their occupation" : "Occupation"}
+        optional
+        value={values.caseOccupation}
+        onChange={(v) => setField("caseOccupation", v)}
+        placeholder="e.g. farmer, trader, health worker"
+        autoComplete="off"
+        maxLength={255}
+      />
+      <FieldGroup
+        legend={isPublic ? "Have they travelled recently?" : "History of travel"}
+        optional
+        legendAside={<FieldHint text={FIELD_HINTS.historyOfTravel} />}
+      >
+        <ChoiceGroup
+          name={`historyOfTravel${uid}`}
+          value={values.historyOfTravel}
+          onValueChange={(v) =>
+            setField("historyOfTravel", v as AlertFormValues["historyOfTravel"])
+          }
+          onClear={() => setField("historyOfTravel", "")}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+        />
+      </FieldGroup>
+      {/* Straight after the question in the DOM, so a keyboard or screen-reader
+          user reaches it next; full width, as travel is told as a sentence. */}
+      {values.historyOfTravel === "yes" && (
+        <Field
+          htmlFor="travelDetails"
+          label="Travel details"
+          optional
+          className="col-span-full"
+          hint="Where they went, when, and how long they stayed."
+        >
+          <Textarea
+            value={values.travelDetails}
+            onChange={(e) => setField("travelDetails", e.target.value)}
+            rows={2}
+            placeholder="e.g. Kasese to Goma, DRC, 2–9 December; came back by bus"
+            className="min-h-16"
+          />
+        </Field>
+      )}
       <TextField
         id="nextOfKinName"
         tip={FIELD_HINTS.nextOfKinName}

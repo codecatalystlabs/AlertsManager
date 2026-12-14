@@ -1,5 +1,6 @@
 import { altCode } from "@/lib/alt-code";
 import { CONFIDENTIAL_STAMP } from "@/lib/confidential";
+import { isDeadStatus, traumaDeathLabel } from "@/lib/trauma-death";
 /**
  * Generates a one-page PDF "receipt" of a submitted health alert so the
  * reporter can keep a copy for themselves. Mirrors the lazy-import approach
@@ -35,6 +36,10 @@ export interface AlertPdfData {
 	caseName: string;
 	caseAge: string | number;
 	caseSex: string;
+	caseOccupation?: string;
+	/** "Yes" / "No", or blank when not answered. */
+	historyOfTravel?: string;
+	travelDetails?: string;
 	nextOfKinName?: string;
 	nextOfKinPhone?: string;
 	caseDescription: string;
@@ -238,8 +243,8 @@ export async function downloadAlertConfirmationPdf(
 		{ label: "Date", value: formatFormDate(data.date) },
 		{ label: "Time", value: dash(data.time) },
 		{ label: "Signal Status", value: dash(data.status) },
-		...(data.status === "Dead"
-			? [{ label: "Trauma Death", value: data.isTraumaDeath == null ? "Not recorded" : data.isTraumaDeath ? "Yes" : "No" }]
+		...(isDeadStatus(data.status)
+			? [{ label: "Trauma Death", value: traumaDeathLabel(data.status, data.isTraumaDeath) }]
 			: []),
 		// Response is assigned at verification, so an intake confirmation has
 		// none — drop the row rather than print an empty one.
@@ -274,8 +279,13 @@ export async function downloadAlertConfirmationPdf(
 		{ label: "Patient Name", value: dash(data.caseName) },
 		{ label: "Age", value: dash(data.caseAge) },
 		{ label: "Sex", value: dash(data.caseSex) },
+		{ label: "Occupation", value: dash(data.caseOccupation) },
 		{ label: "Next of Kin", value: dash(data.nextOfKinName) },
 		{ label: "Next of Kin Phone", value: dash(data.nextOfKinPhone) },
+		{ label: "History of Travel", value: dash(data.historyOfTravel) },
+		...(data.historyOfTravel === "Yes" && data.travelDetails?.trim()
+			? [{ label: "Travel Details", value: data.travelDetails.trim(), full: true }]
+			: []),
 		{
 			label: "Case Description",
 			value: dash(data.caseDescription),

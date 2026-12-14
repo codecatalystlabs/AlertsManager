@@ -20,6 +20,7 @@ import { useDashboardSummary } from "@/hooks/use-dashboard-summary";
 import { LAYOUT } from "@/constants/layout";
 import { EBS_DATA_SOURCE } from "@/lib/ebs-indicators";
 import type { DashboardLinkScope } from "@/lib/dashboard-scope-link";
+import { describePicks } from "@/lib/location-filter";
 import { cn } from "@/lib/utils";
 
 /**
@@ -36,25 +37,35 @@ import { cn } from "@/lib/utils";
  */
 export default function DashboardPage(): React.JSX.Element {
 	const scope = useDashboardScope();
-	const { range, district, region, division, response, isUnbounded } = scope;
+	const {
+		range,
+		regions,
+		districts,
+		divisions,
+		regionParam,
+		districtParam,
+		divisionParam,
+		response,
+		isUnbounded,
+	} = scope;
 	const { summary, loading, error, refetch } = useDashboardSummary(
 		range,
-		district,
-		region,
+		districtParam,
+		regionParam,
 		response,
-		division
+		divisionParam
 	);
 	// The scope every figure was counted over, carried by the links from them.
 	const linkScope = useMemo<DashboardLinkScope>(
 		() => ({
 			from: range.from,
 			to: range.to,
-			region,
-			district,
-			division,
+			regions,
+			districts,
+			divisions,
 			disease: response,
 		}),
-		[range.from, range.to, region, district, division, response]
+		[range.from, range.to, regions, districts, divisions, response]
 	);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -111,9 +122,9 @@ export default function DashboardPage(): React.JSX.Element {
 			const scopeParams: AlertsListParams = {
 				...(range.from ? { from_date: range.from } : {}),
 				...(range.to ? { to_date: range.to } : {}),
-				...(region !== "all" ? { region } : {}),
-				...(district !== "all" ? { district } : {}),
-				...(division !== "all" ? { division } : {}),
+				...(regionParam !== "all" ? { region: regionParam } : {}),
+				...(districtParam !== "all" ? { district: districtParam } : {}),
+				...(divisionParam !== "all" ? { division: divisionParam } : {}),
 				// The dashboard's own disease match (every spelling of the
 				// selected disease), not the list's free-text "contains" search —
 				// so the sheet holds exactly the signals the figures counted.
@@ -146,9 +157,9 @@ export default function DashboardPage(): React.JSX.Element {
 			const exported = await exportAlertsToExcel(rows, "signals", "Signals", {
 				range: { from: range.from, to: range.to },
 				tokens: [
-					region !== "all" ? region : "",
-					district !== "all" ? district : "",
-					division !== "all" ? division : "",
+					describePicks(regions, "region", { separator: "+" }),
+					describePicks(districts, "district", { separator: "+" }),
+					describePicks(divisions, "division", { separator: "+" }),
 					response !== "all" ? response : "",
 				].filter(Boolean),
 			});
@@ -161,7 +172,7 @@ export default function DashboardPage(): React.JSX.Element {
 		} finally {
 			setIsDownloadingExcel(false);
 		}
-	}, [range.from, range.to, region, district, division, response]);
+	}, [range.from, range.to, regions, districts, divisions, regionParam, districtParam, divisionParam, response]);
 
 	const isLoading = loading && !summary;
 	// A new scope is loading while the previous scope's figures are still on

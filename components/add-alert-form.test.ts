@@ -27,4 +27,35 @@ for (const audience of ["public", "staff"] as const) {
   }
 }
 
-console.log("ok — trauma-death payload checks passed for public and staff forms");
+// Person affected: occupation and history of travel.
+for (const audience of ["public", "staff"] as const) {
+  const empty = createEmptyAlertFormValues();
+  assert.equal(empty.caseOccupation, "");
+  assert.equal(empty.historyOfTravel, "");
+  assert.equal(empty.travelDetails, "");
+
+  const body = (values: Partial<typeof empty>) =>
+    JSON.parse(JSON.stringify(buildAlertPayload({ ...empty, ...values }, audience)));
+
+  const yes = body({
+    caseOccupation: "  Trader ",
+    historyOfTravel: "yes",
+    travelDetails: " Goma, DRC, 2–9 December ",
+  });
+  assert.equal(yes.alertCaseOccupation, "Trader");
+  assert.equal(yes.alertCaseHistoryOfTravel, "Yes");
+  assert.equal(yes.alertCaseTravelDetails, "Goma, DRC, 2–9 December");
+
+  // Details typed and then answered "No" (or cleared) are not sent.
+  const no = body({ historyOfTravel: "no", travelDetails: "Goma" });
+  assert.equal(no.alertCaseHistoryOfTravel, "No");
+  assert.equal(no.alertCaseTravelDetails, "");
+
+  // Unanswered is null, never "No": not asking is not a negative answer.
+  const unanswered = body({ travelDetails: "Goma" });
+  assert.equal(unanswered.alertCaseHistoryOfTravel, null);
+  assert.equal(unanswered.alertCaseTravelDetails, "");
+  assert.equal(unanswered.alertCaseOccupation, "");
+}
+
+console.log("ok — trauma-death and person-affected payload checks passed for public and staff forms");

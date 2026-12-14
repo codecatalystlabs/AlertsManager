@@ -66,6 +66,14 @@ export function buildEidsrVerifyPayload(
 		isVerified: true,
 	};
 
+	// Not through the String(x || "") pattern above: that would drop a "No"
+	// (false) and turn true into the string "true". Sent only beside a status,
+	// because the server writes the two together; null means "not known".
+	const trauma = formData.isTraumaDeath;
+	if (payload.status && (typeof trauma === "boolean" || trauma === null)) {
+		payload.isTraumaDeath = trauma;
+	}
+
 	const age = formData.alertCaseAge;
 	if (typeof age === "number" && !Number.isNaN(age) && age > 0) {
 		payload.alertCaseAge = age;

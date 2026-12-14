@@ -24,7 +24,7 @@ import {
 	TRIAGE_DECISION_FILTER_OPTIONS,
 } from "@/lib/alert-triage";
 import { LAYOUT } from "@/constants/layout";
-import { useLocationCascade } from "@/hooks/use-location-cascade";
+import { LocationFilterFields } from "@/components/filters/location-filter-fields";
 import {
 	DateRangePresetBar,
 	DateRangeInputs,
@@ -51,11 +51,14 @@ function countHiddenFilters(filters: CallLogsFilterState): number {
 	const keys = Object.keys(
 		CALL_LOGS_INITIAL_FILTERS
 	) as (keyof CallLogsFilterState)[];
-	return keys.filter(
-		(key) =>
-			!HIDDEN_FILTER_EXCLUSIONS.has(key) &&
-			filters[key] !== CALL_LOGS_INITIAL_FILTERS[key]
-	).length;
+	return keys.filter((key) => {
+		if (HIDDEN_FILTER_EXCLUSIONS.has(key)) return false;
+		const value = filters[key];
+		const initial = CALL_LOGS_INITIAL_FILTERS[key];
+		// A pick list counts once, however many it holds; empty is "all".
+		if (Array.isArray(value)) return value.length > 0;
+		return value !== initial;
+	}).length;
 }
 
 interface CallLogsFiltersProps {
@@ -69,19 +72,15 @@ export const CallLogsFilters = memo<CallLogsFiltersProps>(
 		// Subscribes to the admin-managed source list so this re-renders when it
 		// loads; sourceFilterOptions() then reads the freshly hydrated list.
 		useSourceOfAlertOptions();
-		// Region → District → Division cascade from the admin-units hierarchy.
-		const {
-			regions,
-			regionsLoading,
-			districts,
-			districtsLoading,
-			divisions,
-			divisionsLoading,
-			divisionsEnabled,
-		} = useLocationCascade({
-			region: filters.region,
-			district: filters.district,
-		});
+		// Region → District → Division picks, each several at once.
+		const locationPicks = useMemo(
+			() => ({
+				regions: filters.regions,
+				districts: filters.districts,
+				divisions: filters.divisions,
+			}),
+			[filters.regions, filters.districts, filters.divisions]
+		);
 
 		// Collapsed by default: the grid is ~17 fields tall and most visits to the
 		// register are to read the list, not to re-filter it. The quick-range bar
@@ -275,135 +274,11 @@ export const CallLogsFilters = memo<CallLogsFiltersProps>(
 							</Select>
 						</div>
 
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="region-filter" className="text-[11px]">
-								Region
-							</Label>
-							<Select
-								value={filters.region}
-								onValueChange={(value) =>
-									// Region scopes districts (and divisions
-									// below them), so reset both on change.
-									onFiltersChange({
-										region: value,
-										district: "all",
-										division: "all",
-									})
-								}
-								disabled={regionsLoading}
-							>
-								<SelectTrigger
-									id="region-filter"
-									className="h-8 text-xs"
-								>
-									<SelectValue
-										placeholder={
-											regionsLoading
-												? "Loading…"
-												: "All Regions"
-										}
-									/>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Regions
-									</SelectItem>
-									{regions.map((region) => (
-										<SelectItem
-											key={region}
-											value={region}
-										>
-											{region}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="district-filter" className="text-[11px]">
-								District
-							</Label>
-							<Select
-								value={filters.district}
-								onValueChange={(value) =>
-									// District scopes divisions, so reset the
-									// division whenever the district changes.
-									onFiltersChange({
-										district: value,
-										division: "all",
-									})
-								}
-								disabled={districtsLoading}
-							>
-								<SelectTrigger
-									id="district-filter"
-									className="h-8 text-xs"
-								>
-									<SelectValue
-										placeholder={
-											districtsLoading
-												? "Loading…"
-												: "All Districts"
-										}
-									/>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Districts
-									</SelectItem>
-									{districts.map((district) => (
-										<SelectItem
-											key={district}
-											value={district}
-										>
-											{district}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="division-filter" className="text-[11px]">
-								Division
-							</Label>
-							<Select
-								value={filters.division}
-								onValueChange={(value) =>
-									onFiltersChange({ division: value })
-								}
-								disabled={!divisionsEnabled || divisionsLoading}
-							>
-								<SelectTrigger
-									id="division-filter"
-									className="h-8 text-xs"
-								>
-									<SelectValue
-										placeholder={
-											!divisionsEnabled
-												? "Select a district"
-												: divisionsLoading
-												? "Loading…"
-												: "All Divisions"
-										}
-									/>
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Divisions
-									</SelectItem>
-									{divisions.map((division) => (
-										<SelectItem
-											key={division}
-											value={division}
-										>
-											{division}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+						<LocationFilterFields
+							idPrefix="register"
+							value={locationPicks}
+							onChange={onFiltersChange}
+						/>
 
 						<DateRangeInputs
 							fromDate={filters.fromDate}

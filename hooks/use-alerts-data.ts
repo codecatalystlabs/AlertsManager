@@ -14,12 +14,14 @@ import { columnFiltersToAlertParams } from '@/lib/alert-column-filters';
 import { STAGE_ALERT } from '@/lib/pipeline';
 import { useInvalidateAlerts } from '@/hooks/use-invalidate-alerts';
 import { shouldShowInAlertsManagement } from '@/lib/forwarded-signal';
+import { toListParam } from '@/lib/location-filter';
 
 interface AlertsFilters {
     status: string;
-    region: string;
-    district: string;
-    division: string;
+    /** Picked regions / districts / divisions; empty for every one. */
+    regions: string[];
+    districts: string[];
+    divisions: string[];
     source: string;
     fromDate: string;
     toDate: string;
@@ -76,9 +78,9 @@ interface UseAlertsDataReturn {
 
 const initialFilters: AlertsFilters = {
     status: '',
-    region: '',
-    district: '',
-    division: '',
+    regions: [],
+    districts: [],
+    divisions: [],
     source: '',
     fromDate: '',
     toDate: '',
@@ -110,17 +112,10 @@ function toApiParams(
         params.order = options.sort.order;
     }
 
-    if (filters.region && filters.region !== 'all') {
-        params.region = filters.region;
-    }
-
-    if (filters.district && filters.district !== 'all') {
-        params.district = filters.district;
-    }
-
-    if (filters.division && filters.division !== 'all') {
-        params.division = filters.division;
-    }
+    // Several picks each, comma-separated; the server matches any of them.
+    params.region = toListParam(filters.regions);
+    params.district = toListParam(filters.districts);
+    params.division = toListParam(filters.divisions);
 
     // SLA colour (time in system: green <=2h, yellow 2-6h, red >6h). Server-side
     // so picking a colour scopes every page, not just the loaded one — the server

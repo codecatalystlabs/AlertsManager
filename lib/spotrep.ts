@@ -44,6 +44,7 @@ import {
 import { signalSummary } from "@/lib/ebs-signals";
 import { rrtMembersDisplay, rrtPersonDisplay } from "@/lib/rrt-team";
 import { CONFIDENTIAL_TEXT_PREFIX } from "@/lib/confidential";
+import { statusWithTrauma } from "@/lib/trauma-death";
 
 /* -------------------------------------------------------------------------
  * The alert fields a spot report reads.
@@ -60,6 +61,8 @@ export interface SpotRepAlert {
 	/** Signal time-of-day (the real clock time). */
 	time?: string | null;
 	status?: string | null;
+	/** Whether a death was due to trauma; null = not recorded. Only read for Dead. */
+	isTraumaDeath?: boolean | null;
 	/** Disease/response CODE. The display name is passed in — see SpotRepOptions. */
 	response?: string | null;
 	signalCode?: string | null;
@@ -540,7 +543,8 @@ function draftNarrative(alert: SpotRepAlert, options: SpotRepOptions): string {
 				" "
 			),
 			symptoms && `Presented with ${symptoms}`,
-			clean(alert.status) && `Patient status at reporting: ${clean(alert.status)}`,
+			clean(alert.status) &&
+				`Patient status at reporting: ${clean(statusWithTrauma(alert.status, alert.isTraumaDeath))}`,
 			clean(alert.history) && `History: ${clean(alert.history)}`,
 			clean(alert.healthFacilityVisit) &&
 				`Health facility visit: ${clean(alert.healthFacilityVisit)}`,
