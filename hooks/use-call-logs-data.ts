@@ -1,4 +1,3 @@
-import { altCode } from "@/lib/alt-code";
 import { useState, useCallback, useMemo, useRef } from 'react';
 import useSWR from 'swr';
 import type { ColumnFiltersState } from '@tanstack/react-table';
@@ -679,12 +678,6 @@ export const useCallLogsData = (): UseCallLogsDataReturn => {
 
     const deleteAlert = useCallback(
         async (alertId: number) => {
-            const confirmed = confirm(
-                `Are you sure you want to delete alert ${altCode(alertId)}? This action cannot be undone.`
-            );
-
-            if (!confirmed) return;
-
             try {
                 await AuthService.deleteAlert(alertId);
                 await invalidateAlerts();

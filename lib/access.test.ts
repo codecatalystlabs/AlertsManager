@@ -219,4 +219,19 @@ check("a national account covers the country", areaLabel(eoc), "All of Uganda");
 	check("the permission opens Users & Access", canOpen({ permissions: perm, scope: "national" }, "/dashboard/users"), true);
 }
 
+// ── System configuration: the built-in administrator only ──────────────────
+{
+	const { isSuperAdminOnlyPage } = await import("./access.ts");
+	const everything = { permissions: [...codes], scope: "national" };
+	check("the built-in admin opens System configuration", canOpen(admin, "/dashboard/system/api-keys"), true);
+	check("a role holding every permission does not", canOpen(everything, "/dashboard/system/api-keys"), false);
+	check("an EOC manager with integrations.manage does not", canOpen(eoc, "/dashboard/system"), false);
+	check("nobody signed out does", canOpen(null, "/dashboard/system/api-keys"), false);
+	check("a session whose access is not known yet does not", canOpen({ permissions: undefined }, "/dashboard/system"), false);
+	check("System configuration is marked super-admin only", isSuperAdminOnlyPage("/dashboard/system/api-keys?x=1"), true);
+	check("Users & Access is not", isSuperAdminOnlyPage("/dashboard/users"), false);
+	check("nobody lands on System configuration", firstOpenPath({ isSuperAdmin: true, permissions: [] }), "/dashboard");
+	check("a role holding every permission lands on the dashboard", firstOpenPath(everything), "/dashboard");
+}
+
 console.log(`access.test.ts: ${passed} checks passed`);

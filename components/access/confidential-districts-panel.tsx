@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useConfidentialDistricts } from "@/hooks/access/use-confidential-districts";
 import { History, Loader2, Lock, LockOpen, Search, TriangleAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,7 +27,6 @@ import {
 	type ConfidentialDistrict,
 	type DistrictHistoryEntry,
 	type DistrictViewer,
-	fetchConfidentialDistricts,
 	fetchDistrictCandidates,
 	fetchDistrictHistory,
 	markDistrictConfidential,
@@ -70,37 +70,12 @@ function errorText(err: unknown, fallback: string): string {
 
 export function ConfidentialDistrictsPanel({ actor }: { actor: User | null }) {
 	const allowed = canManageConfidentialDistricts(actor);
-	const [list, setList] = useState<ConfidentialDistrict[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const [version, setVersion] = useState(0);
-	const reload = useCallback(() => setVersion((v) => v + 1), []);
+	const { list, loading, error, reload } = useConfidentialDistricts(allowed);
 
 	const [marking, setMarking] = useState(false);
 	const [editing, setEditing] = useState<ConfidentialDistrict | null>(null);
 	const [unmarking, setUnmarking] = useState<ConfidentialDistrict | null>(null);
 	const [history, setHistory] = useState<ConfidentialDistrict | null>(null);
-
-	useEffect(() => {
-		if (!allowed) return;
-		let cancelled = false;
-		setLoading(true);
-		fetchConfidentialDistricts()
-			.then((d) => {
-				if (cancelled) return;
-				setList(d);
-				setError(null);
-			})
-			.catch((err) => {
-				if (!cancelled) setError(errorText(err, "Could not load the confidential districts."));
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [allowed, version]);
 
 	if (!allowed) return null;
 
@@ -109,8 +84,7 @@ export function ConfidentialDistrictsPanel({ actor }: { actor: User | null }) {
 			<CardContent className="space-y-2.5 p-2.5">
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<p className="max-w-prose text-sm text-muted-foreground text-pretty">
-						Only the people on a confidential district&apos;s list can open its signals. Everyone else
-						sees them as locked rows that still count in every total.
+						Only listed people can open a confidential district’s signals.
 					</p>
 					<Button size="sm" onClick={() => setMarking(true)} className="shrink-0">
 						<Lock aria-hidden />
@@ -133,9 +107,6 @@ export function ConfidentialDistrictsPanel({ actor }: { actor: User | null }) {
 				) : list.length === 0 ? (
 					<div className="rounded-md border border-dashed px-4 py-8 text-center">
 						<p className="text-sm font-medium">No district is confidential.</p>
-						<p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground text-pretty">
-							Every signal is open to the accounts whose area covers its district.
-						</p>
 					</div>
 				) : (
 					<ul className="divide-y rounded-md border" aria-label="Confidential districts">
@@ -436,8 +407,8 @@ function DistrictAccessDialog({
 					<DialogTitle className="text-lg">{title}</DialogTitle>
 					<DialogDescription className="text-pretty">
 						{mode === "mark"
-							? "Only the people you choose will be able to open its signals: every one of them, past and future. Everyone else sees locked rows that still count in every total."
-							: "Everyone you choose must cover the district. Taking someone off also stops every unused verification link for its signals."}
+							? "Only selected people can open this district’s past and future signals."
+							: "Selected people must cover the district. Removing anyone invalidates unused verification links."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -487,9 +458,7 @@ function DistrictAccessDialog({
 									Who can open its signals<span aria-hidden className="ml-0.5 font-semibold text-primary">*</span>
 								</legend>
 								<p className="text-xs text-muted-foreground text-pretty">
-									Anyone whose area already covers {where}: its own accounts, the REOC accounts that
-									cover it, and national accounts. Being on the list is enough; nobody gains a district
-									they did not already have.
+									Accounts whose area covers {where}.
 								</p>
 
 								<div className="space-y-1.5 rounded-md border p-2">
@@ -587,7 +556,6 @@ function DistrictAccessDialog({
 								label="Reason"
 								required
 								error={shownError("reason")}
-								hint="Kept in the district's history with your name. Removing the mark asks for one too."
 								labelAside={
 									<span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
 										{reason.length}/{REASON_MAX}
@@ -706,9 +674,7 @@ function UnmarkDialog({ cd, onClose, onSaved }: { cd: ConfidentialDistrict; onCl
 				<DialogHeader>
 					<DialogTitle className="text-lg">Remove {cd.district}&apos;s confidential mark?</DialogTitle>
 					<DialogDescription className="text-pretty">
-						Its {COUNT.format(cd.signals)} signal{cd.signals === 1 ? "" : "s"} open again at once to every account
-						whose area covers {cd.district}, national accounts included. Signals marked confidential on their own
-						stay confidential. The list is discarded.
+						All {COUNT.format(cd.signals)} signals become visible to accounts covering {cd.district}. Individual confidential marks stay in place; this access list is removed.
 					</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={submit} className="contents" noValidate>
@@ -784,7 +750,7 @@ function HistoryDialog({ cd, onClose }: { cd: ConfidentialDistrict; onClose: () 
 			<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle className="text-lg">{cd.district}: history</DialogTitle>
-					<DialogDescription>Every mark, list change and removal, newest first.</DialogDescription>
+					<DialogDescription className="sr-only">Confidentiality history</DialogDescription>
 				</DialogHeader>
 				<DialogBody className="py-3">
 					{error ? (

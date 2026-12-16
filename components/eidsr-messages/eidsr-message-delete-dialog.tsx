@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import type { EidsrMessage } from "@/lib/eidsr-message-normalize";
 import { useToast } from "@/hooks/use-toast";
@@ -20,10 +20,14 @@ export function EidsrMessageDeleteDialog({
 }: EidsrMessageDeleteDialogProps) {
 	const { toast } = useToast();
 	const [deleting, setDeleting] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
+
+	useEffect(() => setDeleteError(null), [message?.id, isOpen]);
 
 	const handleDelete = async () => {
-		if (!message) return;
+		if (!message || deleting) return;
 		setDeleting(true);
+		setDeleteError(null);
 		try {
 			await onConfirm(message.id);
 			toast({
@@ -34,6 +38,7 @@ export function EidsrMessageDeleteDialog({
 		} catch (err) {
 			const msg =
 				err instanceof Error ? err.message : "Failed to delete message";
+			setDeleteError(msg);
 			toast({ title: "Delete failed", description: msg, variant: "destructive" });
 		} finally {
 			setDeleting(false);
@@ -46,17 +51,13 @@ export function EidsrMessageDeleteDialog({
 			onOpenChange={(open) => !open && onClose()}
 			isDeleting={deleting}
 			onConfirm={() => void handleDelete()}
-			withIcon={false}
 			title="Delete EIDSR message?"
-			description={
-				<>
-					This permanently deletes SMS message #{message?.id}
-					{message?.personReporting
-						? ` from ${message.personReporting}`
-						: ""}
-					. This cannot be undone.
-				</>
-			}
+			itemName={message ? `EIDSR SMS #${message.id}` : undefined}
+			itemDescription={message?.personReporting ? `Reported by ${message.personReporting}` : undefined}
+			description="This message will be permanently deleted. This action cannot be undone."
+			error={deleteError}
+			confirmLabel="Delete message"
+			confirmingLabel="Deleting…"
 		/>
 	);
 }

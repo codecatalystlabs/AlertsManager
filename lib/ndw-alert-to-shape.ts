@@ -4,7 +4,7 @@ import type { EchisAlertRow, PoeAlertRow } from "@/lib/fetch-ndw-alerts";
  * Shape passed into AlertVerificationDialog to prefill the verify form from an
  * eCHIS signal. Field names mirror what the dialog reads (alertCase*, etc.).
  */
-export function echisToAlertShape(row: EchisAlertRow): Record<string, unknown> {
+export function echisToAlertShape(row: EchisAlertRow) {
 	return {
 		id: row.id,
 		personReporting: row.vhtName,
@@ -37,7 +37,7 @@ export function echisToAlertShape(row: EchisAlertRow): Record<string, unknown> {
  * Shape passed into AlertVerificationDialog to prefill the verify form from a POE
  * traveller alert. POE has no district of its own, so the verifier picks one.
  */
-export function poeToAlertShape(row: PoeAlertRow): Record<string, unknown> {
+export function poeToAlertShape(row: PoeAlertRow) {
 	const travel = [
 		row.passportNumber && `Passport ${row.passportNumber}`,
 		row.flightNumber && `Flight ${row.flightNumber}`,

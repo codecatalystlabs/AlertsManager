@@ -55,7 +55,7 @@ import { useEbsSignals } from "@/hooks/use-lookup-options";
 /** Annex I and II are a guide, not a closed set; this is where an unusual
  * report that fits no specific line goes now that a signal is required. */
 const CATCH_ALL_HINT =
-	"Nothing specific fits? Use the catch-all for anything unusual — CH4 (community) or FH1 (health facility).";
+	"No specific match? Use CH4 (community) or FH1 (health facility).";
 
 export function SignalPicker({
 	value,
@@ -143,12 +143,10 @@ export function SignalPicker({
 						{
 							value: "community",
 							label: "Community",
-							description: "Annex II — VHT, village, school",
 						},
 						{
 							value: "facility",
 							label: "Health facility",
-							description: "Annex I — clinician, health worker",
 						},
 					]}
 				/>
@@ -156,7 +154,7 @@ export function SignalPicker({
 
 			{setting === null ? (
 				<FieldHintText>
-					Pick a setting, then the signal this report matches. {CATCH_ALL_HINT}
+					Choose where the signal was detected.
 				</FieldHintText>
 			) : (
 				<>

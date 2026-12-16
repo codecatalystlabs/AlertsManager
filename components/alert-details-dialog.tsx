@@ -30,8 +30,6 @@ import {
 	ShieldQuestion,
 	History,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Alert } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -40,6 +38,9 @@ import { ConfidentialAccessNotice } from "@/components/confidential-access";
 import { Lock } from "lucide-react";
 import { alertResponse } from "@/constants";
 import { SignalTimeline } from "@/components/alerts/signal-timeline";
+import { Field, NoteBlock, SectionHeader } from "@/components/alerts/detail-section";
+import { PoeRecordPanel } from "@/components/poe-alerts/poe-record-panel";
+import { isPoesgoSignal } from "@/lib/poesgo";
 import { SignalStateBadge, StageRail } from "@/components/pipeline";
 import { signalTitle } from "@/lib/signal-state";
 import { formatDateTime, formatTableDateTime } from "@/lib/format-date";
@@ -79,79 +80,6 @@ interface AlertDetailsDialogProps {
 function responseDisplayName(code?: string | null): string | undefined {
 	if (!code) return undefined;
 	return alertResponse.find((d) => d.code === code)?.name ?? code;
-}
-
-/** A labelled section header: small consistent lucide icon + uppercase title. */
-function SectionHeader({
-	icon: Icon,
-	title,
-	className,
-}: {
-	icon: LucideIcon;
-	title: string;
-	className?: string;
-}) {
-	return (
-		<div className="flex items-center gap-1.5">
-			<Icon className={cn("h-4 w-4 text-uganda-red", className)} />
-			<h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
-				{title}
-			</h3>
-		</div>
-	);
-}
-
-/** Compact label/value pair. */
-function Field({
-	label,
-	value,
-	children,
-}: {
-	label: string;
-	value?: string | number | null;
-	children?: ReactNode;
-}) {
-	return (
-		<div className="min-w-0">
-			<p className="text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
-				{label}
-			</p>
-			{children ?? (
-				<p className="mt-0.5 truncate text-sm leading-snug text-foreground">
-					{value === undefined || value === null || value === ""
-						? "—"
-						: value}
-				</p>
-			)}
-		</div>
-	);
-}
-
-/**
- * A label over a boxed block of free text — descriptions, notes, actions taken.
- * Six of these were spelled out inline with slightly different classes each
- * time; one component keeps them identical and renders nothing when empty.
- */
-function NoteBlock({
-	label,
-	value,
-	className,
-}: {
-	label: string;
-	value?: string | null;
-	className?: string;
-}) {
-	if (!value) return null;
-	return (
-		<div className={className}>
-			<p className="text-[10px] font-medium uppercase leading-none tracking-wide text-muted-foreground">
-				{label}
-			</p>
-			<p className="mt-1 whitespace-pre-wrap rounded-md bg-muted px-2.5 py-1.5 text-sm leading-snug [overflow-wrap:anywhere]">
-				{value}
-			</p>
-		</div>
-	);
 }
 
 export function AlertDetailsDialog({
@@ -294,6 +222,16 @@ export function AlertDetailsDialog({
 							{formatTime(alert.time)}
 						</div>
 					</div>
+
+					{/* What the point of entry found and decided. Before the
+					    register's own fields: it is why this signal arrived
+					    with triage and verification already done. */}
+					{isPoesgoSignal(alert.alertFrom) && alert.id != null && (
+						<>
+							<PoeRecordPanel alertId={alert.id} enabled={isOpen} />
+							<Separator />
+						</>
+					)}
 
 					{/* Basic information */}
 					<section className="space-y-1.5">

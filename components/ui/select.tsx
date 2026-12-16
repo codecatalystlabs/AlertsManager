@@ -5,6 +5,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp, Search } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { CONTROL_SURFACE } from "@/components/ui/control"
 import { matchesSearch, searchTokens } from "@/lib/option-search"
 
 /**
@@ -37,7 +38,11 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-left text-sm shadow-sm ring-offset-background transition-shadow hover:border-primary/40 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive data-[placeholder]:text-muted-foreground [&>span]:line-clamp-1",
+      // A trigger is a button, not a text field (iOS doesn't zoom on it), so
+      // it takes a flat text-sm rather than the inputs' 16px phone size —
+      // which also lets the compact `h-8 text-xs` filter triggers stay compact.
+      CONTROL_SURFACE,
+      "flex h-9 items-center justify-between gap-2 px-3 text-left text-sm data-[placeholder]:text-muted-foreground [&>span]:line-clamp-1",
       className
     )}
     {...props}

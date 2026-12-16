@@ -4,7 +4,7 @@ import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { Download, Info, Plus } from "lucide-react"
+import { FileSpreadsheet, Info, Plus } from "lucide-react"
 
 /**
  * Bulk CSV import is NOT wired to the backend yet (there is no import
@@ -32,10 +32,9 @@ export default function UploadPage() {
     <div className="mx-auto max-w-4xl space-y-2.5">
       <PageHeader
         title="Upload Alerts CSV"
-        description="Prepare a batch of alerts in the standard column layout."
         actions={
-          <Button onClick={downloadTemplate} variant="outline" size="sm" className="h-8 gap-1.5">
-            <Download />
+          <Button onClick={downloadTemplate} variant="export" size="sm">
+            <FileSpreadsheet aria-hidden />
             Download Template
           </Button>
         }
@@ -45,10 +44,6 @@ export default function UploadPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden />
         <div className="min-w-0 text-sm">
           <p className="font-medium text-foreground">CSV import is not available yet.</p>
-          <p className="mt-0.5 text-muted-foreground">
-            Files cannot be imported from this page — nothing uploaded here would reach the register.
-            Log each signal with Add Alert until bulk import is connected.
-          </p>
           <Button asChild size="sm" className="mt-2 h-8 gap-1.5">
             <Link href="/add-alert">
               <Plus />
@@ -64,8 +59,7 @@ export default function UploadPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>Start from the CSV template so the columns are in the expected order.</li>
-            <li>Keep the column headers exactly as they are in the template.</li>
+            <li>Keep the template’s column headers and order.</li>
             <li>Save the file as CSV.</li>
           </ul>
           <div>

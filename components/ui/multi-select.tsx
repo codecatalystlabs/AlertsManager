@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { CONTROL_SURFACE } from "@/components/ui/control";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -114,7 +115,12 @@ export function MultiSelect({
 					aria-label={ariaLabel}
 					disabled={disabled}
 					className={cn(
-						"h-8 justify-between gap-1 text-xs font-normal",
+						// Reads as a field, so it wears the shared control
+						// surface (POE input design) rather than the outline
+						// button: no hover fill, and the outline focus
+						// indicator instead of Button's ring.
+						CONTROL_SURFACE,
+						"h-8 justify-between gap-1 px-3 text-xs font-normal hover:bg-background hover:text-foreground focus-visible:ring-0 focus-visible:ring-offset-0",
 						className
 					)}
 				>

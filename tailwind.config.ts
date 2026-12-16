@@ -28,6 +28,7 @@ const config: Config = {
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
+        "border-strong": "hsl(var(--border-strong))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
@@ -90,16 +91,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: [
-          "var(--font-sans)",
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "Arial",
-          "sans-serif",
-        ],
+        // Same stack as the POE frontend; defined once as --font-sans in
+        // app/globals.css.
+        sans: ["var(--font-sans)"],
       },
       borderRadius: {
         lg: "var(--radius)",

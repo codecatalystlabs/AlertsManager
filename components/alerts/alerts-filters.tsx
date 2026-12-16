@@ -2,6 +2,8 @@
 
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
 import { FiltersToggle } from "@/components/filters/filters-toggle";
 import { Label } from "@/components/ui/label";
 import {
@@ -12,14 +14,10 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { STATUS_OPTIONS } from "@/constants/alerts";
-import { LAYOUT } from "@/constants/layout";
 import { LocationFilterFields } from "@/components/filters/location-filter-fields";
 import { useSourceOfAlertOptions } from "@/hooks/use-lookup-options";
 import { SLA_FILTER_OPTIONS } from "@/lib/alert-sla";
-import {
-	DateRangePresetBar,
-	DateRangeInputs,
-} from "@/components/filters/date-range-filter";
+import { DateRangePresetBar } from "@/components/filters/date-range-filter";
 
 export interface AlertsFilterState {
 	status: string;
@@ -32,11 +30,14 @@ export interface AlertsFilterState {
 	toDate: string;
 	/** SLA colour: "all" | "green" | "orange" | "red". See lib/alert-sla.ts. */
 	sla: string;
+	/** Optional disease scope carried over from the dashboard. */
+	disease?: string;
 }
 
 interface AlertsFiltersProps {
 	filters: AlertsFilterState;
 	onFiltersChange: (filters: Partial<AlertsFilterState>) => void;
+	children?: React.ReactNode;
 }
 
 /** The filter grid the toggle shows/hides — referenced by aria-controls. */
@@ -74,7 +75,7 @@ function countHiddenFilters(filters: AlertsFilterState): number {
 }
 
 export const AlertsFilters = memo<AlertsFiltersProps>(
-	({ filters, onFiltersChange }) => {
+	({ filters, onFiltersChange, children }) => {
 		// Admin-managed list (Administration -> Dropdown Options).
 		const sourceOptions = useSourceOfAlertOptions();
 		// Region → District → Division picks, each several at once.
@@ -96,27 +97,36 @@ export const AlertsFilters = memo<AlertsFiltersProps>(
 			[]
 		);
 		const hiddenCount = useMemo(() => countHiddenFilters(filters), [filters]);
+		const hasFilters = hiddenCount > 0 || Boolean(filters.fromDate || filters.toDate || (filters.disease && filters.disease !== "all"));
+		const reset = () => onFiltersChange({
+			status: "", regions: [], districts: [], divisions: [], source: "",
+			fromDate: "", toDate: "", sla: "all", disease: "",
+		});
 
 		return (
-			<Card className={LAYOUT.card}>
-				<CardContent className="space-y-3">
-					{/* items-start, not items-center: the preset bar wraps to two
-					    rows on narrow screens and the toggle should stay on the
-					    first one. */}
-					<div className="flex items-start justify-between gap-2">
+			<Card>
+				<CardContent className="space-y-3 py-3">
+					<div className="flex flex-wrap items-center justify-between gap-3">
 						<DateRangePresetBar
 							fromDate={filters.fromDate}
 							toDate={filters.toDate}
 							onChange={onFiltersChange}
+							maxDate="2100-12-31"
 						/>
 
-						<FiltersToggle
-							open={showFilters}
-							onToggle={toggleFilters}
-							controls={FILTER_GRID_ID}
-							activeCount={hiddenCount}
-						/>
+						<div className="flex items-center gap-2">
+							<FiltersToggle
+								open={showFilters}
+								onToggle={toggleFilters}
+								controls={FILTER_GRID_ID}
+								activeCount={hiddenCount}
+							/>
+							<Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={reset} disabled={!hasFilters}>
+								<RotateCcw aria-hidden /> Reset
+							</Button>
+						</div>
 					</div>
+					{children && <div className="border-t border-border pt-3">{children}</div>}
 
 					{/* Toggled by swapping the display utility rather than
 					    unmounting: the grid stays in the DOM (so the region /
@@ -124,110 +134,113 @@ export const AlertsFilters = memo<AlertsFiltersProps>(
 					    display:none keeps it out of the tab order while hidden. */}
 					<div
 						id={FILTER_GRID_ID}
-						className={showFilters ? LAYOUT.filtersGrid : "hidden"}
+						className={showFilters ? "space-y-4 border-t border-border pt-3" : "hidden"}
 					>
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="status-filter" className="text-[11px]">
-								Status
-							</Label>
-							<Select
-								value={filters.status}
-								onValueChange={(value) =>
-									onFiltersChange({ status: value })
-								}
-							>
-								<SelectTrigger id="status-filter" className="h-8 text-xs">
-									<SelectValue placeholder="All" />
-								</SelectTrigger>
-								<SelectContent>
-									{STATUS_OPTIONS.map((option) => (
-										<SelectItem
-											key={option.value}
-											value={option.value}
-										>
-											{option.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+						<fieldset className="min-w-0 space-y-2">
+							<legend className="text-xs font-semibold text-foreground">Location</legend>
+							<div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								<LocationFilterFields
+									idPrefix="alerts"
+									value={locationPicks}
+									onChange={onFiltersChange}
+									labelClassName="text-xs"
+								/>
+							</div>
+						</fieldset>
+						<fieldset className="min-w-0 space-y-2">
+							<legend className="text-xs font-semibold text-foreground">Alert details</legend>
+							<div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								<div className="space-y-1 min-w-0">
+									<Label htmlFor="status-filter" className="text-xs">
+										Status
+									</Label>
+									<Select
+										value={filters.status}
+										onValueChange={(value) =>
+											onFiltersChange({ status: value })
+										}
+									>
+										<SelectTrigger id="status-filter" className="h-8 text-xs">
+											<SelectValue placeholder="All" />
+										</SelectTrigger>
+										<SelectContent>
+											{STATUS_OPTIONS.map((option) => (
+												<SelectItem
+													key={option.value}
+													value={option.value}
+												>
+													{option.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
 
-						<LocationFilterFields
-							idPrefix="alerts"
-							value={locationPicks}
-							onChange={onFiltersChange}
-						/>
+								<div className="space-y-1 min-w-0">
+									<Label htmlFor="source-filter" className="text-xs">
+										Source
+									</Label>
+									<Select
+										value={filters.source}
+										onValueChange={(value) =>
+											onFiltersChange({ source: value })
+										}
+									>
+										<SelectTrigger id="source-filter" className="h-8 text-xs">
+											<SelectValue placeholder="All" />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="all">
+												All Sources
+											</SelectItem>
+											{sourceOptions.map((source) => (
+												<SelectItem
+													key={source}
+													value={source}
+												>
+													{source}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
 
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="source-filter" className="text-[11px]">
-								Source
-							</Label>
-							<Select
-								value={filters.source}
-								onValueChange={(value) =>
-									onFiltersChange({ source: value })
-								}
-							>
-								<SelectTrigger id="source-filter" className="h-8 text-xs">
-									<SelectValue placeholder="All" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">
-										All Sources
-									</SelectItem>
-									{sourceOptions.map((source) => (
-										<SelectItem
-											key={source}
-											value={source}
-										>
-											{source}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+								{/*
+								 * No Verification filter here: View Alerts is hard-locked to
+								 * verified signals (a recorded verification outcome), so the
+								 * control would either be a no-op or contradict the page.
+								 * Signals still awaiting a decision live in Signal Logs.
+								 */}
 
-						{/*
-						 * No Verification filter here: View Alerts is hard-locked to
-						 * verified signals (a recorded verification outcome), so the
-						 * control would either be a no-op or contradict the page.
-						 * Signals still awaiting a decision live in Signal Logs.
-						 */}
+								<div className="space-y-1 min-w-0">
+									<Label htmlFor="sla-filter" className="text-xs">
+										Time in system
+									</Label>
+									<Select
+										value={filters.sla || "all"}
+										onValueChange={(value) =>
+											onFiltersChange({ sla: value })
+										}
+									>
+										<SelectTrigger id="sla-filter" className="h-8 text-xs">
+											<SelectValue placeholder="All" />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="all">All</SelectItem>
+											{SLA_FILTER_OPTIONS.map((option) => (
+												<SelectItem
+													key={option.value}
+													value={option.value}
+												>
+													{option.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
 
-						<div className="space-y-1 min-w-0">
-							<Label htmlFor="sla-filter" className="text-[11px]">
-								Time in system
-							</Label>
-							<Select
-								value={filters.sla || "all"}
-								onValueChange={(value) =>
-									onFiltersChange({ sla: value })
-								}
-							>
-								<SelectTrigger id="sla-filter" className="h-8 text-xs">
-									<SelectValue placeholder="All" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">All</SelectItem>
-									{SLA_FILTER_OPTIONS.map((option) => (
-										<SelectItem
-											key={option.value}
-											value={option.value}
-										>
-											{option.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						<DateRangeInputs
-							fromDate={filters.fromDate}
-							toDate={filters.toDate}
-							onChange={onFiltersChange}
-							maxDate="2100-12-31"
-							inputClassName="h-8 text-xs border-gray-300 focus:border-uganda-yellow focus:ring-uganda-yellow/20"
-						/>
+							</div>
+						</fieldset>
 					</div>
 				</CardContent>
 			</Card>

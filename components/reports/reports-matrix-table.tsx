@@ -121,26 +121,28 @@ export const ReportsMatrixTable = memo<ReportsMatrixTableProps>(
 					<div className="flex shrink-0 gap-1">
 						<Button
 							type="button"
-							variant="ghost"
+							variant="export"
 							size="sm"
-							className="h-7 px-2 gap-1 text-muted-foreground hover:text-foreground"
+							className="h-7 px-2 gap-1"
 							disabled={!canExport || isLoading}
 							onClick={handleExportCsv}
 							title="Export CSV"
+							aria-label="Export CSV"
 						>
-							<CsvIcon className="h-3 w-3" />
+							<CsvIcon className="h-3 w-3" aria-hidden />
 							<span className="text-xs hidden sm:inline">CSV</span>
 						</Button>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="export"
 							size="sm"
-							className="h-7 px-2 gap-1 text-muted-foreground hover:text-foreground"
+							className="h-7 px-2 gap-1"
 							disabled={!canExport || isLoading}
 							onClick={handleExportExcel}
 							title="Export Excel"
+							aria-label="Export Excel"
 						>
-							<ExcelIcon className="h-3 w-3" />
+							<ExcelIcon className="h-3 w-3" aria-hidden />
 							<span className="text-xs hidden sm:inline">Excel</span>
 						</Button>
 					</div>

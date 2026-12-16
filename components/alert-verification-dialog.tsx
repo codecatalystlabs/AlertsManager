@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId } from "react";
+import {
+	useAlertVerificationForm,
+	type AlertVerificationFormOptions,
+	type VerificationAnswer as Answer,
+} from "@/hooks/workflows/use-alert-verification-form";
 
 import { altCode } from "@/lib/alt-code";
 import { Button } from "@/components/ui/button";
@@ -37,35 +42,17 @@ import {
 	ShieldQuestion,
 	TruckIcon,
 } from "lucide-react";
-import { AuthService } from "@/lib/auth";
-import { verifyEidsrMessage } from "@/lib/fetch-eidsr-messages";
-import { verifyEchisAlert, verifyPoeAlert } from "@/lib/fetch-ndw-alerts";
-import { buildEidsrVerifyPayload } from "@/lib/eidsr-verify-payload";
 import {
 	DISCARD_REASONS,
 	DISCARD_REASON_GUIDANCE,
 	VERIFICATION_CONFIRMED,
 	VERIFICATION_DISCARDED,
-	VERIFICATION_ESCALATED_FIELD,
 	VERIFICATION_LEVEL_DESK,
-	VERIFICATION_LEVEL_FIELD,
-	legacyDeskValue,
-	type VerificationLevel,
-	type VerificationOutcome,
 } from "@/lib/verification-options";
 import { formatDate } from "@/lib/format-date";
-import { useToast } from "@/hooks/use-toast";
-import { useCurrentUser } from "@/hooks/use-current-user";
-import { userFullName } from "@/lib/user-name";
 import { cn } from "@/lib/utils";
 import { SignalSummaryCard } from "@/components/signal-summary";
 import { alertEntryStatus, alertResponse } from "@/constants";
-import { resolveAlertResponseCode } from "@/lib/resolve-alert-response";
-import {
-	traumaAnswerOf,
-	traumaDeathPayload,
-	type TraumaAnswer,
-} from "@/lib/trauma-death";
 
 /**
  * Verification — EBS step 3, asked as the one question it actually is.
@@ -111,47 +98,6 @@ import {
  * the alert edit dialog, which is where correcting a case record belongs.
  */
 
-interface AlertVerificationDialogProps {
-	isOpen: boolean;
-	onClose: () => void;
-	alert: any;
-	onVerificationComplete: () => void;
-	/**
-	 * Which level is answering. Desk by default; "Field" is opened from the
-	 * register row of a signal the desk escalated (or straight from the
-	 * register, for a team already going out) and offers no escalation.
-	 */
-	level?: VerificationLevel;
-	/** When `eidsr`, verifies via POST /eidsr/local/messages/:id/verify (JWT only, no body token). */
-	verificationMode?: "alert" | "eidsr";
-	eidsrMessageId?: number;
-	/** Local event id for POST /eidsr/local/events/:id/verify */
-	eidsrEventLocalId?: number;
-	onEidsrVerified?: (alertId: number | null) => void;
-	onVerifyingChange?: (verifying: boolean) => void;
-	/** When set, verifies an NDW signal via POST /ndw/{echis|poe}/:id/verify (JWT only). */
-	ndwSource?: "echis" | "poe";
-	ndwId?: number;
-}
-
-/**
- * What the verifier answered. Three branches, not a yes/no: "I cannot tell
- * from here" is a real answer to the verification question, and the one the
- * field level exists to receive.
- */
-type Answer = "" | "confirm" | "discard" | "escalate";
-
-/**
- * The signal's recorded status, matched to one of the options this dialog
- * offers. The register also holds legacy values ("Pending", "COMPLETED", a
- * blank), which the select cannot show — those prefill as empty, and leaving
- * the field alone leaves the stored status untouched.
- */
-function entryStatusOf(value: unknown): string {
-	const v = String(value ?? "").trim().toLowerCase();
-	return alertEntryStatus.find((s) => s.name.toLowerCase() === v)?.name ?? "";
-}
-
 /** Local date + time, for the "verifying as … at …" stamp. */
 function nowLabel(): string {
 	return new Date().toLocaleString(undefined, {
@@ -176,281 +122,49 @@ export function AlertVerificationDialog({
 	onVerifyingChange,
 	ndwSource,
 	ndwId,
-}: AlertVerificationDialogProps) {
-	const isEidsrMode = verificationMode === "eidsr";
-	const isNdwMode = !!ndwSource;
-	// EIDSR and NDW both verify via a JWT-only endpoint that builds the alert
-	// server-side, so neither needs the per-alert verification token.
-	const isTokenlessMode = isEidsrMode || isNdwMode;
-	const { toast } = useToast();
-	// Who is doing the verifying, read from the signed-in account rather than
-	// asked for: this is the actor recorded against the signal, and a verifier
-	// retyping their own name is how "Verified By" ends up blank or as initials.
-	const currentUser = useCurrentUser();
-	const currentUserName = userFullName(currentUser);
-
-	const [answer, setAnswer] = useState<Answer>("");
-	// Required on a discard, from the fixed list — the note explains it, the
-	// reason makes discards countable.
-	const [discardReason, setDiscardReason] = useState("");
-	// What the desk is asking the field team to check. Optional, and the first
-	// thing the field verifier sees when they open the signal.
-	const [note, setNote] = useState("");
-	// Prefilled from the signal — verification is where a status recorded at
-	// intake gets corrected, not re-entered from scratch. Optional: left blank,
-	// no status is sent and the stored one stands.
-	const [status, setStatus] = useState("");
-	// Whether a death was due to trauma. Asked only beside a Dead status — a
-	// 6767, eCHIS or POE signal arrives without it, so verification is the
-	// first place anyone can answer it. Prefilled from the signal; optional.
-	const [traumaDeath, setTraumaDeath] = useState<TraumaAnswer>("");
-	// Suspected etiology — what the verifier thinks this is. Also prefilled, and
-	// also optional: "we do not know yet" is a normal answer at verification.
-	const [etiology, setEtiology] = useState("");
-	const [verificationToken, setVerificationToken] = useState("");
-	const [isGeneratingToken, setIsGeneratingToken] = useState(false);
-	const [isVerifying, setIsVerifying] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [success, setSuccess] = useState<string | null>(null);
-
-
-	const generateTokenAutomatically = useCallback(async () => {
-		if (isTokenlessMode || !alert?.id) return;
-		setIsGeneratingToken(true);
-		setError(null);
-		try {
-			const result = await AuthService.generateVerificationToken(alert.id);
-			setVerificationToken(result.token);
-		} catch (err) {
-			const message =
-				err instanceof Error ? err.message : "Failed to generate token";
-			setError(message);
-			toast({
-				title: "Could not open verification",
-				description: message,
-				variant: "destructive",
-				duration: 5000,
-			});
-		} finally {
-			setIsGeneratingToken(false);
-		}
-	}, [alert?.id, isTokenlessMode, toast]);
-
-	// Reset on open. Keyed off the stable alert id, NOT the `alert` object
-	// reference: the eCHIS/POE pages rebuild the alert shape on every render, so
-	// depending on `alert` would re-run this on each SWR refresh and wipe what
-	// the verifier has typed.
-	useEffect(() => {
-		if (!isOpen || !alert) return;
-		setAnswer("");
-		setDiscardReason("");
-		setNote("");
-		setStatus(entryStatusOf(alert.status));
-		setTraumaDeath(traumaAnswerOf(alert.isTraumaDeath));
-		setEtiology(resolveAlertResponseCode(String(alert.response ?? "")));
-		setError(null);
-		setSuccess(null);
-		if (isTokenlessMode) {
-			setVerificationToken("ndw-jwt");
-		} else {
-			setVerificationToken("");
-			generateTokenAutomatically();
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [isOpen, alert?.id, isTokenlessMode]);
-
-	const isFieldLevel = level === VERIFICATION_LEVEL_FIELD;
+}: AlertVerificationFormOptions) {
+	const {
+		isEidsrMode,
+		isNdwMode,
+		currentUserName,
+		answer,
+		setAnswer,
+		discardReason,
+		setDiscardReason,
+		note,
+		setNote,
+		status,
+		setStatus,
+		traumaDeath,
+		setTraumaDeath,
+		etiology,
+		setEtiology,
+		isGeneratingToken,
+		isVerifying,
+		error,
+		isFieldLevel,
+		outcome,
+		canSubmit,
+		escalation,
+		wasEscalated,
+		submit,
+		ready,
+		footerStatus,
+	} = useAlertVerificationForm({
+		isOpen,
+		onClose,
+		alert,
+		onVerificationComplete,
+		level,
+		verificationMode,
+		eidsrMessageId,
+		eidsrEventLocalId,
+		onEidsrVerified,
+		onVerifyingChange,
+		ndwSource,
+		ndwId,
+	});
 	const traumaIdBase = `vtrauma${useId().replace(/:/g, "")}`;
-
-	const outcome: VerificationOutcome | "" =
-		answer === "confirm"
-			? VERIFICATION_CONFIRMED
-			: answer === "discard"
-			? VERIFICATION_DISCARDED
-			: answer === "escalate"
-			? VERIFICATION_ESCALATED_FIELD
-			: "";
-
-	// The outcome carries the decision, so the note is supporting detail and
-	// must not block recording it. A DISCARD is the exception: it ends the
-	// signal's life, and the reason is what makes a register full of
-	// duplicates distinguishable from one full of hoaxes.
-	// `!success`: after a save the dialog stays up ~1.5s before closing; the
-	// button must not come back in that window, or a second click records the
-	// verification again (for a 6767/eCHIS/POE event, a second alert).
-	const canSubmit =
-		!!answer &&
-		(answer !== "discard" || !!discardReason) &&
-		!isVerifying &&
-		!success;
-	/** An answer that SETTLES the question, as opposed to passing it on. */
-
-	/** The handover this signal is already carrying, if the desk escalated it. */
-	const escalation = {
-		at: String(alert?.escalatedToFieldAt ?? ""),
-		by: String(alert?.escalatedToFieldBy ?? ""),
-		request: String(alert?.fieldVerificationRequest ?? ""),
-	};
-	const wasEscalated =
-		!!escalation.at ||
-		String(alert?.verificationOutcome ?? "") === VERIFICATION_ESCALATED_FIELD;
-
-	const submit = async () => {
-		if (!canSubmit) return;
-		setIsVerifying(true);
-		onVerifyingChange?.(true);
-		setError(null);
-
-		const trimmedNote = note.trim();
-		const verifiedBy = currentUserName;
-
-		try {
-			// ---- 6767 / eCHIS / POE: verify the signal into alerts --------
-			if (isTokenlessMode) {
-				const sentStatus = answer === "confirm" ? status : "";
-				const payload = buildEidsrVerifyPayload({
-					status: sentStatus,
-					isTraumaDeath: sentStatus
-						? traumaDeathPayload(sentStatus, traumaDeath)
-						: undefined,
-					response: answer === "confirm" ? etiology : "",
-					verificationOutcome: outcome,
-					verificationNote: trimmedNote,
-					verificationLevel: level,
-					discardReason: answer === "discard" ? discardReason : "",
-					fieldVerificationRequest: "",
-					deskVerificationActions: legacyDeskValue(outcome, []),
-					verifiedBy,
-					// No verification date/time: the server stamps it from its
-					// own clock, because this device's clock may be wrong.
-				});
-
-				let alertId: number | null = null;
-				if (isEidsrMode) {
-					const result = await verifyEidsrMessage(
-						eidsrMessageId!,
-						payload,
-						eidsrEventLocalId ?? eidsrMessageId!
-					);
-					alertId =
-						result.alertId ?? result.message?.linkedAlertId ?? null;
-					onEidsrVerified?.(alertId);
-				} else {
-					const result =
-						ndwSource === "echis"
-							? await verifyEchisAlert(ndwId!, payload)
-							: await verifyPoeAlert(ndwId!, payload);
-					alertId = result.alertId || null;
-				}
-
-				setSuccess(
-					answer === "escalate"
-						? "Escalated for field verification."
-						: "Verified into alerts successfully."
-				);
-				toast({
-					title:
-						answer === "escalate"
-							? "Sent for field verification"
-							: outcome === VERIFICATION_CONFIRMED
-							? "Confirmed as an event"
-							: "Discarded",
-					description:
-						alertId != null
-							? `Saved as alert ${altCode(alertId)}.`
-							: "Signal verified into alerts.",
-					duration: 5000,
-				});
-				setTimeout(() => {
-					onVerificationComplete();
-					onClose();
-				}, 1500);
-				return;
-			}
-
-			// ---- A signal already on the register -------------------------
-			const escalating = answer === "escalate";
-			await AuthService.verifyAlert(alert.id, {
-				token: verificationToken,
-				// "The verifier answered the form", not "the signal is
-				// verified": the server decides what an escalation means for
-				// is_verified. It is what makes the outcome and the discard
-				// reason mandatory server-side.
-				verified: true,
-				verificationOutcome: outcome,
-				verificationNote: trimmedNote,
-				verificationLevel: level,
-				discardReason: answer === "discard" ? discardReason : undefined,
-				// Omitted when blank, so an untouched field never overwrites
-				// the status or etiology the signal already carries.
-				status: (answer === "confirm" && status) || undefined,
-				// Sent with the status and only with it: the server writes
-				// the two together, so null clears an answer the verifier
-				// removed, and an untouched status leaves both alone.
-				isTraumaDeath:
-					answer === "confirm" && status
-						? traumaDeathPayload(status, traumaDeath)
-						: undefined,
-				response: (answer === "confirm" && etiology) || undefined,
-				// No verification date/time: the server stamps it from its own
-				// clock when this answer verifies the signal (an escalation
-				// gets none). This device's clock may be wrong.
-				verifiedBy,
-				isVerified: !escalating,
-			});
-
-			setSuccess(
-				escalating
-					? "Sent for field verification."
-					: "Verification recorded."
-			);
-			toast({
-				title: escalating
-					? "Sent for field verification"
-					: outcome === VERIFICATION_CONFIRMED
-					? "Confirmed as an event"
-					: "Discarded",
-				description: escalating
-					? `${altCode(
-							alert.id
-					  )} stays in the verification queue, now waiting on a field team.`
-					: outcome === VERIFICATION_CONFIRMED
-					? `${altCode(alert.id)} now awaits risk assessment.`
-					: `${altCode(alert.id)} is closed. The reporter is owed feedback.`,
-				duration: 5000,
-			});
-			setTimeout(() => {
-				onVerificationComplete();
-				onClose();
-			}, 1500);
-		} catch (err) {
-			const message =
-				err instanceof Error ? err.message : "Failed to save verification";
-			setError(message);
-			toast({
-				title: "Could not save",
-				description: message,
-				variant: "destructive",
-				duration: 5000,
-			});
-		} finally {
-			setIsVerifying(false);
-			onVerifyingChange?.(false);
-		}
-	};
-
-	const ready = (verificationToken || isTokenlessMode) && !isGeneratingToken;
-
-	// Why the button is not ready yet, said beside it — read off the same
-	// conditions as canSubmit.
-	const footerStatus =
-		!ready || isVerifying
-			? null
-			: !answer
-				? "Answer “Is this a true signal?” to continue."
-				: answer === "discard" && !discardReason
-					? "Pick the reason it is being discarded to continue."
-					: null;
 
 	return (
 		<Dialog open={isOpen} onOpenChange={onClose}>
@@ -466,10 +180,8 @@ export function AlertVerificationDialog({
 							? `Field verification — ${altCode(alert?.id)}`
 							: `Desk verification — ${altCode(alert?.id)}`}
 					</DialogTitle>
-					<DialogDescription>
-						{isFieldLevel
-							? "The same question, answered on site — and answered for good: there is no level beyond the field."
-							: "Verification answers one question: is this signal a real public-health event?"}
+					<DialogDescription className="sr-only">
+						Record whether the signal is a public-health event.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -511,11 +223,7 @@ export function AlertVerificationDialog({
 
 							<AnswerCard
 								question="Is this a true signal?"
-								hint={
-									isFieldLevel
-										? "What the visit found. A true signal is a real or probable public-health event."
-										: "A true signal is a real or probable public-health event. Confirming it makes it an event."
-								}
+								hint="A real or probable public-health event."
 								value={answer}
 								onChange={(next) => {
 									setAnswer(next);
@@ -532,21 +240,21 @@ export function AlertVerificationDialog({
 								<Consequence
 									tone="confirm"
 									title="Confirmed — this is an event"
-									body="It is counted in the signal-to-event conversion rate and moves on to risk assessment."
+									body="Moves to Verified for risk assessment."
 								/>
 							)}
 							{outcome === VERIFICATION_DISCARDED && (
 								<Consequence
 									tone="discard"
 									title="Discarded — signal closed"
-									body="Recorded, never deleted. The reporter is still owed feedback telling them what was found."
+									body="Moves to Discarded. Reporter feedback is still due."
 								/>
 							)}
 							{answer === "escalate" && (
 								<Consequence
 									tone="escalate"
 									title="Sent for field verification"
-									body="No outcome yet — the question stays open until a field team answers it. The signal stays in the verification queue, marked as being with the field team, and can be picked up today or next week."
+									body="Stays in the verification queue until the field team concludes."
 								/>
 							)}
 
@@ -558,10 +266,7 @@ export function AlertVerificationDialog({
 									htmlFor="discard-reason"
 									label="Why is it being discarded?"
 									required
-									hint={
-										DISCARD_REASON_GUIDANCE[discardReason] ??
-										"Discards are counted by reason: duplicates point at reporting quality, hoaxes at community trust."
-									}
+									hint={DISCARD_REASON_GUIDANCE[discardReason]}
 								>
 									{(control) => (
 										<Select value={discardReason} onValueChange={setDiscardReason}>
@@ -589,7 +294,6 @@ export function AlertVerificationDialog({
 									htmlFor="verification-status"
 									label="Status"
 									optional
-									hint="Prefilled from the signal. Change it if the person's status has changed; leave it as it is and the recorded status stands."
 								>
 									{(control) => (
 										<Select
@@ -647,7 +351,6 @@ export function AlertVerificationDialog({
 									htmlFor="verification-etiology"
 									label="Suspected etiology"
 									optional
-									hint="What the signal is suspected to be. Leave it blank if it is not yet known — it can be set later from the alert record."
 								>
 									{(control) => (
 										<Select value={etiology} onValueChange={setEtiology}>
@@ -681,11 +384,6 @@ export function AlertVerificationDialog({
 											: "Describe the decision taken"
 									}
 									optional
-									hint={
-										answer === "escalate"
-											? "What you already checked, so the field team does not repeat it."
-											: "Say what you checked and who you spoke to — this is the only record of how the decision was reached, but you can record the decision without it."
-									}
 								>
 									<Textarea
 										value={note}

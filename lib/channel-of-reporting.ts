@@ -26,6 +26,7 @@ export const DEFAULT_CHANNEL_OF_REPORTING_OPTIONS: readonly LookupDefault[] = [
 	{ name: "eCHIS" },
 	{ name: "Direct Call" },
 	{ name: "912" },
+	{ name: "Point of Entry" },
 ];
 
 export const channelOfReportingStore = new LookupRegistryStore(

@@ -22,7 +22,7 @@ import {
 const today = todayIsoDate();
 
 const FILTER_BAR =
-	"flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/30 px-3 py-2";
+	"flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3";
 
 function RefreshButton({
 	onRefresh,
@@ -35,11 +35,11 @@ function RefreshButton({
 		<Button
 			variant="outline"
 			size="sm"
-			className="h-7 px-2 gap-1"
+			className="h-8 gap-1.5"
 			onClick={onRefresh}
 			disabled={isRefreshing}
 		>
-			<RefreshCw className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`} />
+			<RefreshCw className={isRefreshing ? "animate-spin" : ""} aria-hidden />
 			<span className="text-xs">Refresh</span>
 		</Button>
 	);
@@ -66,9 +66,9 @@ export const ReportsChartFilters = memo<ReportsChartFiltersProps>(
 		onRefresh,
 		isRefreshing,
 	}) => (
-		<div className={FILTER_BAR}>
-			<div className="flex items-center gap-1">
-				<Label htmlFor="report-from" className="text-xs whitespace-nowrap">
+		<div role="group" aria-label="Chart filters" className={FILTER_BAR}>
+			<div className="min-w-0 flex-1 basis-36 space-y-1.5 sm:max-w-48">
+				<Label htmlFor="report-from" className="text-xs">
 					From
 				</Label>
 				<Input
@@ -77,11 +77,11 @@ export const ReportsChartFilters = memo<ReportsChartFiltersProps>(
 					value={dateRange.fromDate}
 					max={dateRange.toDate || today}
 					onChange={(e) => onDateRangeChange({ fromDate: e.target.value })}
-					className="h-7 w-[7.5rem] px-2 text-xs"
+					className="h-8 w-full px-2 text-xs"
 				/>
 			</div>
-			<div className="flex items-center gap-1">
-				<Label htmlFor="report-to" className="text-xs whitespace-nowrap">
+			<div className="min-w-0 flex-1 basis-36 space-y-1.5 sm:max-w-48">
+				<Label htmlFor="report-to" className="text-xs">
 					To
 				</Label>
 				<Input
@@ -91,11 +91,11 @@ export const ReportsChartFilters = memo<ReportsChartFiltersProps>(
 					min={dateRange.fromDate}
 					max={today}
 					onChange={(e) => onDateRangeChange({ toDate: e.target.value })}
-					className="h-7 w-[7.5rem] px-2 text-xs"
+					className="h-8 w-full px-2 text-xs"
 				/>
 			</div>
-			<div className="flex items-center gap-1">
-				<Label htmlFor="chart-scope" className="text-xs whitespace-nowrap">
+			<div className="min-w-0 flex-1 basis-36 space-y-1.5 sm:max-w-48">
+				<Label htmlFor="chart-scope" className="text-xs">
 					Chart
 				</Label>
 				<Select
@@ -104,7 +104,7 @@ export const ReportsChartFilters = memo<ReportsChartFiltersProps>(
 				>
 					<SelectTrigger
 						id="chart-scope"
-						className="h-7 w-[6.5rem] px-2 text-xs"
+						className="h-8 w-full px-2 text-xs"
 					>
 						<SelectValue />
 					</SelectTrigger>
@@ -137,9 +137,9 @@ interface ReportsDateFilterProps {
 /** Single "as of" date filter — drives the cumulative / daily matrix tables. */
 export const ReportsDateFilter = memo<ReportsDateFilterProps>(
 	({ label, inputId, date, onDateChange, onRefresh, isRefreshing }) => (
-		<div className={FILTER_BAR}>
-			<div className="flex items-center gap-1">
-				<Label htmlFor={inputId} className="text-xs whitespace-nowrap">
+		<div role="group" aria-label={`${label} filter`} className={FILTER_BAR}>
+			<div className="min-w-0 flex-1 basis-36 space-y-1.5 sm:max-w-48">
+				<Label htmlFor={inputId} className="text-xs">
 					{label}
 				</Label>
 				<Input
@@ -148,7 +148,7 @@ export const ReportsDateFilter = memo<ReportsDateFilterProps>(
 					value={date}
 					max={today}
 					onChange={(e) => onDateChange(e.target.value)}
-					className="h-7 w-[7.5rem] px-2 text-xs"
+					className="h-8 w-full px-2 text-xs"
 				/>
 			</div>
 			<RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />

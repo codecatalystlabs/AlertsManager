@@ -20,12 +20,18 @@ import {
 	MessageCircleReply,
 	FlaskConical,
 	FileDown,
-	Check,
 	Lock,
 	LockOpen,
 	Users,
 	Copy,
 	Trash2,
+	Gauge,
+	ListFilter,
+	MapPin,
+	RotateCcw,
+	ShieldCheck,
+	ArrowRight,
+	type LucideIcon,
 } from "lucide-react";
 import { alertResponse } from "@/constants";
 import {
@@ -866,8 +872,34 @@ const WAITING_ON: Partial<Record<NextActionKey, string>> = {
 	feedback: "Awaiting feedback",
 };
 
+const NEXT_STEP_ICONS: Record<Exclude<NextActionKey, "none">, LucideIcon> = {
+	triage: ListFilter,
+	retriage: RotateCcw,
+	verify: ShieldCheck,
+	"field-verify": MapPin,
+	"assess-risk": Gauge,
+	feedback: MessageCircleReply,
+};
+
+// Due work is filled with the theme's crimson primary, like the rest of the app.
+// Inset focus rings remain visible inside the table's clipped cell containers.
+const NEXT_STEP_ACTION_CLASS =
+	"group h-8 min-w-[120px] justify-start gap-1.5 rounded-lg border-transparent bg-primary px-2 text-xs font-semibold text-primary-foreground shadow-sm hover:border-transparent hover:bg-primary-hover hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground [&_svg]:size-3.5";
+
+function NextStepContent({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+	return (
+		<>
+			<span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15" aria-hidden>
+				<Icon />
+			</span>
+			<span className="flex-1 whitespace-nowrap text-left">{label}</span>
+			<ArrowRight className="opacity-70 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" aria-hidden />
+		</>
+	);
+}
+
 /**
- * The single action this signal is actually waiting on.
+ * The next step this signal is waiting on, including both verification methods.
  *
  * Derived from the pipeline order rather than from what a role is permitted to
  * click, so the button answers "what does this signal need?" — the question a
@@ -929,98 +961,87 @@ function NextStepButton({
 		feedback: () => callbacks.onRecordFeedback(alert),
 		none: () => { },
 	};
+	const StepIcon = NEXT_STEP_ICONS[action.key];
 
-	// VERIFICATION IS THE ONE STEP WITH TWO DOORS. The desk is the usual one —
-	// a phone call, minutes of work — but a team already travelling to the
-	// village verifies better than any call, and forcing them through a desk
-	// decision first would have them record an escalation to themselves.
-	//
-	// So a signal awaiting verification offers both, the desk emphasised and
-	// the field beside it. Once the desk HAS escalated, only the field door is
-	// left: nextAction returns "field-verify" and there is nothing to choose.
-	// Escalated: the desk answered "I cannot tell from here", so the same
-	// question is now with a field team. It stays in THIS queue — verification
-	// is one gate, whoever is standing at it — and says so on the row, with how
-	// long it has been waiting, because that wait is the thing worth seeing.
+	// An escalation needs a field conclusion before the signal is verified.
+	// Keep the action first and its context below so narrow cards cannot clip it.
 	if (action.key === "field-verify") {
 		const waiting = daysSince(alert.escalatedToFieldAt);
 		return (
-			<div className="flex items-center gap-1">
-				{/* The desk is DONE with this one — it answered the only way it
-				    could, by saying it could not answer. Shown as a finished
-				    step rather than as a button, so the row offers exactly one
-				    move: the visit that is actually owed. */}
-				<span
-					title={escalationTitle(alert)}
-					className="flex h-6 items-center gap-0.5 whitespace-nowrap rounded-md border border-success/30 bg-success/10 px-1.5 text-[11px] font-medium text-success"
-				>
-					<Check className="h-3 w-3" />
-					Desk done
-				</span>
+			<div className="inline-flex max-w-full flex-col items-start gap-1">
 				<Button
 					size="xs"
+					variant="outline"
 					title={escalationTitle(alert)}
 					onClick={() => run["field-verify"]()}
-					className="font-semibold"
+					className={NEXT_STEP_ACTION_CLASS}
 				>
-					Field verify
+					<NextStepContent icon={StepIcon} label="Field verification" />
 				</Button>
-				{waiting && (
+				<div className="flex items-center gap-2 px-1">
 					<span
-						className="whitespace-nowrap text-[10px] font-medium text-amber-700"
-						title={`With the field team for ${waiting}.`}
+						title={escalationTitle(alert)}
+						className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground"
 					>
-						{waiting}
+						<ArrowRight className="h-3 w-3" aria-hidden />
+						Desk escalated
 					</span>
-				)}
+					{waiting && (
+						<span className="whitespace-nowrap text-[11px] text-muted-foreground" title={`With the field team for ${waiting}.`}>
+							{waiting}
+						</span>
+					)}
+				</div>
 			</div>
 		);
 	}
 
 	if (action.key === "verify") {
 		return (
-			<div className="flex items-center gap-1">
+			// Keep both methods visible; neither needs an extra menu or a desk
+			// decision before a team can record the field visit.
+			<div role="group" aria-label="Verification method" className="inline-flex w-max max-w-full items-center gap-1.5 overflow-x-auto whitespace-nowrap align-middle">
 				<Button
 					size="xs"
+					variant="outline"
+					aria-label="Desk verification"
 					title="Verify from the desk — by phone, or from the records."
 					onClick={() => run.verify()}
-					className="font-semibold"
+					className={NEXT_STEP_ACTION_CLASS}
 				>
-					Desk verify
+					<NextStepContent icon={ShieldCheck} label="Desk verification" />
 				</Button>
 				<Button
 					size="xs"
 					variant="outline"
+					aria-label="Field verification"
 					title="Record a field verification — a visit that answers the same question on site."
 					onClick={() => run["field-verify"]()}
+					className="h-8 gap-1 rounded-lg border-border-strong bg-muted/70 px-2 text-xs font-semibold text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground [&_svg]:size-3.5"
 				>
-					Field verify
+					<MapPin aria-hidden />
+					Field verification
 				</Button>
 			</div>
 		);
 	}
 
-	// Solid and filled when there is work due. The muted fill this used to carry
-	// sat within a couple of percent of the row behind it, so the one control
-	// that says "this signal needs something from you" read as a label rather
-	// than as something to press.
-	//
-	// The fill is the theme primary. An earlier version used a separate blue
-	// so a column of red buttons would not read as a column of emergencies,
-	// but a control the app paints in no other palette reads as foreign to it;
-	// the site's own colour is what says "this belongs here, press it".
-	//
-	// The quiet variant is kept for Re-triage, which is a way back rather than
-	// work waiting — but it is a bordered, raised button too, not text.
+	// Re-triage is a way back, so it stays neutral beside the pending work.
 	return (
 		<Button
 			size="xs"
-			variant={action.actionable ? "default" : "outline"}
+			variant="outline"
 			title={action.hint}
 			onClick={() => run[action.key]()}
-			className={action.actionable ? "font-semibold" : undefined}
+			className={action.actionable
+				? NEXT_STEP_ACTION_CLASS
+				: "h-7 gap-1.5 border-border bg-transparent px-2 text-muted-foreground shadow-none hover:bg-muted hover:text-foreground"}
 		>
-			{action.label}
+			{action.actionable ? (
+				<NextStepContent icon={StepIcon} label={action.label} />
+			) : (
+				<><StepIcon aria-hidden />{action.label}</>
+			)}
 		</Button>
 	);
 }

@@ -163,7 +163,7 @@ export function ForwardToDistrictDialog({
 					<DialogTitle className="pr-6">{repeat ? "Forward again" : title}</DialogTitle>
 					<DialogDescription>
 						{description ??
-							`Send this ${sourceLabel} to a district as a signal in the Signal Register. It starts untriaged there, and reaches Alerts Management only once it has been confirmed, risk-assessed and fed back to the reporter.`}
+							`Send this ${sourceLabel} to the district’s triage queue.`}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -188,19 +188,16 @@ export function ForwardToDistrictDialog({
 									)}
 								</p>
 								<p>
-									Forwarding again adds a second row for this {sourceLabel}.
-									At triage, answer “reported before” on the copy that is
-									not needed and it is discarded as a duplicate. To only
-									change the district, edit the existing row instead.
+									Forwarding again creates a duplicate. To change the district,
+									edit the existing signal.
 								</p>
 							</AlertDescription>
 						</Alert>
 					) : warnForwarded && (
 						<Alert className="surface-warning">
 							<AlertDescription className="text-warning">
-								Already forwarded to {warnForwarded}. A signal has
-								one row in the Signal Register: to move it, change
-								the district on that row instead.
+								Already forwarded to {warnForwarded}. To change the district,
+								edit the existing signal.
 							</AlertDescription>
 						</Alert>
 					)}

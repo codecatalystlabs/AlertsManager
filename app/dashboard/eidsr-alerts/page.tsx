@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { useRefresh } from "@/hooks/use-refresh";
+import { useEidsrSignalActions } from "@/hooks/signals/use-eidsr-signal-actions";
 import { ErrorAlert } from "@/components/dashboard";
 import { RawInformationSyncFooter, SyncProgressPanel } from "@/components/sync";
 import {
@@ -16,15 +18,11 @@ import {
 } from "@/components/eidsr-messages";
 import { EidsrMessagesStats } from "@/components/eidsr-messages/eidsr-messages-stats";
 import { useEidsrEventsData } from "@/hooks/use-eidsr-events-data";
-import type { EidsrMessage } from "@/lib/eidsr-message-normalize";
-import { getEidsr6767ById, moveEidsr6767ToRegister } from "@/lib/fetch-eidsr-6767";
-import { useInvalidateAlerts } from "@/hooks/use-invalidate-alerts";
+import { moveEidsr6767ToRegister } from "@/lib/fetch-eidsr-6767";
 import { LAYOUT } from "@/constants/layout";
 import { ORIGIN_6767 } from "@/lib/signal-origin";
-import { useToast } from "@/hooks/use-toast";
 
 export default function EidsrAlertsPage() {
-	const { toast } = useToast();
 	const {
 		messages,
 		stats,
@@ -55,102 +53,26 @@ export default function EidsrAlertsPage() {
 		markMessageForwarded,
 	} = useEidsrEventsData();
 
-	const invalidateAlerts = useInvalidateAlerts();
-
-	const [selected, setSelected] = useState<EidsrMessage | null>(null);
-	const [detailsOpen, setDetailsOpen] = useState(false);
-	const [editOpen, setEditOpen] = useState(false);
-	const [moveOpen, setMoveOpen] = useState(false);
-	const [isRefreshing, setIsRefreshing] = useState(false);
-
-	const handleRefresh = useCallback(async () => {
-		setIsRefreshing(true);
-		try {
-			await refetch();
-		} finally {
-			setIsRefreshing(false);
-		}
-	}, [refetch]);
+	const { isRefreshing, handleRefresh } = useRefresh(refetch);
+	const {
+		selected, setSelected, detailsOpen, setDetailsOpen, editOpen, setEditOpen,
+		moveOpen, setMoveOpen, handleView, handleEdit, handleMove, handleMoved, handleSaved,
+	} = useEidsrSignalActions({ refetch, markMessageForwarded, updateLocalMessage });
 
 	const handleSync = useCallback(async () => {
 		await syncFromRemote();
 	}, [syncFromRemote]);
-
-	const handleApplyFilters = useCallback(async () => {
-		await applyFilters();
-	}, [applyFilters]);
 
 	const handleClearFilters = useCallback(async () => {
 		clearFilters();
 		await applyFilters();
 	}, [clearFilters, applyFilters]);
 
-	const loadMessageForAction = useCallback(
-		async (message: EidsrMessage) => {
-			try {
-				const { message: fresh } = await getEidsr6767ById(message.id);
-				return fresh;
-			} catch (err) {
-				toast({
-					title: "Could not load message",
-					description:
-						err instanceof Error
-							? err.message
-							: "GET /eidsr/local/messages/{id} failed",
-					variant: "destructive",
-				});
-				return message;
-			}
-		},
-		[toast]
-	);
-
-	// A locked row (the message behind a confidential signal) never opens: the
-	// API answers 404 for it, and the row offers no actions anyway.
-	const handleView = useCallback(
-		async (message: EidsrMessage) => {
-			if (message.restricted) return;
-			const fresh = await loadMessageForAction(message);
-			setSelected(fresh);
-			setDetailsOpen(true);
-		},
-		[loadMessageForAction]
-	);
-
-	const handleEdit = useCallback((message: EidsrMessage) => {
-		if (message.restricted) return;
-		setSelected(message);
-		setEditOpen(true);
-	}, []);
-
-	const handleMove = useCallback((message: EidsrMessage) => {
-		if (message.restricted) return;
-		setSelected(message);
-		setMoveOpen(true);
-	}, []);
-
-	const handleMoved = useCallback(
-		(district: string) => {
-			if (selected) {
-				// Stamp the district AND the link so the row shows its new ALT id
-				// straight away; the revalidate then drops it off the "Not logged"
-				// tab, if that is where the user is standing.
-				markMessageForwarded(selected.id, district);
-			}
-			void invalidateAlerts();
-			void refetch();
-		},
-		[selected, markMessageForwarded, invalidateAlerts, refetch]
-	);
-
 	// Where a finished sync's signals went. The sync logs them into Raw
 	// Information, so the next move is there — opened on the 6767 ones only.
 	const syncFooter = (
 		<RawInformationSyncFooter autoLog={syncProgress?.autoLog} origin={ORIGIN_6767}>
-			They are untriaged in Raw Information, flagged{" "}
-			<span className="font-semibold text-sky-700">6767 SMS</span>, each with its
-			district read from the reporter&apos;s eIDSR org unit — confirm it at
-			triage.
+			Confirm the district at triage.
 		</RawInformationSyncFooter>
 	);
 
@@ -194,7 +116,7 @@ export default function EidsrAlertsPage() {
 			<EidsrAlertsFilters
 				filters={filters}
 				onFiltersChange={setFilters}
-				onApply={handleApplyFilters}
+				onApply={applyFilters}
 				onClear={handleClearFilters}
 				isLoading={loading || isSyncing}
 				// One split, because there is now one way in. The old linked/unlinked
@@ -239,14 +161,7 @@ export default function EidsrAlertsPage() {
 				isOpen={editOpen}
 				onClose={() => setEditOpen(false)}
 				message={selected}
-				onSaved={(updated) => {
-					updateLocalMessage(updated);
-					setSelected(updated);
-					toast({
-						title: "Message updated",
-						description: "6767 SMS message saved.",
-					});
-				}}
+				onSaved={handleSaved}
 			/>
 
 			<ForwardToDistrictDialog
@@ -254,7 +169,7 @@ export default function EidsrAlertsPage() {
 				onClose={() => setMoveOpen(false)}
 				sourceLabel="6767 signal"
 				title="Log into Raw Information"
-				description="New 6767 signals are logged automatically on sync; this one was not (it is older than the auto-log window). Logging it creates a Raw Information entry with its own alert id, in the district you choose, untriaged."
+				description="Creates a Raw Information entry awaiting triage in the selected district."
 				submitLabel="Log it"
 				successTitle="Signal logged into Raw Information"
 				alreadyForwarded={selected?.forwardedToDistrict ?? null}

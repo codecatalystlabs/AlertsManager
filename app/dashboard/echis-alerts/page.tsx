@@ -1,7 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useRefresh } from "@/hooks/use-refresh";
+import { useSourceSignalDialogs } from "@/hooks/signals/use-source-signal-dialogs";
 import { ErrorAlert } from "@/components/dashboard";
 import { EchisAlertDetailsDialog, EchisAlertsTable } from "@/components/echis-alerts";
 import { NdwPageHeader } from "@/components/ndw-alerts/ndw-page-header";
@@ -22,7 +24,7 @@ import {
 import { useEchisAlertsData } from "@/hooks/use-echis-alerts-data";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { feedActions } from "@/lib/access";
-import { forwardEchisAlert, type EchisAlertRow } from "@/lib/fetch-ndw-alerts";
+import { forwardEchisAlert } from "@/lib/fetch-ndw-alerts";
 import { echisToAlertShape } from "@/lib/ndw-alert-to-shape";
 import { LAYOUT } from "@/constants/layout";
 import { ORIGIN_ECHIS } from "@/lib/signal-origin";
@@ -63,14 +65,13 @@ export default function EchisAlertsPage() {
 	} = useEchisAlertsData();
 	const actions = feedActions(useCurrentUser(), "echis");
 
-	const [selected, setSelected] = useState<EchisAlertRow | null>(null);
-	const [detailsOpen, setDetailsOpen] = useState(false);
-	const [forwardTarget, setForwardTarget] = useState<EchisAlertRow | null>(null);
-	const [forwardOpen, setForwardOpen] = useState(false);
-	const [verifyTarget, setVerifyTarget] = useState<EchisAlertRow | null>(null);
-	const [verifyOpen, setVerifyOpen] = useState(false);
+	const {
+		selected, detailsOpen, setDetailsOpen, openDetails,
+		forwardTarget, forwardOpen, setForwardOpen, openForward,
+		verifyTarget, verifyOpen, verifyAlertShape, openVerify, closeVerification,
+	} = useSourceSignalDialogs(echisToAlertShape);
 	const [liveOpen, setLiveOpen] = useState(false);
-	const [isRefreshing, setIsRefreshing] = useState(false);
+	const { isRefreshing, handleRefresh } = useRefresh(refetch);
 
 	const live = stats.live;
 	const filtered = Boolean(applied.search) || Object.keys(applied.local).length > 0;
@@ -78,45 +79,12 @@ export default function EchisAlertsPage() {
 	const chips = useMemo(() => buildEchisChips(facets), [facets]);
 	const activeSegment = segment ? segments.find((s) => s.key === segment) : undefined;
 
-	// Stabilize the prefill shape so the verify dialog isn't handed a brand-new
-	// object on every SWR auto-refresh (belt-and-suspenders alongside the dialog's
-	// id-keyed reset effect).
-	const verifyAlertShape = useMemo(
-		() => (verifyTarget ? echisToAlertShape(verifyTarget) : null),
-		[verifyTarget]
-	);
-
-	// Stable so the table's column defs are not rebuilt on every render.
-	const openDetails = useCallback((a: EchisAlertRow) => {
-		setSelected(a);
-		setDetailsOpen(true);
-	}, []);
-	const openForward = useCallback((a: EchisAlertRow) => {
-		setDetailsOpen(false);
-		setForwardTarget(a);
-		setForwardOpen(true);
-	}, []);
-	const openVerify = useCallback((a: EchisAlertRow) => {
-		setDetailsOpen(false);
-		setVerifyTarget(a);
-		setVerifyOpen(true);
-	}, []);
-
-	const handleRefresh = async () => {
-		setIsRefreshing(true);
-		try {
-			await refetch();
-		} finally {
-			setIsRefreshing(false);
-		}
-	};
 
 	return (
 		<div className={LAYOUT.pageGap}>
 			<NdwPageHeader
 				feed="echis"
 				title={ECHIS_ALERTS_CONFIG.PAGE_TITLE}
-				description={ECHIS_ALERTS_CONFIG.PAGE_DESCRIPTION}
 				sync={facets?.sync}
 				isSyncing={isSyncing}
 				progress={syncProgress}
@@ -136,9 +104,7 @@ export default function EchisAlertsPage() {
 				summaryMessage={syncMessage}
 				footer={
 					<RawInformationSyncFooter autoLog={syncProgress?.autoLog} origin={ORIGIN_ECHIS}>
-						They are untriaged in Raw Information, flagged{" "}
-						<span className="font-semibold text-emerald-700">eCHIS</span>, each in the district its eCHIS record names; any whose district matches
-					none wait for one to be set at triage.
+						Confirm the district at triage.
 					</RawInformationSyncFooter>
 				}
 			/>
@@ -231,10 +197,7 @@ export default function EchisAlertsPage() {
 			{verifyOpen && verifyTarget && verifyAlertShape && (
 				<AlertVerificationDialog
 					isOpen={verifyOpen}
-					onClose={() => {
-						setVerifyOpen(false);
-						setVerifyTarget(null);
-					}}
+					onClose={closeVerification}
 					alert={verifyAlertShape}
 					ndwSource="echis"
 					ndwId={verifyTarget.id}

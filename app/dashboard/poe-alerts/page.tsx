@@ -1,9 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useRefresh } from "@/hooks/use-refresh";
+import { useSourceSignalDialogs } from "@/hooks/signals/use-source-signal-dialogs";
+import { useSearchParams } from "next/navigation";
 import { ErrorAlert } from "@/components/dashboard";
 import { PoeAlertDetailsDialog, PoeAlertsTable } from "@/components/poe-alerts";
+import { PoeSourceSwitch, parsePoeSource } from "@/components/poe-alerts/poe-source-switch";
+import { PoesgoAlertsView } from "@/components/poe-alerts/poesgo-alerts-view";
 import { NdwPageHeader } from "@/components/ndw-alerts/ndw-page-header";
 import { NdwSegmentTiles } from "@/components/ndw-alerts/ndw-segment-tiles";
 import { NdwQuickFilterBar } from "@/components/ndw-alerts/ndw-quick-filter-bar";
@@ -22,7 +27,7 @@ import {
 import { usePoeAlertsData } from "@/hooks/use-poe-alerts-data";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { feedActions } from "@/lib/access";
-import { forwardPoeAlert, type PoeAlertRow } from "@/lib/fetch-ndw-alerts";
+import { forwardPoeAlert } from "@/lib/fetch-ndw-alerts";
 import { poeToAlertShape } from "@/lib/ndw-alert-to-shape";
 import { LAYOUT } from "@/constants/layout";
 import { ORIGIN_POE } from "@/lib/signal-origin";
@@ -35,7 +40,18 @@ const AlertVerificationDialog = dynamic(
 	{ ssr: false }
 );
 
+/**
+ * POE Signals: the two things a point of entry sends. Traveller declarations
+ * from the NDW feed (below), and the alerts port health officers raise in
+ * poesGo (?source=poesgo). Two components, so the feed's data hooks do not
+ * run while the other side is showing.
+ */
 export default function PoeAlertsPage() {
+	const source = parsePoeSource(useSearchParams().get("source"));
+	return source === "poesgo" ? <PoesgoAlertsView /> : <NdwPoeFeed />;
+}
+
+function NdwPoeFeed() {
 	const {
 		alerts,
 		stats,
@@ -63,14 +79,13 @@ export default function PoeAlertsPage() {
 	} = usePoeAlertsData();
 	const actions = feedActions(useCurrentUser(), "poe");
 
-	const [selected, setSelected] = useState<PoeAlertRow | null>(null);
-	const [detailsOpen, setDetailsOpen] = useState(false);
-	const [forwardTarget, setForwardTarget] = useState<PoeAlertRow | null>(null);
-	const [forwardOpen, setForwardOpen] = useState(false);
-	const [verifyTarget, setVerifyTarget] = useState<PoeAlertRow | null>(null);
-	const [verifyOpen, setVerifyOpen] = useState(false);
+	const {
+		selected, detailsOpen, setDetailsOpen, openDetails,
+		forwardTarget, forwardOpen, setForwardOpen, openForward,
+		verifyTarget, verifyOpen, verifyAlertShape, openVerify, closeVerification,
+	} = useSourceSignalDialogs(poeToAlertShape);
 	const [liveOpen, setLiveOpen] = useState(false);
-	const [isRefreshing, setIsRefreshing] = useState(false);
+	const { isRefreshing, handleRefresh } = useRefresh(refetch);
 
 	const live = stats.live;
 	const filtered = Boolean(applied.search) || Object.keys(applied.local).length > 0;
@@ -78,45 +93,12 @@ export default function PoeAlertsPage() {
 	const chips = useMemo(() => buildPoeChips(facets), [facets]);
 	const activeSegment = segment ? segments.find((s) => s.key === segment) : undefined;
 
-	// Stabilize the prefill shape so the verify dialog isn't handed a brand-new
-	// object on every SWR auto-refresh (belt-and-suspenders alongside the dialog's
-	// id-keyed reset effect).
-	const verifyAlertShape = useMemo(
-		() => (verifyTarget ? poeToAlertShape(verifyTarget) : null),
-		[verifyTarget]
-	);
-
-	// Stable so the table's column defs are not rebuilt on every render.
-	const openDetails = useCallback((a: PoeAlertRow) => {
-		setSelected(a);
-		setDetailsOpen(true);
-	}, []);
-	const openForward = useCallback((a: PoeAlertRow) => {
-		setDetailsOpen(false);
-		setForwardTarget(a);
-		setForwardOpen(true);
-	}, []);
-	const openVerify = useCallback((a: PoeAlertRow) => {
-		setDetailsOpen(false);
-		setVerifyTarget(a);
-		setVerifyOpen(true);
-	}, []);
-
-	const handleRefresh = async () => {
-		setIsRefreshing(true);
-		try {
-			await refetch();
-		} finally {
-			setIsRefreshing(false);
-		}
-	};
 
 	return (
 		<div className={LAYOUT.pageGap}>
 			<NdwPageHeader
 				feed="poe"
 				title={POE_ALERTS_CONFIG.PAGE_TITLE}
-				description={POE_ALERTS_CONFIG.PAGE_DESCRIPTION}
 				sync={facets?.sync}
 				isSyncing={isSyncing}
 				progress={syncProgress}
@@ -124,6 +106,8 @@ export default function PoeAlertsPage() {
 				onRefresh={() => void handleRefresh()}
 				isRefreshing={isRefreshing}
 			/>
+
+			<PoeSourceSwitch value="ndw" />
 
 			{error ? (
 				<ErrorAlert error={error} onRetry={() => void refetch()} />
@@ -136,9 +120,7 @@ export default function PoeAlertsPage() {
 				summaryMessage={syncMessage}
 				footer={
 					<RawInformationSyncFooter autoLog={syncProgress?.autoLog} origin={ORIGIN_POE}>
-						They are untriaged in Raw Information, flagged{" "}
-						<span className="font-semibold text-violet-700">PoE</span>, with a district only where the traveller&apos;s address in Uganda names
-					one — confirm it, or set it, at triage.
+						Confirm the district at triage.
 					</RawInformationSyncFooter>
 				}
 			/>
@@ -230,10 +212,7 @@ export default function PoeAlertsPage() {
 			{verifyOpen && verifyTarget && verifyAlertShape && (
 				<AlertVerificationDialog
 					isOpen={verifyOpen}
-					onClose={() => {
-						setVerifyOpen(false);
-						setVerifyTarget(null);
-					}}
+					onClose={closeVerification}
 					alert={verifyAlertShape}
 					ndwSource="poe"
 					ndwId={verifyTarget.id}

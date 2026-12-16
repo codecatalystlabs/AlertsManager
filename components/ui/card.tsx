@@ -2,13 +2,15 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * The one card surface. Panels, charts, filter bars and stat tiles all sit on
- * these primitives, and the padding lives HERE rather than in per-page
- * `className="p-4"` overrides — that is what let cards drift to three
- * different sizes and made the screens feel oversized. Keep it dense: change
- * the defaults below and every card in the app moves together.
- */
+/** Shared by panels, metric tiles and cards rendered as navigation links. */
+export const cardSurfaceClassName =
+  "rounded-lg border border-border bg-card text-card-foreground shadow-[0_1px_2px_0_hsl(var(--foreground)/0.04)]"
+
+export const cardInteractiveClassName =
+  "transition-colors duration-200 hover:border-primary/30 hover:bg-primary/[0.025] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+
+export const cardActiveClassName =
+  "border-primary/50 bg-primary/[0.04] hover:border-primary/50 hover:bg-primary/[0.04]"
 
 const Card = React.forwardRef<
   HTMLDivElement,
@@ -17,9 +19,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      // Same radius family as the buttons and fields inside it (--radius);
-      // square cards around rounded controls read as two systems.
-      "rounded-lg border bg-card text-card-foreground shadow-sm",
+      cardSurfaceClassName,
       className
     )}
     {...props}

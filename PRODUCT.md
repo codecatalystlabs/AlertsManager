@@ -92,7 +92,7 @@ Each signal states exactly one next step, and that step is enforced by the serve
   - Public name: "Uganda Health Alert System".
 - **Binding choices the user has made:**
   - the crimson brand colour for primary and next-step actions (a blue "action" colour was tried and reverted);
-  - the Public Sans typeface, chosen as a government-website face;
+  - the POE frontend's typeface, copied exactly: the system font stack (`ui-sans-serif, system-ui, …`), with POE's text-input design (h-9, 6px radius, 3:1 field border, 2px focus outline). This replaced Public Sans on 2026-12-15 at the user's request, so the platforms match;
   - the black/yellow/red flag stripe on public headers;
   - the MoH-mock gradient KPI tiles on the dashboard.
 - **Voice:** plain, operational English in the guideline's own terms (signal, event, triage, verification, risk assessment, alert, feedback). Controls name the step they take.

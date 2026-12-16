@@ -298,9 +298,8 @@ export function EidsrMessageVerifyDialog({
 			<DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>Verify EIDSR SMS #{message.id}</DialogTitle>
-					<DialogDescription>
-						Complete verification details. Empty fields may be filled from the
-						SMS record by the server.
+					<DialogDescription className="sr-only">
+						Verify the SMS record.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -608,16 +607,9 @@ export function EidsrMessageVerifyDialog({
 								/>
 								{currentUser && !hasFullName(currentUser) ? (
 									<p className="text-xs text-amber-700">
-										Your profile records only one name. Enter your
-										first and last name — this is who the signal will
-										show as verified by.
+										Enter your first and last name.
 									</p>
-								) : (
-									<p className="text-xs text-muted-foreground">
-										Taken from your account. Change it if you are
-										verifying on someone else&apos;s behalf.
-									</p>
-								)}
+								) : null}
 							</div>
 							<div className="grid gap-1.5">
 								<Label>Signal verified</Label>

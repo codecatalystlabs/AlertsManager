@@ -57,6 +57,12 @@ interface CallLogsTableProps {
 	onColumnFiltersChange?: (filters: ColumnFiltersState) => void;
 	/** Bumped when the parent clears filters, so the table resets its header-filter UI. */
 	filtersResetKey?: number;
+	/**
+	 * Header filters the table starts with, such as the signal a deep link
+	 * names (?alert_id=). The table reports its filters up when it mounts, so
+	 * a filter the parent sets on its own would be replaced by an empty list.
+	 */
+	initialColumnFilters?: ColumnFiltersState;
 	/** Show the "Discarded at" column — only meaningful on the discard archive. */
 	showDiscardLevel?: boolean;
 	/** Show the "Risk" column — only meaningful once risk has been assessed. */
@@ -93,6 +99,7 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 		onChooseViewers,
 		onColumnFiltersChange,
 		filtersResetKey,
+		initialColumnFilters,
 		showDiscardLevel,
 		showRisk,
 		showResponse,
@@ -144,7 +151,7 @@ export const CallLogsTable = memo<CallLogsTableProps>(
 					<DataTable
 						id="signal-register"
 						columns={columns}
-						initialState={{ columnVisibility: REGISTER_HIDDEN_COLUMNS }}
+						initialState={{ columnVisibility: REGISTER_HIDDEN_COLUMNS, columnFilters: initialColumnFilters }}
 						data={alerts}
 						enableHeaderFilters
 						searchKey="personReporting"

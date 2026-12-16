@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { CONTROL_SURFACE } from "@/components/ui/control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -185,8 +186,9 @@ export function MultiSelect({
 					aria-disabled={disabled}
 					{...aria}
 					className={cn(
-						"flex min-h-10 w-full cursor-pointer flex-wrap items-center gap-1 rounded-lg border border-input bg-background px-3.5 py-1.5 text-sm shadow-sm ring-offset-background transition-shadow hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-[invalid=true]:border-destructive",
-						disabled && "cursor-not-allowed opacity-50",
+						CONTROL_SURFACE,
+						"flex min-h-9 cursor-pointer flex-wrap items-center gap-1 px-3 py-1 text-sm",
+						disabled && "cursor-not-allowed bg-muted opacity-60",
 						className
 					)}
 				>

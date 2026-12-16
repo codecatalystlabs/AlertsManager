@@ -13,7 +13,7 @@ export interface FilterChip<T extends string> {
 }
 
 interface FilterChipGroupProps<T extends string> {
-	/** Visible caption before the chips, e.g. "Came in via". */
+	/** Visible caption before the chips, e.g. "Received via". */
 	label: string;
 	/** Accessible name for the group. */
 	ariaLabel: string;
@@ -27,7 +27,7 @@ interface FilterChipGroupProps<T extends string> {
 /**
  * A row of one-click filter chips above the register, each carrying its count in
  * the current view so the breakdown is on the page before anyone clicks. Shared
- * by the "Came in via" and "Discarded at" rows.
+ * by the origin, discard-level and visibility rows.
  */
 export function FilterChipGroup<T extends string>({
 	label,
@@ -38,16 +38,13 @@ export function FilterChipGroup<T extends string>({
 	onChange,
 }: FilterChipGroupProps<T>) {
 	return (
-		// Same segmented track as the date presets above it, so every one-of-
-		// several choice on the page looks like one: a grey track, the chosen
-		// segment lifted in white. Scrolls sideways on a phone instead of
-		// wrapping into a second row.
-		<div className="flex min-w-0 items-center gap-1.5">
-			<span className="shrink-0 text-[11px] text-muted-foreground">{label}</span>
+		// Wrap the choices so every filter remains visible on narrow screens.
+		<div className="flex min-w-0 max-w-full flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+			<span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
 			<div
 				role="group"
 				aria-label={ariaLabel}
-				className="inline-flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-md bg-muted p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5"
 			>
 				{chips.map(({ value: chip, label: chipLabel, hint, count, Icon, activeClassName }) => {
 					const active = value === chip;
@@ -64,18 +61,23 @@ export function FilterChipGroup<T extends string>({
 							title={hint}
 							onClick={() => onChange(active && chip !== allValue ? allValue : chip)}
 							className={cn(
-								"inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2 text-xs font-medium transition-colors",
-								"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								"inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors",
+								"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 								active
-									? (activeClassName ?? "bg-background text-foreground shadow-sm ring-1 ring-border")
-									: "text-muted-foreground hover:bg-background/60 hover:text-foreground",
-								empty && "cursor-default opacity-50 hover:bg-transparent hover:text-muted-foreground"
+									? (activeClassName ?? "border-foreground bg-foreground text-background")
+									: "border-border bg-background text-muted-foreground enabled:hover:border-border-strong enabled:hover:bg-muted enabled:hover:text-foreground",
+								empty && "cursor-default opacity-50"
 							)}
 						>
 							<Icon className="h-3.5 w-3.5" aria-hidden />
-							{chipLabel}
+							<span>{chipLabel}</span>
 							{count != null && (
-								<span className="tabular-nums text-muted-foreground">
+								<span
+									className={cn(
+										"inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-4 tabular-nums",
+										active ? "bg-background/15 text-inherit" : "bg-muted text-muted-foreground"
+									)}
+								>
 									{count.toLocaleString()}
 								</span>
 							)}

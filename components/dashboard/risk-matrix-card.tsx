@@ -99,18 +99,12 @@ export function RiskMatrixCard({ matrix, scope, isLoading }: Props) {
 						<p className="text-xs text-muted-foreground">Loading matrix…</p>
 					) : confirmed === 0 ? (
 						<p className="py-6 text-center text-xs text-muted-foreground">
-							No confirmed events in this scope yet — the matrix plots events once
-							they are verified and risk-assessed.
+							No confirmed events in scope.
 						</p>
 					) : (
 						<div className="space-y-3">
 							<p className="text-xs text-muted-foreground">
-								Each confirmed event is placed by its recorded{" "}
-								<strong>likelihood</strong> and <strong>impact</strong>; a cell is
-								coloured by the <strong>recorded risk level</strong> of the events in
-								it — never by the cell position, so an event whose level came from
-								the three-question algorithm can sit in a cell of a different colour.
-								Click a cell to see its events.
+								Cell colour shows the recorded risk level.
 							</p>
 
 							<div className="overflow-x-auto">

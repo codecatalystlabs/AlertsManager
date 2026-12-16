@@ -12,6 +12,7 @@ import {
 	Copy,
 	Crosshair,
 	Download,
+	FileJson,
 	FileText,
 	Flag,
 	Gauge,
@@ -42,6 +43,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	DropdownMenu,
@@ -343,6 +345,10 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 	const [expanded, setExpanded] = useState<string | null>(null);
 	const [dragId, setDragId] = useState<string | null>(null);
 	const [overId, setOverId] = useState<string | null>(null);
+	const [deleting, setDeleting] = useState<DeckSlideItem | null>(null);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
+	const addSlideRef = useRef<HTMLButtonElement>(null);
+	const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const slides = config.slides;
 
 	const setSlides = (next: DeckSlideItem[]) => onChange({ slides: next, templateId: null });
@@ -384,7 +390,16 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 		next.splice(i + 1, 0, copy);
 		setSlides(next);
 	};
-	const remove = (id: string) => setSlides(slides.filter((s) => s.id !== id));
+	const confirmDelete = () => {
+		if (!deleting) return;
+		setDeleteError(null);
+		try {
+			setSlides(slides.filter((s) => s.id !== deleting.id));
+			setDeleting(null);
+		} catch (error) {
+			setDeleteError(error instanceof Error ? error.message : "Could not delete the slide. Please try again.");
+		}
+	};
 	// "All off" keeps the cover so the deck never ends up empty.
 	const setAll = (on: boolean) => setSlides(slides.map((s) => ({ ...s, enabled: on || s.kind === "cover" })));
 
@@ -394,7 +409,7 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 		<div className="space-y-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-[11px] text-muted-foreground">
-					Drag to reorder · click a row to edit · <span className="font-medium text-foreground">{totalPages}</span> slides in the deck
+					<span className="font-medium text-foreground">{totalPages}</span> slides
 				</p>
 				<div className="flex items-center gap-1">
 					<Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={disabled} onClick={() => setAll(true)}>
@@ -405,7 +420,7 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 					</Button>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button type="button" size="sm" className="h-7 px-2 text-xs" disabled={disabled}>
+							<Button ref={addSlideRef} type="button" size="sm" className="h-7 px-2 text-xs" disabled={disabled}>
 								<Plus className="mr-1 h-3.5 w-3.5" />
 								Add slide
 							</Button>
@@ -420,7 +435,6 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 										<Icon className="mt-0.5 h-4 w-4 text-uganda-red" />
 										<span>
 											<span className="block text-xs font-medium">{SLIDE_KIND_META[k].label}</span>
-											<span className="block text-[11px] text-muted-foreground">{SLIDE_KIND_META[k].description}</span>
 										</span>
 									</DropdownMenuItem>
 								);
@@ -511,15 +525,32 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 									{meta.custom && (
 										<DropdownMenu>
 											<DropdownMenuTrigger asChild>
-												<button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="More">
+												<button
+													type="button"
+													className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+													aria-label="More"
+													disabled={disabled}
+													onFocus={(event) => { deleteTriggerRef.current = event.currentTarget; }}
+												>
 													<MoreHorizontal className="h-3.5 w-3.5" />
 												</button>
 											</DropdownMenuTrigger>
-											<DropdownMenuContent align="end">
+											<DropdownMenuContent
+												align="end"
+												onCloseAutoFocus={(event) => {
+													if (deleting) event.preventDefault();
+												}}
+											>
 												<DropdownMenuItem onClick={() => duplicate(item.id)} className="text-xs">
 													<Copy className="mr-2 h-3.5 w-3.5" /> Duplicate
 												</DropdownMenuItem>
-												<DropdownMenuItem onClick={() => remove(item.id)} className="text-xs text-destructive focus:text-destructive">
+												<DropdownMenuItem
+													onClick={() => {
+														setDeleteError(null);
+														setDeleting(item);
+													}}
+													className="text-xs text-destructive focus:text-destructive"
+												>
 													<Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
 												</DropdownMenuItem>
 											</DropdownMenuContent>
@@ -542,6 +573,28 @@ function SlidesTab({ config, onChange, pageCounts, activeItemId, onSelectItem, h
 					);
 				})}
 			</ol>
+			<ConfirmDeleteDialog
+				open={deleting !== null}
+				onOpenChange={(next) => {
+					if (!next) {
+						setDeleting(null);
+						setDeleteError(null);
+					}
+				}}
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					const target = deleteTriggerRef.current;
+					if (target?.isConnected) target.focus();
+					else addSlideRef.current?.focus();
+				}}
+				title="Delete slide?"
+				itemName={deleting ? deleting.title.trim() || autoTitle(deleting) : undefined}
+				description="This removes the slide and its content from this saved deck."
+				confirmLabel="Delete slide"
+				isDeleting={false}
+				error={deleteError}
+				onConfirm={confirmDelete}
+			/>
 		</div>
 	);
 }
@@ -560,10 +613,9 @@ function SlideEditor({
 	const meta = SLIDE_KIND_META[item.kind];
 	return (
 		<div className="space-y-3 border-t bg-muted/20 px-3 py-3">
-			<p className="text-[11px] text-muted-foreground">{meta.description}</p>
 			{needsFocus && (
 				<p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
-					Pick disease(s) under Content → Disease focus to fill this section; it is skipped until then.
+					Choose a disease under Content → Disease focus to include this slide.
 				</p>
 			)}
 			<Field label={meta.custom ? (item.kind === "divider" ? "Heading" : "Title") : "Title (blank = automatic)"}>
@@ -626,7 +678,7 @@ function SlideEditor({
 
 			{item.kind === "image" && (
 				<>
-					<Field label="Picture" hint="Large photos are shrunk to 1600 px before they are stored.">
+					<Field label="Picture">
 						<ImagePicker value={item.imageDataUrl ?? null} onChange={(imageDataUrl) => onPatch({ imageDataUrl })} maxPx={1600} label="Image" disabled={disabled} />
 					</Field>
 					<Field label="Caption">
@@ -635,7 +687,7 @@ function SlideEditor({
 				</>
 			)}
 
-			<Field label="Speaker notes" hint={meta.custom ? undefined : "Added after the automatic notes (when those are on)."}>
+			<Field label="Speaker notes">
 				<Textarea
 					value={item.notes}
 					disabled={disabled}
@@ -669,7 +721,7 @@ function ContentTab({ config, onChange, regionOptions, disabled }: DeckStudioCon
 	return (
 		<div className="space-y-5">
 			<Section title="Scope" icon={<Crosshair className="h-3.5 w-3.5 text-uganda-red" />}>
-				<Field label="Geography" hint="Every number, table and the map are limited to the chosen regions.">
+				<Field label="Regions">
 					<MultiSelect
 						options={regionOptions}
 						selected={c.regions}
@@ -683,7 +735,7 @@ function ContentTab({ config, onChange, regionOptions, disabled }: DeckStudioCon
 						contentClassName="w-[280px]"
 					/>
 				</Field>
-				<Field label="Disease focus" hint="Adds a highlighted section for the chosen disease(s); the full deck stays intact.">
+				<Field label="Disease focus">
 					<MultiSelect
 						options={DISEASE_OPTIONS}
 						selected={config.focusDiseases}
@@ -722,7 +774,6 @@ function ContentTab({ config, onChange, regionOptions, disabled }: DeckStudioCon
 			<Separator />
 
 			<Section title="Key messages" icon={<Sparkles className="h-3.5 w-3.5 text-uganda-red" />}>
-				<p className="text-[11px] text-muted-foreground">Written from the data each time the deck is built.</p>
 				<div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
 					{INSIGHT_ORDER.map((k) => (
 						<label key={k} className="flex cursor-pointer items-center gap-2 text-xs">
@@ -731,7 +782,7 @@ function ContentTab({ config, onChange, regionOptions, disabled }: DeckStudioCon
 						</label>
 					))}
 				</div>
-				<Field label="Your own messages" hint="One per line — added after the generated ones (9 messages fit a slide).">
+				<Field label="Your own messages" hint="One per line; up to 9 per slide.">
 					<Textarea value={c.customHighlights} rows={3} disabled={disabled} onChange={(e) => set({ customHighlights: e.target.value })} className="text-xs" placeholder="e.g. Two RRTs deployed to Mubende; samples shipped to UVRI" />
 				</Field>
 			</Section>
@@ -929,7 +980,7 @@ function DesignTab({ config, onChange, disabled }: DeckStudioConfigProps) {
 			<Separator />
 
 			<Section title="Typography & layout" icon={<Type className="h-3.5 w-3.5 text-uganda-red" />}>
-				<Field label="Font" hint="Embedded as the PowerPoint theme font; the preview uses the closest installed match.">
+				<Field label="Font">
 					<Select value={d.font} disabled={disabled} onValueChange={(v) => set({ font: v as typeof d.font })}>
 						<SelectTrigger className="h-8 text-xs" style={{ fontFamily: fontCss(d.font) }}><SelectValue /></SelectTrigger>
 						<SelectContent>
@@ -1075,7 +1126,7 @@ function BrandingTab({ config, onChange, disabled }: DeckStudioConfigProps) {
 					<Field label="Date line" className="sm:col-span-2">
 						<Input value={cv.dateLine} disabled={disabled} placeholder="(Presented <today>)" onChange={(e) => setCover({ dateLine: e.target.value })} className="h-8 text-xs" />
 					</Field>
-					<Field label="Logo" hint="Also used on content slides and the closing slide.">
+					<Field label="Logo">
 						<ImagePicker value={cv.logoDataUrl} onChange={(logoDataUrl) => setCover({ logoDataUrl })} maxPx={600} label="Logo" disabled={disabled} />
 					</Field>
 					<Field label="Partner logo">
@@ -1135,7 +1186,6 @@ function BrandingTab({ config, onChange, disabled }: DeckStudioConfigProps) {
 			<Separator />
 
 			<Section title="Closing slide" icon={<Flag className="h-3.5 w-3.5 text-uganda-red" />}>
-				<p className="text-[11px] text-muted-foreground">Switch the “Closing” slide on in the Slides tab to use it.</p>
 				<div className="grid gap-2 sm:grid-cols-2">
 					<Field label="Heading">
 						<Input value={cl.title} disabled={disabled} onChange={(e) => setClosing({ title: e.target.value })} className="h-8 text-xs" />
@@ -1152,7 +1202,7 @@ function BrandingTab({ config, onChange, disabled }: DeckStudioConfigProps) {
 			<Separator />
 
 			<Section title="Downloads" icon={<Download className="h-3.5 w-3.5 text-uganda-red" />}>
-				<Field label="File name" hint="Dates are appended automatically. Blank = from the cover title.">
+				<Field label="File name" hint="Dates added automatically.">
 					<Input value={b.fileName} disabled={disabled} placeholder="alerts-management-report" onChange={(e) => setBrand({ fileName: e.target.value })} className="h-8 text-xs" />
 				</Field>
 			</Section>
@@ -1167,7 +1217,11 @@ function BrandingTab({ config, onChange, disabled }: DeckStudioConfigProps) {
 function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChange, disabled }: DeckStudioConfigProps) {
 	const [name, setName] = useState("");
 	const [confirmReset, setConfirmReset] = useState(false);
+	const [deleting, setDeleting] = useState<DeckTemplate | null>(null);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
 	const importRef = useRef<HTMLInputElement>(null);
+	const nameRef = useRef<HTMLInputElement>(null);
+	const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const builtIns = builtInTemplates();
 
 	const apply = (t: DeckTemplate) => {
@@ -1180,6 +1234,17 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 		onSavedTemplatesChange([...savedTemplates, t]);
 		setName("");
 		hotToast.success(`Saved “${t.name}”.`);
+	};
+
+	const confirmDelete = () => {
+		if (!deleting) return;
+		setDeleteError(null);
+		try {
+			onSavedTemplatesChange(savedTemplates.filter((template) => template.id !== deleting.id));
+			setDeleting(null);
+		} catch (error) {
+			setDeleteError(error instanceof Error ? error.message : "Could not delete the template. Please try again.");
+		}
 	};
 
 	const exportFile = () => {
@@ -1207,9 +1272,6 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 	return (
 		<div className="space-y-5">
 			<Section title="Start from a template" icon={<LayoutTemplate className="h-3.5 w-3.5 text-uganda-red" />}>
-				<p className="text-[11px] text-muted-foreground">
-					Templates set the slides, content and design. Your cover text, logos, footer and disease focus are kept.
-				</p>
 				<div className="space-y-1.5">
 					{builtIns.map((t) => {
 						const active = config.templateId === t.id;
@@ -1225,9 +1287,8 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 										<span className="font-normal text-muted-foreground">· {count} sections</span>
 										{active && <Badge variant="secondary" className="h-4 px-1 text-[10px]">in use</Badge>}
 									</p>
-									<p className="truncate text-[11px] text-muted-foreground" title={t.description}>{t.description}</p>
 								</div>
-								<Button type="button" size="sm" variant={active ? "secondary" : "outline"} className="h-7 px-2 text-xs" disabled={disabled} onClick={() => apply(t)}>
+								<Button type="button" size="sm" variant={active ? "secondary" : "outline"} className="h-7 px-2 text-xs" disabled={disabled} onClick={() => apply(t)} title={t.description}>
 									Apply
 								</Button>
 							</div>
@@ -1240,14 +1301,14 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 
 			<Section title="My templates" icon={<Save className="h-3.5 w-3.5 text-uganda-red" />}>
 				<div className="flex gap-2">
-					<Input value={name} disabled={disabled} placeholder="Name, e.g. Weekly PHEOC — Acholi" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} className="h-8 text-xs" />
+					<Input ref={nameRef} value={name} disabled={disabled} placeholder="Name, e.g. Weekly PHEOC — Acholi" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} className="h-8 text-xs" />
 					<Button type="button" size="sm" className="h-8 text-xs" disabled={disabled} onClick={save}>
 						<Save className="mr-1 h-3.5 w-3.5" />
 						Save current
 					</Button>
 				</div>
 				{savedTemplates.length === 0 ? (
-					<p className="text-[11px] text-muted-foreground">Nothing saved yet. A saved template remembers everything — slides, text, design and logos — on this browser.</p>
+					<p className="text-[11px] text-muted-foreground">No templates saved in this browser.</p>
 				) : (
 					<ul className="space-y-1">
 						{savedTemplates.map((t) => (
@@ -1259,7 +1320,12 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 									type="button"
 									className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
 									aria-label={`Delete ${t.name}`}
-									onClick={() => onSavedTemplatesChange(savedTemplates.filter((x) => x.id !== t.id))}
+									disabled={disabled}
+									onClick={(event) => {
+										deleteTriggerRef.current = event.currentTarget;
+										setDeleteError(null);
+										setDeleting(t);
+									}}
 								>
 									<Trash2 className="h-3.5 w-3.5" />
 								</button>
@@ -1268,14 +1334,35 @@ function TemplatesTab({ config, onReplace, savedTemplates, onSavedTemplatesChang
 					</ul>
 				)}
 			</Section>
+			<ConfirmDeleteDialog
+				open={deleting !== null}
+				onOpenChange={(next) => {
+					if (!next) {
+						setDeleting(null);
+						setDeleteError(null);
+					}
+				}}
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					const target = deleteTriggerRef.current;
+					if (target?.isConnected) target.focus();
+					else nameRef.current?.focus();
+				}}
+				title="Delete template?"
+				itemName={deleting?.name}
+				description="This removes the saved template from this browser."
+				confirmLabel="Delete template"
+				isDeleting={false}
+				error={deleteError}
+				onConfirm={confirmDelete}
+			/>
 
 			<Separator />
 
 			<Section title="Share & reset" icon={<RotateCcw className="h-3.5 w-3.5 text-uganda-red" />}>
-				<p className="text-[11px] text-muted-foreground">Export the settings as a file to give a colleague the same deck; import theirs here.</p>
 				<div className="flex flex-wrap gap-2">
-					<Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={exportFile}>
-						<Download className="mr-1 h-3.5 w-3.5" />
+					<Button type="button" variant="export" size="sm" className="h-8 text-xs" onClick={exportFile}>
+						<FileJson className="h-3.5 w-3.5" aria-hidden />
 						Export settings
 					</Button>
 					<input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => importFile(e.target.files?.[0])} />

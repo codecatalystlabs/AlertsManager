@@ -1,7 +1,8 @@
 "use client";
 
 import { PageHeader } from "@/components/ui/page-header";
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
+import { useLookupManagement, useEbsSignalManagement } from "@/hooks/use-lookup-management";
 import {
 	AlertCircle,
 	ArrowDown,
@@ -48,30 +49,15 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
-import { useToast } from "@/hooks/use-toast";
-import {
-	useEbsSignalOptions,
-	useInvalidateLookupOptions,
-	useLookupOptions,
-} from "@/hooks/use-lookup-options";
 import {
 	LOOKUP_CHANNEL_OF_REPORTING,
 	LOOKUP_KIND_LABELS,
 	LOOKUP_SOURCE_OF_ALERT,
-	createLookupOption,
-	deleteLookupOption,
-	updateLookupOption,
-	createEbsSignal,
-	deleteEbsSignal,
-	updateEbsSignal,
-	type EbsSignalInput,
 	type LookupKind,
-	type LookupOption,
 } from "@/lib/lookup-options";
 import {
 	SIGNAL_DOMAIN_LABEL,
 	SIGNAL_SETTING_LABEL,
-	type EbsSignalRow,
 	type SignalDomain,
 	type SignalSetting,
 } from "@/lib/ebs-signals";
@@ -85,41 +71,6 @@ import {
  * form, filter and export offers — including the PUBLIC self-report page.
  */
 
-/** What each list means, shown under its tab so the two aren't confused. */
-const KIND_BLURBS: Record<LookupKind, string> = {
-	[LOOKUP_SOURCE_OF_ALERT]:
-		"WHO or WHERE the signal came from — Community, Health facility, Point Of Entry…",
-	[LOOKUP_CHANNEL_OF_REPORTING]:
-		"The MEDIUM the signal arrived through — SMS (6767), Call Centre, eCHIS…",
-};
-
-interface OptionFormState {
-	name: string;
-	aliases: string;
-	sortOrder: string;
-	active: boolean;
-}
-
-const EMPTY_FORM: OptionFormState = {
-	name: "",
-	aliases: "",
-	sortOrder: "",
-	active: true,
-};
-
-function formFromOption(option: LookupOption): OptionFormState {
-	return {
-		name: option.name,
-		aliases: option.aliases.join(", "),
-		sortOrder: String(option.sortOrder),
-		active: option.active,
-	};
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-	return error instanceof Error && error.message ? error.message : fallback;
-}
-
 /** The EBS signal list is a third tab but not a LookupKind — it has its own API. */
 const TAB_EBS_SIGNALS = "ebs_signals";
 type OptionsTab = LookupKind | typeof TAB_EBS_SIGNALS;
@@ -131,7 +82,6 @@ export default function DropdownOptionsPage() {
 		<div className="space-y-2.5">
 			<PageHeader
 				title="Dropdown Options"
-				description="Manage the option lists used by every signal form, filter and export — including the public report page. Changes take effect immediately; no redeploy needed."
 			/>
 
 			<Tabs
@@ -163,172 +113,11 @@ export default function DropdownOptionsPage() {
 }
 
 function OptionListCard({ kind }: { kind: LookupKind }) {
-	const { toast } = useToast();
-	// include_inactive is on in useLookupOptions, so retired options are listed
-	// here (they're hidden from the pickers, not from the admin).
-	const { options, loading, error } = useLookupOptions(kind);
-	const invalidateLookups = useInvalidateLookupOptions();
-
-	const [dialogOpen, setDialogOpen] = useState(false);
-	const [editing, setEditing] = useState<LookupOption | null>(null);
-	const [form, setForm] = useState<OptionFormState>(EMPTY_FORM);
-	const [saving, setSaving] = useState(false);
-	const [formError, setFormError] = useState<string | null>(null);
-
-	const [deleting, setDeleting] = useState<LookupOption | null>(null);
-	const [isDeleting, setIsDeleting] = useState(false);
-	const [busyId, setBusyId] = useState<number | null>(null);
-
-	const label = LOOKUP_KIND_LABELS[kind];
-
-	/**
-	 * Revalidate every option list after a write, so this table AND the module
-	 * registries behind every open picker pick the change up at once. This kind's
-	 * own key is one of them — no separate reload, which would just refetch it a
-	 * second time.
-	 */
-	const refreshEverywhere = useCallback(
-		() => invalidateLookups(),
-		[invalidateLookups]
-	);
-
-	const openCreate = () => {
-		setEditing(null);
-		setForm(EMPTY_FORM);
-		setFormError(null);
-		setDialogOpen(true);
-	};
-
-	const openEdit = (option: LookupOption) => {
-		setEditing(option);
-		setForm(formFromOption(option));
-		setFormError(null);
-		setDialogOpen(true);
-	};
-
-	const handleSave = async () => {
-		const name = form.name.trim();
-		if (!name) {
-			setFormError("Name is required.");
-			return;
-		}
-		const sortOrder = form.sortOrder.trim()
-			? Number(form.sortOrder.trim())
-			: undefined;
-		if (sortOrder !== undefined && !Number.isFinite(sortOrder)) {
-			setFormError("Order must be a number.");
-			return;
-		}
-
-		setSaving(true);
-		setFormError(null);
-		try {
-			const input = {
-				name,
-				aliases: form.aliases
-					.split(",")
-					.map((alias) => alias.trim())
-					.filter(Boolean),
-				active: form.active,
-				...(sortOrder !== undefined ? { sortOrder } : {}),
-			};
-			if (editing) {
-				await updateLookupOption(kind, editing.id, input);
-			} else {
-				await createLookupOption(kind, input);
-			}
-			await refreshEverywhere();
-			setDialogOpen(false);
-			toast({
-				title: editing ? "Option updated" : "Option added",
-				description: `"${name}" is now part of the ${label} list.`,
-			});
-		} catch (err) {
-			setFormError(
-				errorMessage(err, "Could not save the option. Please retry.")
-			);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	/** Retire / restore without opening the dialog — the common everyday action. */
-	const toggleActive = async (option: LookupOption) => {
-		setBusyId(option.id);
-		try {
-			await updateLookupOption(kind, option.id, { active: !option.active });
-			await refreshEverywhere();
-			toast({
-				title: option.active ? "Option retired" : "Option restored",
-				description: option.active
-					? `"${option.name}" no longer appears in pickers. Signals that already record it still display it.`
-					: `"${option.name}" is offered in the ${label} pickers again.`,
-			});
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not update the option",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setBusyId(null);
-		}
-	};
-
-	/** Swap sort_order with the neighbouring row to move an option up or down. */
-	const move = async (index: number, direction: -1 | 1) => {
-		const option = options[index];
-		const neighbour = options[index + direction];
-		if (!option || !neighbour) return;
-		setBusyId(option.id);
-		try {
-			await updateLookupOption(kind, option.id, {
-				sortOrder: neighbour.sortOrder,
-			});
-			await updateLookupOption(kind, neighbour.id, {
-				sortOrder: option.sortOrder,
-			});
-			await refreshEverywhere();
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not reorder the list",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setBusyId(null);
-		}
-	};
-
-	const handleDelete = async () => {
-		if (!deleting) return;
-		setIsDeleting(true);
-		try {
-			// The API refuses (409) to delete an in-use option unless forced. The
-			// dialog has already spelled out the consequence for this exact row,
-			// so an in-use delete confirmed here is a deliberate one.
-			await deleteLookupOption(kind, deleting.id, deleting.usageCount > 0);
-			await refreshEverywhere();
-			toast({
-				title: "Option deleted",
-				description: `"${deleting.name}" was removed from the ${label} list.`,
-			});
-			setDeleting(null);
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not delete the option",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setIsDeleting(false);
-		}
-	};
-
-	const activeCount = useMemo(
-		() => options.filter((option) => option.active).length,
-		[options]
-	);
+	const {
+		options, loading, error, label, dialogOpen, setDialogOpen, editing, form, setForm, saving, formError,
+		deleting, setDeleting, isDeleting, deleteError, busyId, refreshEverywhere, openCreate, openEdit,
+		handleSave, toggleActive, move, handleDelete, activeCount,
+	} = useLookupManagement(kind);
 
 	return (
 		<>
@@ -339,9 +128,6 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							<ListTree className="h-4 w-4 text-muted-foreground" />
 							{label}
 						</CardTitle>
-						<p className="mt-1 text-xs text-muted-foreground">
-							{KIND_BLURBS[kind]}
-						</p>
 						<p className="mt-1 text-xs text-muted-foreground">
 							{activeCount} shown in pickers ·{" "}
 							{options.length - activeCount} retired
@@ -526,10 +312,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 						<DialogTitle>
 							{editing ? `Edit ${label} option` : `Add ${label} option`}
 						</DialogTitle>
-						<DialogDescription>
-							The name is stored on every signal that selects it, so keep
-							it short and unambiguous.
-						</DialogDescription>
+						<DialogDescription className="sr-only">Dropdown option details</DialogDescription>
 					</DialogHeader>
 
 					<DialogBody className="space-y-5">
@@ -542,11 +325,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							hint={
 								editing ? (
 									<>
-										Renaming does not rewrite the{" "}
-										{editing.usageCount.toLocaleString()} signal(s) that
-										already store &quot;{editing.name}&quot;. The old name is
-										kept as a legacy spelling instead, so they keep resolving
-										to the new label.
+										{editing.usageCount.toLocaleString()} existing signal(s) keep the old value, mapped to this name.
 									</>
 								) : undefined
 							}
@@ -569,14 +348,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							label="Also matches"
 							htmlFor="option-aliases"
 							optional
-							hint={
-								<>
-									Separate spellings with commas. These are older spellings
-									stored on existing signals: hidden from the picker, but they
-									still display, export and filter under this option&apos;s
-									name.
-								</>
-							}
+							hint="Comma-separated alternative spellings."
 						>
 							<Input
 								value={form.aliases}
@@ -592,7 +364,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 							label="Order"
 							htmlFor="option-order"
 							optional
-							hint="Lower numbers appear first in the dropdown. Leave blank to add at the end."
+							hint="Lower numbers appear first."
 						>
 							<Input
 								type="number"
@@ -614,9 +386,7 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 									id="option-active-hint"
 									className="text-xs leading-snug text-muted-foreground text-pretty"
 								>
-									Turn off to retire the option: hidden from every
-									dropdown, still resolved on the signals that
-									already record it.
+									Turning this off hides the option from pickers and keeps existing records.
 								</p>
 							</div>
 							<Switch
@@ -668,16 +438,19 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
 				onOpenChange={(open) => {
 					if (!open) setDeleting(null);
 				}}
-				title={`Delete "${deleting?.name ?? ""}"?`}
+				title="Delete dropdown option?"
+				itemName={deleting?.name}
+				itemDescription={label}
 				description={
 					deleting && deleting.usageCount > 0
-						? `${deleting.usageCount.toLocaleString()} signal(s) still record this value. Deleting removes it from every picker and filter — those signals keep the value but stop being grouped under it. Retiring it instead (the eye icon) hides it from pickers while keeping it resolvable.`
-						: `This removes "${deleting?.name ?? ""}" from the ${label} list. No signal currently records it.`
+						? `${deleting.usageCount.toLocaleString()} signal(s) use this value. Deleting removes its picker and filter grouping. Retire it to preserve that grouping.`
+						: `This removes the option from the ${label} list. No signal currently records it.`
 				}
+				error={deleteError}
 				isDeleting={isDeleting}
 				onConfirm={handleDelete}
 				confirmLabel={
-					deleting && deleting.usageCount > 0 ? "Delete anyway" : "Delete"
+					deleting && deleting.usageCount > 0 ? "Delete anyway" : "Delete option"
 				}
 				confirmingLabel="Deleting…"
 			/>
@@ -694,192 +467,12 @@ function OptionListCard({ kind }: { kind: LookupKind }) {
  * IES&PHE, which is exactly why it is editable here rather than compiled in.
  * -------------------------------------------------------------------------- */
 
-interface SignalFormState {
-	code: string;
-	label: string;
-	setting: SignalSetting;
-	domain: SignalDomain;
-	sortOrder: string;
-	active: boolean;
-}
-
-const EMPTY_SIGNAL_FORM: SignalFormState = {
-	code: "",
-	label: "",
-	setting: "community",
-	domain: "human",
-	sortOrder: "",
-	active: true,
-};
-
-function formFromSignal(signal: EbsSignalRow): SignalFormState {
-	return {
-		code: signal.code,
-		label: signal.label,
-		setting: signal.setting,
-		domain: signal.domain,
-		sortOrder: String(signal.sortOrder),
-		active: signal.active,
-	};
-}
-
 function EbsSignalsCard() {
-	const { toast } = useToast();
-	// Fetched with retired signals included — the admin sees the whole list.
-	const { signals, loading, error } = useEbsSignalOptions();
-	const invalidateLookups = useInvalidateLookupOptions();
-
-	const [dialogOpen, setDialogOpen] = useState(false);
-	const [editing, setEditing] = useState<EbsSignalRow | null>(null);
-	const [form, setForm] = useState<SignalFormState>(EMPTY_SIGNAL_FORM);
-	const [saving, setSaving] = useState(false);
-	const [formError, setFormError] = useState<string | null>(null);
-
-	const [deleting, setDeleting] = useState<EbsSignalRow | null>(null);
-	const [isDeleting, setIsDeleting] = useState(false);
-	const [busyId, setBusyId] = useState<number | null>(null);
-
-	const refreshEverywhere = useCallback(
-		() => invalidateLookups(),
-		[invalidateLookups]
-	);
-
-	const openCreate = () => {
-		setEditing(null);
-		setForm(EMPTY_SIGNAL_FORM);
-		setFormError(null);
-		setDialogOpen(true);
-	};
-
-	const openEdit = (signal: EbsSignalRow) => {
-		setEditing(signal);
-		setForm(formFromSignal(signal));
-		setFormError(null);
-		setDialogOpen(true);
-	};
-
-	const handleSave = async () => {
-		const code = form.code.trim().toUpperCase();
-		const label = form.label.trim();
-		if (!code) {
-			setFormError("Code is required.");
-			return;
-		}
-		if (!label) {
-			setFormError(
-				"A definition is required — it is what a detector is trained to recognise."
-			);
-			return;
-		}
-		const sortOrder = form.sortOrder.trim()
-			? Number(form.sortOrder.trim())
-			: undefined;
-		if (sortOrder !== undefined && !Number.isFinite(sortOrder)) {
-			setFormError("Order must be a number.");
-			return;
-		}
-
-		setSaving(true);
-		setFormError(null);
-		try {
-			const input: EbsSignalInput = {
-				code,
-				label,
-				setting: form.setting,
-				domain: form.domain,
-				active: form.active,
-				...(sortOrder !== undefined ? { sortOrder } : {}),
-			};
-			if (editing) {
-				await updateEbsSignal(editing.id, input);
-			} else {
-				await createEbsSignal(input);
-			}
-			await refreshEverywhere();
-			setDialogOpen(false);
-			toast({
-				title: editing ? "Signal updated" : "Signal added",
-				description: `${code} is now part of the Annex ${
-					form.setting === "facility" ? "I" : "II"
-				} list.`,
-			});
-		} catch (err) {
-			setFormError(
-				errorMessage(err, "Could not save the signal. Please retry.")
-			);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	const toggleActive = async (signal: EbsSignalRow) => {
-		setBusyId(signal.id);
-		try {
-			await updateEbsSignal(signal.id, { active: !signal.active });
-			await refreshEverywhere();
-			toast({
-				title: signal.active ? "Signal retired" : "Signal restored",
-				description: signal.active
-					? `${signal.code} is no longer offered at triage. Signals already classified under it still resolve to its definition.`
-					: `${signal.code} can be picked at triage again.`,
-			});
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not update the signal",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setBusyId(null);
-		}
-	};
-
-	const move = async (index: number, direction: -1 | 1) => {
-		const signal = signals[index];
-		const neighbour = signals[index + direction];
-		if (!signal || !neighbour) return;
-		setBusyId(signal.id);
-		try {
-			await updateEbsSignal(signal.id, { sortOrder: neighbour.sortOrder });
-			await updateEbsSignal(neighbour.id, { sortOrder: signal.sortOrder });
-			await refreshEverywhere();
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not reorder the list",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setBusyId(null);
-		}
-	};
-
-	const handleDelete = async () => {
-		if (!deleting) return;
-		setIsDeleting(true);
-		try {
-			await deleteEbsSignal(deleting.id, deleting.usageCount > 0);
-			await refreshEverywhere();
-			toast({
-				title: "Signal deleted",
-				description: `${deleting.code} was removed from the signal list.`,
-			});
-			setDeleting(null);
-		} catch (err) {
-			toast({
-				variant: "destructive",
-				title: "Could not delete the signal",
-				description: errorMessage(err, "Please retry."),
-			});
-		} finally {
-			setIsDeleting(false);
-		}
-	};
-
-	const activeCount = useMemo(
-		() => signals.filter((signal) => signal.active).length,
-		[signals]
-	);
+	const {
+		signals, loading, error, dialogOpen, setDialogOpen, editing, form, setForm, saving, formError, deleting,
+		setDeleting, isDeleting, deleteError, busyId, refreshEverywhere, openCreate, openEdit, handleSave,
+		toggleActive, move, handleDelete, activeCount,
+	} = useEbsSignalManagement();
 
 	return (
 		<>
@@ -890,11 +483,6 @@ function EbsSignalsCard() {
 							<ListTree className="h-4 w-4 text-muted-foreground" />
 							EBS Signals (Annex I &amp; II)
 						</CardTitle>
-						<p className="mt-1 text-xs text-muted-foreground">
-							The pre-defined unusual occurrences a detector is trained to
-							recognise. Naming which one a report matches is what makes
-							signals countable by type at triage.
-						</p>
 						<p className="mt-1 text-xs text-muted-foreground">
 							{activeCount} offered at triage ·{" "}
 							{signals.length - activeCount} retired
@@ -1080,10 +668,7 @@ function EbsSignalsCard() {
 						<DialogTitle>
 							{editing ? `Edit signal ${editing.code}` : "Add EBS signal"}
 						</DialogTitle>
-						<DialogDescription>
-							The signal list is a guide, not a closed set: a report
-							matching nothing on it is still a valid report.
-						</DialogDescription>
+						<DialogDescription className="sr-only">Signal definition</DialogDescription>
 					</DialogHeader>
 
 					<DialogBody className="space-y-5">
@@ -1130,11 +715,7 @@ function EbsSignalsCard() {
 									id="signal-code-locked"
 									className="-mt-2 text-xs leading-snug text-muted-foreground text-pretty sm:order-last sm:col-span-3"
 								>
-									The code is locked: {editing.usageCount.toLocaleString()}{" "}
-									signal(s) already record {editing.code}, and changing it
-									would leave them pointing at a definition that no longer
-									exists. Retire this signal and add the new code instead.
-									The definition below can still be edited.
+									Code locked: used by {editing.usageCount.toLocaleString()} signal(s). Retire this definition to replace the code.
 								</p>
 							)}
 							<Field
@@ -1170,14 +751,7 @@ function EbsSignalsCard() {
 							label="Definition"
 							htmlFor="signal-label"
 							required
-							hint={
-								<>
-									Worded as the detector would recognise it, not as a
-									diagnosis. The annex (
-									{form.setting === "facility" ? "I" : "II"}) follows from
-									where it is detected.
-								</>
-							}
+							hint="Describe the observable occurrence, not a diagnosis."
 						>
 							<Textarea
 								value={form.label}
@@ -1194,7 +768,6 @@ function EbsSignalsCard() {
 							<Field
 								label="Domain"
 								htmlFor="signal-domain"
-								hint="Groups the signal in the triage picker."
 							>
 								{(control) => (
 									<Select
@@ -1225,7 +798,7 @@ function EbsSignalsCard() {
 								label="Order"
 								htmlFor="signal-order"
 								optional
-								hint="Lower numbers appear first. Leave blank to add at the end."
+								hint="Lower numbers appear first."
 							>
 								<Input
 									type="number"
@@ -1247,9 +820,7 @@ function EbsSignalsCard() {
 									id="signal-active-hint"
 									className="text-xs leading-snug text-muted-foreground text-pretty"
 								>
-									Turn off to retire the signal: no longer selectable,
-									still resolved on the signals already classified under
-									it.
+									Turning this off hides the definition from triage and keeps existing records.
 								</p>
 							</div>
 							<Switch
@@ -1301,16 +872,19 @@ function EbsSignalsCard() {
 				onOpenChange={(open) => {
 					if (!open) setDeleting(null);
 				}}
-				title={`Delete signal ${deleting?.code ?? ""}?`}
+				title="Delete signal definition?"
+				itemName={deleting?.code}
+				itemDescription={deleting?.label}
 				description={
 					deleting && deleting.usageCount > 0
-						? `${deleting.usageCount.toLocaleString()} signal(s) are classified as ${deleting.code}. Deleting the definition leaves them carrying a code that resolves to nothing — the exact state the code validation exists to prevent. Retiring it instead (the eye icon) keeps it resolvable while removing it from the triage picker.`
-						: `This removes ${deleting?.code ?? ""} from the signal list. No signal is currently classified under it.`
+						? `${deleting.usageCount.toLocaleString()} signal(s) will keep a code with no definition. Retire it instead to preserve existing records.`
+						: "This removes the definition from the signal list. No signal is currently classified under it."
 				}
+				error={deleteError}
 				isDeleting={isDeleting}
 				onConfirm={handleDelete}
 				confirmLabel={
-					deleting && deleting.usageCount > 0 ? "Delete anyway" : "Delete"
+					deleting && deleting.usageCount > 0 ? "Delete anyway" : "Delete definition"
 				}
 				confirmingLabel="Deleting…"
 			/>

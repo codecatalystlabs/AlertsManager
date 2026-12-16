@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useCallback, useRef, useState } from "react";
+import React from "react";
 import dynamic from "next/dynamic";
 
-import { downloadDashboardPdf, type DashboardPdfSection } from "@/lib/charts-pdf";
-import { toLocalISODate } from "@/lib/date-range-presets";
 import { ErrorAlert, RiskMatrixCard, DashboardScopeBar } from "@/components/dashboard";
 import { DataCompletenessPanel } from "@/components/reports/admin-overview-charts";
 import { useDashboardScope } from "@/hooks/use-dashboard-scope";
 import { useDashboardSummary } from "@/hooks/use-dashboard-summary";
+import { useRefresh } from "@/hooks/use-refresh";
+import { useOverviewExport } from "@/hooks/reports/use-overview-export";
 import { LAYOUT } from "@/constants/layout";
 import { ChartSkeleton } from "@/components/ui/skeletons";
 
@@ -55,54 +55,8 @@ export function SignalOverviewPanel(): React.JSX.Element {
 		response,
 		divisionParam
 	);
-	const [isRefreshing, setIsRefreshing] = useState(false);
-	const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-	// The KPI row and the charts grid are captured as separate PDF sections so
-	// the export carries both the tiles and every chart.
-	const cardsRef = useRef<HTMLDivElement>(null);
-	const chartsRef = useRef<HTMLDivElement>(null);
-
-	const handleRefresh = useCallback(async () => {
-		setIsRefreshing(true);
-		try {
-			await refetch();
-		} finally {
-			setIsRefreshing(false);
-		}
-	}, [refetch]);
-
-	const handleDownloadReport = useCallback(async () => {
-		if (!cardsRef.current && !chartsRef.current) return;
-		setIsDownloadingPdf(true);
-		try {
-			const sections: DashboardPdfSection[] = [];
-			if (cardsRef.current) {
-				sections.push({
-					container: cardsRef.current,
-					splitCards: true,
-					heading: "Data completeness",
-				});
-			}
-			if (chartsRef.current) {
-				sections.push({
-					container: chartsRef.current,
-					splitCards: true,
-					heading: "Charts",
-				});
-			}
-			await downloadDashboardPdf(sections, {
-				title: "Health Alert Overview",
-				subtitle: isUnbounded ? "All-time data" : "Data for the selected date range",
-				// Not dashboard-<date>.pdf: the two exports would overwrite each other.
-				filename: `overview-${toLocalISODate(new Date())}.pdf`,
-			});
-		} catch (err) {
-			console.error("Failed to export overview to PDF:", err);
-			window.alert("Could not generate the PDF. Please try again.");
-		} finally {
-			setIsDownloadingPdf(false);
-		}
-	}, [isUnbounded]);
+	const { isRefreshing, handleRefresh } = useRefresh(refetch);
+	const { cardsRef, chartsRef, isDownloadingPdf, handleDownloadReport } = useOverviewExport(isUnbounded);
 
 	const isInitialLoading = loading && !summary;
 

@@ -30,7 +30,6 @@ const caseDefinitions = [
 		title: "Community Case Definition",
 		icon: Users,
 		color: "bg-muted-foreground",
-		description: "Basic definition for community-level identification",
 		criteria: {
 			primary: "Illness with onset of fever and no response to treatment",
 			or: [
@@ -44,7 +43,6 @@ const caseDefinitions = [
 		title: "Suspect Case Definition",
 		icon: AlertTriangle,
 		color: "bg-warning",
-		description: "Detailed criteria for suspected EVD cases",
 		criteria: {
 			primary: "Illness with onset of fever and no response to treatment for usual causes of fever",
 			and: "At least three of the following signs:",
@@ -84,8 +82,6 @@ const caseDefinitions = [
 		title: "Probable Case",
 		icon: Stethoscope,
 		color: "bg-warning",
-		description:
-			"Signals with epidemiological links but no lab confirmation",
 		criteria: {
 			primary: "Any person who died from a 'suspected' EVD and had an epidemiological link to a confirmed case but was not tested and did not have laboratory confirmation of the disease",
 		},
@@ -95,7 +91,6 @@ const caseDefinitions = [
 		title: "Confirmed Case",
 		icon: CheckCircle,
 		color: "bg-success",
-		description: "Laboratory-confirmed EVD cases",
 		criteria: {
 			primary: "A suspected case with a positive laboratory result for either:",
 			tests: [
@@ -279,11 +274,6 @@ export default function EVDDefinitionPage() {
 											<CardTitle className="text-lg">
 												{definition.title}
 											</CardTitle>
-											<p className="text-sm text-gray-600 mt-1">
-												{
-													definition.description
-												}
-											</p>
 										</div>
 									</div>
 								</CardHeader>

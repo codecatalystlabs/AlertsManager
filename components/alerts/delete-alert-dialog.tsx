@@ -13,6 +13,8 @@ interface DeleteAlertDialogProps {
 	/** True while the delete request is in flight (drives the spinner + lock). */
 	isDeleting: boolean;
 	onConfirm: () => void;
+	error?: string | null;
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -20,22 +22,20 @@ interface DeleteAlertDialogProps {
  * ConfirmDeleteDialog with alert-specific copy.
  */
 export const DeleteAlertDialog = memo<DeleteAlertDialogProps>(
-	({ open, onOpenChange, alertCode, caseName, isDeleting, onConfirm }) => (
+	({ open, onOpenChange, alertCode, caseName, isDeleting, onConfirm, error, onCloseAutoFocus }) => (
 		<ConfirmDeleteDialog
 			open={open}
 			onOpenChange={onOpenChange}
+			onCloseAutoFocus={onCloseAutoFocus}
 			isDeleting={isDeleting}
 			onConfirm={onConfirm}
 			confirmLabel="Delete signal"
 			confirmingLabel="Deleting…"
-			title="Delete this alert?"
-			description={
-				<>
-					<span className="font-semibold text-foreground">{alertCode}</span>
-					{caseName ? ` — ${caseName}` : ""} will be permanently removed from
-					the server. This action cannot be undone.
-				</>
-			}
+			title="Delete signal?"
+			itemName={alertCode}
+			itemDescription={caseName}
+			description="This signal will be permanently deleted. This action cannot be undone."
+			error={error}
 		/>
 	)
 );

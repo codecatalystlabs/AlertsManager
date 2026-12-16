@@ -246,7 +246,7 @@ export const SyncProgressPanel = memo<SyncProgressPanelProps>(
 				? summaryMessage || view.message || "Records are up to date."
 				: view.status === "error"
 					? view.error || view.message || "The sync did not finish."
-					: `${view.incremental ? "Incremental update" : "Full re-scan"} · pulling the latest records`;
+					: view.incremental ? "Incremental update" : "Full re-scan";
 
 		return (
 			<div

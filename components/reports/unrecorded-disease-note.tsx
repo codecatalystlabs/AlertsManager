@@ -23,11 +23,10 @@ export const UnrecordedDiseaseNote = memo<{
 		<p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-amber-800">
 			<Info className="h-3 w-3 shrink-0" />
 			{included ? (
-				<span>Signals with no disease recorded are counted here as EVD.</span>
+				<span>Unrecorded diseases included as EVD.</span>
 			) : (
 				<span>
-					{count.toLocaleString()} signal{count === 1 ? "" : "s"} in this period {count === 1 ? "has" : "have"} no
-					disease recorded and {count === 1 ? "is" : "are"} not counted as EVD.
+					{count.toLocaleString()} with no disease recorded excluded from EVD.
 				</span>
 			)}
 			<button
@@ -35,7 +34,7 @@ export const UnrecordedDiseaseNote = memo<{
 				onClick={() => onToggle(!included)}
 				className="font-medium underline underline-offset-2 hover:text-amber-950"
 			>
-				{included ? "Count recorded EVD/VHF only" : "Count them anyway"}
+				{included ? "Recorded EVD/VHF only" : "Include unrecorded"}
 			</button>
 		</p>
 	);

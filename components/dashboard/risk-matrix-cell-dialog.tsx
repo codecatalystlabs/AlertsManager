@@ -110,11 +110,11 @@ export function RiskMatrixCellDialog({ target, scope, onClose }: Props) {
 						</DialogTitle>
 						<DialogDescription>
 							{target
-								? `Confirmed events assessed at this likelihood and impact${
+								? `${total.toLocaleString()} confirmed events${
 										total > alerts.length
-											? ` — showing the ${alerts.length.toLocaleString()} most recent of ${total.toLocaleString()}`
+											? ` · ${alerts.length.toLocaleString()} most recent shown`
 											: ""
-									}. Cell colour reflects each event's own algorithm level. Click a row for full details.`
+									}`
 								: ""}
 						</DialogDescription>
 					</DialogHeader>

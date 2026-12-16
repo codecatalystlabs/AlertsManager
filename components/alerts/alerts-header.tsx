@@ -21,10 +21,6 @@ export const AlertsHeader = memo<AlertsHeaderProps>(
 		return (
 			<PageHeader
 				title={ALERTS_CONFIG.PAGE_TITLE}
-				// Rendered because this list is deliberately SHORT — it holds
-				// only finished work, so without a line saying so a count of
-				// six reads as a broken query rather than as the truth.
-				description={ALERTS_CONFIG.PAGE_DESCRIPTION}
 				actions={
 					<>
 						<Button

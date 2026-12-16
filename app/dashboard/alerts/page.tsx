@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React from "react";
+import { useRefresh } from "@/hooks/use-refresh";
+import { useDashboardLinkedScope } from "@/hooks/signals/use-dashboard-linked-scope";
+import { useAlertListActions } from "@/hooks/signals/use-alert-list-actions";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import { X } from "lucide-react";
 import {
 	AlertsHeader,
 	AlertsStats,
@@ -12,7 +16,6 @@ import {
 import { ErrorAlert } from "@/components/dashboard";
 import { StatsGridSkeleton } from "@/components/ui/skeletons";
 import { useAlertsData } from "@/hooks/use-alerts-data";
-import { scopeFromSearchParams, scopeKey } from "@/lib/dashboard-scope-link";
 import { diseaseScopeLabel } from "@/lib/disease-scope";
 
 // The composer pulls in `docx` and jsPDF on demand; keeping the whole dialog out
@@ -33,27 +36,9 @@ const AlertDetailsDialog = dynamic(
 	{ ssr: false }
 );
 
-import { Alert as AlertType, AuthService } from "@/lib/auth";
-import { isRestricted, type ConfidentialFlags } from "@/lib/confidential";
 import { LAYOUT } from "@/constants/layout";
 
-/**
- * Alerts Page Component
- *
- * Comprehensive alerts management page with advanced filtering, statistics,
- * and data management capabilities. Built with modular components and
- * custom hooks for optimal performance and maintainability.
- *
- * Features:
- * - Real-time alerts data with custom hook
- * - Advanced filtering by status, district, source, and date
- * - Statistics dashboard with visual cards
- * - Data export functionality
- * - CRUD operations with optimistic updates
- * - Performance optimized with memoization
- *
- * @returns {JSX.Element} The alerts page component
- */
+/** Confirmed alerts and their reports. */
 export default function AlertsPage(): React.JSX.Element {
 	const {
 		filteredAlerts,
@@ -74,83 +59,13 @@ export default function AlertsPage(): React.JSX.Element {
 		exportToExcel,
 	} = useAlertsData();
 
-	// A scope carried in from the dashboard's "Alert issued" figure: open on the
-	// alerts it counted, not on every alert. Applied once per scope.
-	const searchParams = useSearchParams();
-	const appliedScopeRef = useRef("");
-	useEffect(() => {
-		const scope = scopeFromSearchParams(searchParams);
-		const key = scopeKey(scope);
-		if (!scope) {
-			appliedScopeRef.current = "";
-			return;
-		}
-		if (appliedScopeRef.current === key) return;
-		appliedScopeRef.current = key;
-		setFilters(scope);
-	}, [searchParams, setFilters]);
+	useDashboardLinkedScope(useSearchParams(), setFilters);
 
-	const [isRefreshing, setIsRefreshing] = useState(false);
-	const [selectedAlert, setSelectedAlert] = useState<AlertType | null>(null);
-	const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
-
-	const handleRefresh = useCallback(async () => {
-		setIsRefreshing(true);
-		try {
-			await refetch();
-		} finally {
-			setIsRefreshing(false);
-		}
-	}, [refetch]);
-
-	const handleViewAlert = useCallback(async (alert: AlertType) => {
-		// A locked placeholder cannot be opened: the API answers 404, and the
-		// row itself holds nothing worth showing.
-		if (isRestricted(alert as ConfidentialFlags)) return;
-		try {
-			const fullAlert = await AuthService.fetchAlert(alert.id as number);
-			setSelectedAlert(fullAlert);
-		} catch (error) {
-			console.error("Failed to load full alert details:", error);
-			setSelectedAlert(alert);
-		}
-		setIsDetailsDialogOpen(true);
-	}, []);
-
-	// Spot report (EBS step 5), issued from this list because this list IS the
-	// pipeline's output. Unlike the row menus upstream it reads the WHOLE record
-	// — the verifier's note, the lab result, the risk worksheet all end up in the
-	// narrative — and the list endpoint does not carry every one of those
-	// columns. So the full alert is fetched, and the composer opens immediately
-	// with a loading state rather than after the round trip.
-	const [spotRepOpen, setSpotRepOpen] = useState(false);
-	const [spotRepAlert, setSpotRepAlert] = useState<AlertType | null>(null);
-	const [spotRepLoading, setSpotRepLoading] = useState(false);
-	const handleGenerateSpotRep = useCallback(async (alert: AlertType) => {
-		if (isRestricted(alert as ConfidentialFlags)) return;
-		setSpotRepAlert(null);
-		setSpotRepLoading(true);
-		setSpotRepOpen(true);
-		try {
-			setSpotRepAlert(await AuthService.fetchAlert(alert.id as number));
-		} catch (error) {
-			console.error("Failed to load full alert for the spot report:", error);
-			// The row itself still carries most of the report; drafting from it is
-			// better than an empty dialog.
-			setSpotRepAlert(alert);
-		} finally {
-			setSpotRepLoading(false);
-		}
-	}, []);
-
-	const closeDialogs = useCallback(() => {
-		setIsDetailsDialogOpen(false);
-		setSelectedAlert(null);
-	}, []);
-
-	const handleRetry = useCallback(async () => {
-		await handleRefresh();
-	}, [handleRefresh]);
+	const { isRefreshing, handleRefresh } = useRefresh(refetch);
+	const {
+		selectedAlert, isDetailsDialogOpen, handleViewAlert, closeDialogs,
+		spotRepOpen, setSpotRepOpen, spotRepAlert, setSpotRepAlert, spotRepLoading, handleGenerateSpotRep
+	} = useAlertListActions();
 
 	return (
 		<div className={LAYOUT.pageGap}>
@@ -164,7 +79,7 @@ export default function AlertsPage(): React.JSX.Element {
 			{error && (
 				<ErrorAlert
 					error={error}
-					onRetry={handleRetry}
+					onRetry={handleRefresh}
 					retrying={isRefreshing}
 				/>
 			)}
@@ -180,23 +95,19 @@ export default function AlertsPage(): React.JSX.Element {
 			    data), and unmounting the card there threw away its open/closed
 			    state — the panel snapped shut on every field you touched. The
 			    controls do not depend on the fetched list anyway. */}
-			<AlertsFilters filters={filters} onFiltersChange={setFilters} />
-
-			{filters.disease && filters.disease !== "all" && (
-				<div className="flex flex-wrap items-center gap-2 rounded border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600">
-					<span>
-						Disease: <span className="font-medium text-gray-900">{diseaseScopeLabel(filters.disease)}</span>
-						{" "}— carried over from the dashboard.
-					</span>
+			<AlertsFilters filters={filters} onFiltersChange={setFilters}>
+				{filters.disease && filters.disease !== "all" && (
 					<button
 						type="button"
-						className="font-medium text-uganda-red hover:underline"
+						className="inline-flex max-w-full items-center gap-2 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+						aria-label={`Clear disease filter: ${diseaseScopeLabel(filters.disease)}`}
 						onClick={() => setFilters({ disease: "" })}
 					>
-						Show all diseases
+						<span className="truncate">Disease: {diseaseScopeLabel(filters.disease)}</span>
+						<X className="h-3.5 w-3.5 shrink-0" aria-hidden />
 					</button>
-				</div>
-			)}
+				)}
+			</AlertsFilters>
 
 			<AlertsTable
 				alerts={filteredAlerts}

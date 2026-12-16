@@ -45,8 +45,6 @@ export const NdwSegmentTiles = memo<NdwSegmentTilesProps>(
 					key={s.key || "all"}
 					title={s.label}
 					value={s.count ?? "—"}
-					icon={s.icon}
-					ink={s.ink}
 					subText={s.caption}
 					hint={s.hint}
 					isLoading={isLoading && s.count === undefined}

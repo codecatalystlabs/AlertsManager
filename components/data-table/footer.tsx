@@ -8,7 +8,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardCopy,
-  Download,
+  FileOutput,
   X,
 } from "lucide-react"
 
@@ -238,9 +238,9 @@ export function BulkActionBar({
       <BarButton onClick={onCopy}>
         <ClipboardCopy className="h-3.5 w-3.5" /> Copy
       </BarButton>
-      <BarButton onClick={onExport}>
-        <Download className="h-3.5 w-3.5" /> Export
-      </BarButton>
+      <Button type="button" variant="export" size="sm" onClick={onExport} className="h-7 bg-card px-2 text-xs [&_svg]:size-3.5">
+        <FileOutput aria-hidden /> Export
+      </Button>
       {children}
       <button
         type="button"

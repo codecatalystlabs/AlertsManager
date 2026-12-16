@@ -5,14 +5,12 @@ import type { Table } from "@tanstack/react-table"
 import {
   Bookmark,
   BookmarkPlus,
-  Braces,
   ClipboardCopy,
   Columns3,
-  Download,
   Eye,
   EyeOff,
-  FileSpreadsheet,
-  FileText,
+  FileJson,
+  FileOutput,
   Grid3x3,
   GripVertical,
   Hash,
@@ -37,6 +35,8 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { CsvIcon, ExcelIcon } from "@/components/ui/file-type-icons"
 import {
   Dialog,
   DialogContent,
@@ -62,7 +62,7 @@ import { cn } from "@/lib/utils"
 import { hasFilterValue } from "./filters"
 import { DebouncedInput, describeFilter } from "./header-filter"
 import type { Density, ScrollMode, ViewMode } from "./types"
-import type { SavedView, TablePreferences } from "./use-table-preferences"
+import type { SavedView, TablePreferences } from "@/hooks/data-table/use-table-preferences"
 import type { ExportFormat } from "./utils"
 import { formatNumber, getColumnLabel, isSyntheticColumn } from "./utils"
 
@@ -550,9 +550,9 @@ export function ExportButton<TData>({ c }: { c: TableController<TData> }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="Export">
-          <Download />
-        </IconButton>
+        <Button variant="export" size="icon" aria-label="Export" title="Export" className="h-8 w-8 [&_svg]:size-3.5">
+          <FileOutput aria-hidden />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 text-xs">
         <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">Rows to export</DropdownMenuLabel>
@@ -574,13 +574,13 @@ export function ExportButton<TData>({ c }: { c: TableController<TData> }) {
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => c.exportRows("csv", effective)}>
-          <FileText className="mr-2 h-3.5 w-3.5" /> CSV
+          <CsvIcon className="mr-2 h-4 w-4 text-primary" /> CSV
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => c.exportRows("xlsx", effective)}>
-          <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Excel (.xlsx)
+          <ExcelIcon className="mr-2 h-4 w-4 text-primary" /> Excel (.xlsx)
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => c.exportRows("json", effective)}>
-          <Braces className="mr-2 h-3.5 w-3.5" /> JSON
+          <FileJson className="mr-2 h-4 w-4 text-primary" aria-hidden /> JSON
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => c.copyRows(effective)}>
@@ -596,62 +596,108 @@ export function ExportButton<TData>({ c }: { c: TableController<TData> }) {
 export function SavedViewsButton<TData>({ c }: { c: TableController<TData> }) {
   const [name, setName] = React.useState("")
   const [open, setOpen] = React.useState(false)
+  const [deleting, setDeleting] = React.useState<SavedView | null>(null)
+  const [deleteError, setDeleteError] = React.useState<string | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+
+  const confirmDelete = () => {
+    if (!deleting) return
+    setDeleteError(null)
+    try {
+      c.deleteView(deleting.id)
+      setDeleting(null)
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete the saved view. Please try again.")
+    }
+  }
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <IconButton label="Saved views" active={c.views.length > 0 && open}>
-          <Bookmark />
-        </IconButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-0">
-        <div className="border-b px-3 py-2">
-          <p className="text-xs font-semibold">Saved views</p>
-          <p className="text-[11px] text-muted-foreground">Filters, sorting, grouping and columns — one click away.</p>
-        </div>
-        <ul className="max-h-56 overflow-y-auto p-1">
-          {c.views.length === 0 && (
-            <li className="px-2 py-3 text-center text-[11px] text-muted-foreground">No saved views yet.</li>
-          )}
-          {c.views.map((v) => (
-            <li key={v.id} className="group flex items-center gap-1 rounded hover:bg-accent">
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-xs"
-                onClick={() => {
-                  c.applyView(v)
-                  setOpen(false)
-                }}
-              >
-                <Bookmark className="h-3 w-3 shrink-0 text-action" />
-                <span className="truncate">{v.name}</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete view ${v.name}`}
-                className="mr-1 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
-                onClick={() => c.deleteView(v.id)}
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <form
-          className="flex gap-1 border-t p-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!name.trim()) return
-            c.saveView(name)
-            setName("")
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger ref={triggerRef} asChild>
+          <IconButton label="Saved views" active={c.views.length > 0 && open}>
+            <Bookmark />
+          </IconButton>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="w-64 p-0"
+          onCloseAutoFocus={(event) => {
+            if (deleting) event.preventDefault()
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this view…" className="h-7 text-xs" />
-          <Button type="submit" size="sm" className="h-7 gap-1 px-2 text-xs [&_svg]:size-3" disabled={!name.trim()}>
-            <BookmarkPlus /> Save
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
+          <div className="border-b px-3 py-2">
+            <p className="text-xs font-semibold">Saved views</p>
+          </div>
+          <ul className="max-h-56 overflow-y-auto p-1">
+            {c.views.length === 0 && (
+              <li className="px-2 py-3 text-center text-[11px] text-muted-foreground">No saved views yet.</li>
+            )}
+            {c.views.map((v) => (
+              <li key={v.id} className="group flex items-center gap-1 rounded hover:bg-accent">
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-xs"
+                  onClick={() => {
+                    c.applyView(v)
+                    setOpen(false)
+                  }}
+                >
+                  <Bookmark className="h-3 w-3 shrink-0 text-action" />
+                  <span className="truncate">{v.name}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete view ${v.name}`}
+                  className="mr-1 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                  onClick={() => {
+                    setDeleteError(null)
+                    setDeleting(v)
+                    setOpen(false)
+                  }}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="flex gap-1 border-t p-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!name.trim()) return
+              c.saveView(name)
+              setName("")
+            }}
+          >
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this view…" className="h-7 text-xs" />
+            <Button type="submit" size="sm" className="h-7 gap-1 px-2 text-xs [&_svg]:size-3" disabled={!name.trim()}>
+              <BookmarkPlus /> Save
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setDeleting(null)
+            setDeleteError(null)
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          triggerRef.current?.focus()
+        }}
+        title="Delete saved view?"
+        itemName={deleting?.name}
+        description="Remove this saved view from this browser? Table records are kept."
+        confirmLabel="Delete view"
+        isDeleting={false}
+        error={deleteError}
+        onConfirm={confirmDelete}
+      />
+    </>
   )
 }
 
@@ -706,7 +752,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle className="flex items-center gap-2 text-base">
             <Keyboard className="h-4 w-4" /> Table shortcuts
           </DialogTitle>
-          <DialogDescription className="text-xs">Click into the table first, then:</DialogDescription>
+          <DialogDescription className="text-xs">Active while the table is focused.</DialogDescription>
         </DialogHeader>
         <ul className="space-y-1.5">
           {SHORTCUTS.map(([keys, what]) => (

@@ -11,7 +11,7 @@ export const LAYOUT = {
 	pageGap: "space-y-2.5",
 	pageTitle: "text-lg font-semibold text-uganda-black",
 	pageSubtitle: "text-xs text-muted-foreground",
-	card: "shadow-sm",
+	card: "",
 	cardHeader: "",
 	cardTitle: "",
 	cardContent: "",

@@ -21,6 +21,7 @@ import {
 	signalOriginOf,
 	type SignalOrigin,
 } from "@/lib/signal-origin";
+import { isPoesgoSignal } from "@/lib/poesgo";
 
 // One neutral chip for every feed: the icon and the label already say which
 // feed it is, and four tints in one column read as four kinds of status.
@@ -59,6 +60,11 @@ function originTitle(
 				? `eCHIS — logged automatically when the eCHIS feed was synced${at}`
 				: `Forwarded from eCHIS${at}`;
 		case ORIGIN_POE:
+			// poesGo sends a case the port health officer has already worked,
+			// which is why it arrives triaged and verified.
+			if (isPoesgoSignal(alertFrom)) {
+				return `Point of Entry — sent by poesGo once the officer had triaged and verified it at the POE${at}`;
+			}
 			return isLoggedBySync(alertFrom)
 				? `Point of Entry — logged automatically when the PoE feed was synced${at}`
 				: `Forwarded from a Point of Entry${at}`;

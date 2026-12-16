@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown, Download, Loader2 } from "lucide-react";
+import { ChevronDown, FileDown, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -48,7 +48,7 @@ export function ExportMenu({
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
-					variant="outline"
+					variant="export"
 					size="sm"
 					className={cn("h-8 gap-1.5", className)}
 					disabled={disabled || busy}
@@ -57,10 +57,10 @@ export function ExportMenu({
 					{busy ? (
 						<Loader2 className="animate-spin" aria-hidden />
 					) : (
-						<Download aria-hidden />
+						<FileDown aria-hidden />
 					)}
 					{busy ? "Exporting…" : label}
-					<ChevronDown className="-mr-0.5 text-muted-foreground" aria-hidden />
+					<ChevronDown className="-mr-0.5 opacity-70" aria-hidden />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="min-w-52">
@@ -68,9 +68,9 @@ export function ExportMenu({
 					<DropdownMenuItem
 						key={item.key}
 						onSelect={item.onSelect}
-						className="items-start gap-2"
+						className="items-center gap-3 py-2 focus:bg-primary/5"
 					>
-						<span className="mt-0.5 flex shrink-0" aria-hidden>
+						<span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary" aria-hidden>
 							{item.icon}
 						</span>
 						<span className="min-w-0">
