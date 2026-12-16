@@ -56,7 +56,7 @@ export const SIGNAL_ORIGINS: {
 	{
 		value: ORIGIN_POE,
 		label: "PoE",
-		hint: "A Point of Entry traveller declaration — logged automatically on sync, or forwarded by hand.",
+		hint: "From a Point of Entry — an alert sent by poesGo, or a traveller declaration logged on sync or forwarded by hand.",
 	},
 	{
 		value: ORIGIN_DIRECT,

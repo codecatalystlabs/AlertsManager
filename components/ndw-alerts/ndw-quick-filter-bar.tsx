@@ -15,10 +15,11 @@ import {
 	ChevronDown,
 	Radar,
 	Search,
-	SlidersHorizontal,
 	X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClassName } from "@/components/ui/card";
+import { FiltersToggle } from "@/components/filters/filters-toggle";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -216,7 +217,7 @@ function ChipButton({
 				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
 				active
 					? "border-foreground/50 bg-muted"
-					: "border-input bg-background hover:bg-muted/60"
+					: "border-border-strong bg-background hover:bg-muted/60"
 			)}
 			{...rest}
 		>
@@ -285,7 +286,7 @@ function SelectChip({
 			<PopoverContent className="w-72 p-0" align="start">
 				<Command>
 					{chip.searchable && (
-						<CommandInput placeholder={`Find ${chip.label.toLowerCase()}…`} className="h-9 text-xs" />
+						<CommandInput placeholder={`Find ${chip.label.toLowerCase()}…`} className="h-8 text-xs" />
 					)}
 					<CommandList>
 						<CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
@@ -456,21 +457,22 @@ interface NdwQuickFilterBarProps {
 	 */
 	applied: { search: string; local: Params };
 	onApply: (search: string, local: Params) => void;
-	/** Opens the live NDW query sheet (from the More menu). */
+	/** Opens the separate live NDW query sheet. */
 	onOpenLive?: () => void;
 	isLoading?: boolean;
 }
 
 /**
  * Search + filter chips over the synced records. Edits are staged: every
- * changed chip gets a yellow dot and a dark bar says how many filters changed,
- * so several can be set before the (large) query runs once. Enter in the search
- * box applies straight away.
+ * changed chip gets a dot and the action row reports pending changes, so
+ * several can be set before the query runs once. Enter in search also applies.
  */
 export const NdwQuickFilterBar = memo<NdwQuickFilterBarProps>(
 	({ searchPlaceholder, chips, moreFields = [], applied, onApply, onOpenLive, isLoading }) => {
 		const [search, setSearch] = useState(applied.search);
 		const [staged, setStaged] = useState<Params>(applied.local);
+		const [showMore, setShowMore] = useState(false);
+		const moreId = useId();
 
 		// Follow outside changes to what is applied (Clear, live mode, …). Pass
 		// the hook's `applied` state itself: its identity changes only on commit,
@@ -506,7 +508,6 @@ export const NdwQuickFilterBar = memo<NdwQuickFilterBarProps>(
 		const anyApplied =
 			Boolean(applied.search) || all.some((f) => hasValue(f, applied.local));
 		const moreActive = moreFields.filter((f) => hasValue(f, staged)).length;
-		const moreChanged = moreFields.some((f) => differs(f, staged, applied.local));
 
 		const apply = () => onApply(search.trim(), clean(staged));
 		const reset = () => {
@@ -515,22 +516,32 @@ export const NdwQuickFilterBar = memo<NdwQuickFilterBarProps>(
 		};
 
 		return (
-			<div className="space-y-2">
-				<div className="flex flex-wrap items-center gap-2">
-					<div className="relative min-w-[14rem] flex-1 basis-full sm:basis-64">
-						<Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+			<section aria-label="Filter synced records" className={cardSurfaceClassName}>
+				<div className="flex flex-wrap items-center gap-3 p-3">
+					<div className="relative min-w-0 flex-1 basis-full sm:basis-64">
+						<Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
 						<Input
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							onKeyDown={(e) => {
-								if (e.key === "Enter") apply();
+								if (e.key === "Enter" && !isLoading) apply();
 							}}
 							placeholder={searchPlaceholder}
-							aria-label="Search"
-							className={cn("h-8 pl-8 text-sm", searchChanged && "border-foreground/50")}
+							aria-label="Search synced records"
+							className={cn("h-8 pl-9 text-xs", searchChanged && "border-primary")}
 						/>
 					</div>
+					{moreFields.length > 0 && (
+						<FiltersToggle
+							open={showMore}
+							onToggle={() => setShowMore((shown) => !shown)}
+							controls={moreId}
+							activeCount={moreActive}
+						/>
+					)}
+				</div>
 
+				<div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-3" role="group" aria-label="Quick filters">
 					{chips.map((chip) =>
 						chip.kind === "select" ? (
 							<SelectChip
@@ -550,118 +561,63 @@ export const NdwQuickFilterBar = memo<NdwQuickFilterBarProps>(
 							/>
 						)
 					)}
+				</div>
 
-					{(moreFields.length > 0 || onOpenLive) && (
-						<Popover>
-							<PopoverTrigger asChild>
-								<button
-									type="button"
-									className={cn(
-										"relative inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors",
-										"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-										moreActive
-											? "border-foreground/50 bg-muted"
-											: "border-input bg-background hover:bg-muted/60"
-									)}
-								>
-									<SlidersHorizontal className="h-3.5 w-3.5" />
-									More
-									{moreActive > 0 && (
-										<span className="rounded bg-foreground px-1 text-[10px] leading-4 text-background">
-											{moreActive}
-										</span>
-									)}
-									{moreChanged && (
-										<span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-uganda-yellow ring-2 ring-background" />
-									)}
-								</button>
-							</PopoverTrigger>
-							<PopoverContent className="max-h-[70vh] w-80 space-y-3 overflow-y-auto p-3" align="end">
-								{moreFields.length > 0 && (
-									<>
-										<p className="text-xs font-semibold">More filters</p>
-										{moreFields.map((f) => (
-											<MoreFieldControl
-												key={filterId(f)}
-												field={f}
-												staged={staged}
-												patch={patch}
-											/>
-										))}
-									</>
-								)}
-								{onOpenLive && (
-									<div className={cn(moreFields.length > 0 && "border-t pt-3")}>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											className="h-8 w-full justify-start gap-2 text-xs"
-											onClick={onOpenLive}
-										>
-											<Radar className="h-3.5 w-3.5" />
-											Query NDW live…
-										</Button>
-										<p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-											Searches the NDW source directly instead of the synced
-											copy. Tiles and quick filters pause while it is on.
-										</p>
-									</div>
-								)}
-							</PopoverContent>
-						</Popover>
-					)}
+				{moreFields.length > 0 && (
+					<div id={moreId} hidden={!showMore} className="border-t border-border p-3">
+						<fieldset className="min-w-0 space-y-3">
+							<legend className="text-xs font-semibold text-foreground">More filters</legend>
+							<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								{moreFields.map((field) => (
+									<MoreFieldControl
+										key={filterId(field)}
+										field={field}
+										staged={staged}
+										patch={patch}
+									/>
+								))}
+							</div>
+						</fieldset>
+					</div>
+				)}
 
-					{anyApplied && pending === 0 && (
+				<div className="flex flex-wrap items-center gap-2 rounded-b-lg border-t border-border bg-muted/30 px-3 py-2.5">
+					{onOpenLive && (
 						<Button
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="h-8 gap-1 px-2 text-xs text-muted-foreground"
-							onClick={() => onApply("", {})}
-							disabled={isLoading}
+							className="text-xs"
+							onClick={onOpenLive}
+							title="Search NDW directly; local quick filters pause in live mode"
 						>
-							<X className="h-3.5 w-3.5" />
-							Clear filters
+							<Radar aria-hidden />
+							Query NDW live
 						</Button>
 					)}
-				</div>
-
-				{pending > 0 && (
-					<div
-						role="status"
-						className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-uganda-black px-3 py-2 text-white shadow-sm animate-in fade-in-0 slide-in-from-top-1"
-					>
-						<span className="h-2 w-2 shrink-0 rounded-full bg-uganda-yellow" />
-						<span className="text-xs">
-							<span className="font-semibold">
-								{pending} {pending === 1 ? "filter" : "filters"} changed
-							</span>
-							<span className="text-white/70"> · results update when you apply</span>
-						</span>
-						<div className="ml-auto flex gap-2">
-							<Button
-								type="button"
-								size="sm"
-								variant="outline"
-								className="h-7 border-white/25 bg-transparent text-xs text-white hover:bg-white/10 hover:text-white"
-								onClick={reset}
-							>
-								Reset
-							</Button>
-							<Button
-								type="button"
-								size="sm"
-								className="h-7 bg-white text-xs text-uganda-black hover:bg-white/90"
-								onClick={apply}
-								disabled={isLoading}
-							>
-								Apply filters
-							</Button>
-						</div>
+					<span role="status" className="text-xs text-muted-foreground">
+						{pending > 0 ? `${pending} ${pending === 1 ? "change" : "changes"} to apply` : null}
+					</span>
+					<div className="ml-auto flex flex-wrap items-center gap-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => onApply("", {})}
+							disabled={isLoading || (!anyApplied && pending === 0)}
+						>
+							<X aria-hidden />
+							Clear
+						</Button>
+						<Button type="button" variant="outline" size="sm" onClick={reset} disabled={pending === 0}>
+							Reset
+						</Button>
+						<Button type="button" size="sm" onClick={apply} disabled={isLoading || pending === 0}>
+							Apply filters
+						</Button>
 					</div>
-				)}
-			</div>
+				</div>
+			</section>
 		);
 	}
 );

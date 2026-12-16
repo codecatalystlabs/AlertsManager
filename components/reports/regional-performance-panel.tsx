@@ -1,17 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import useSWR from "swr";
 import {
 	ArrowDown,
 	ArrowUp,
 	ArrowUpDown,
 	FileDown,
 	FileSpreadsheet,
-	FileText,
 	Loader2,
 	MapPin,
 	MapPinned,
+	Presentation,
 	X,
 } from "lucide-react";
 
@@ -19,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
-	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
@@ -33,23 +30,12 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-	DateRangeInputs,
-	DateRangePresetBar,
-} from "@/components/filters/date-range-filter";
+import { DateRangePresetBar } from "@/components/filters/date-range-filter";
 import { ErrorAlert } from "@/components/dashboard";
-import { useCurrentUser } from "@/hooks/use-current-user";
-import { areaLabel, assignedDistricts, assignedRegions, isDistrictScoped, isRegionScoped } from "@/lib/access";
-import { describeDateRange, resolveDateRangePreset, toLocalISODate } from "@/lib/date-range-presets";
+import { areaLabel } from "@/lib/access";
+import { describeDateRange, toLocalISODate } from "@/lib/date-range-presets";
 import {
-	fetchDistrictUnits,
-	fetchRegions,
-	fetchSubcountiesByDistrict,
-} from "@/lib/fetch-admin-units";
-import {
-	fetchSignalPerformance,
 	todayIsoDate,
-	type PerformanceFilterValues,
 	type PerformanceLevel,
 	type RegionalPerformanceReport,
 } from "@/lib/fetch-reports";
@@ -58,46 +44,13 @@ import {
 	REGIONAL_REPORT_COLORS as C,
 	formatPerformanceScope,
 	performanceColumns,
-	performanceDistrictName,
-	performanceDistrictOptions,
-	areaDistrictOptions,
 	performanceReportTitle,
 	regionalTableRows,
-	sortPerformanceRows,
 	type PerformanceSort,
 } from "@/lib/regional-performance";
-import {
-	downloadRegionalPerformancePdf,
-	downloadRegionalPerformancePptx,
-	downloadRegionalPerformanceXlsx,
-} from "@/lib/regional-performance-export";
 import { SIGNAL_ORIGINS, type SignalOriginFilter } from "@/lib/signal-origin";
 import { cn } from "@/lib/utils";
-
-type Format = "pptx" | "pdf" | "xlsx";
-
-const DOWNLOADERS: Record<
-	Format,
-	(report: RegionalPerformanceReport) => Promise<string>
-> = {
-	pptx: downloadRegionalPerformancePptx,
-	pdf: downloadRegionalPerformancePdf,
-	xlsx: downloadRegionalPerformanceXlsx,
-};
-
-const NO_FILTERS: PerformanceFilterValues = {
-	regions: [],
-	districts: [],
-	division: "all",
-	origin: "all",
-};
-
-const DESCRIPTIONS: Record<PerformanceLevel, string> = {
-	region:
-		"For each region, how far the period’s reports were carried through the EBS steps — raw data, triaged, matched to a signal, verified (and within 24h), risk assessed, and issued as alerts. Download it as a PowerPoint slide, PDF or Excel.",
-	district:
-		"The same EBS steps for each district. Pick regions to see all of their districts, including those that reported nothing; click a column header to rank the districts. Download it as PowerPoint, PDF or Excel.",
-};
+import { useSignalPerformance, type PerformanceExportFormat } from "@/hooks/reports/use-signal-performance";
 
 /** The regional signal-performance table (Reports → Regional performance). */
 export function RegionalPerformancePanel() {
@@ -118,167 +71,12 @@ export function DistrictPerformancePanel() {
  */
 function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 	const title = performanceReportTitle(level);
-	// Month to date — the period the weekly deck's page reports.
-	const [range, setRange] = useState(() => resolveDateRangePreset("month"));
-	const [filters, setFilters] = useState<PerformanceFilterValues>(NO_FILTERS);
-	const [sort, setSort] = useState<PerformanceSort>(null);
-	// The table on screen and the pickers it was loaded for.
-	const [loaded, setLoaded] = useState<{
-		report: RegionalPerformanceReport;
-		key: string;
-	} | null>(null);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState<Format | null>(null);
-	const [lastFile, setLastFile] = useState<string | null>(null);
-	const requestId = useRef(0);
-
-	// Access scope: the server enforces it whatever is sent; the pickers only
-	// mirror it so a scoped user is not offered choices that do nothing.
-	const user = useCurrentUser();
-	const scopedToDistrict = isDistrictScoped(user);
-	const scopedToRegion = !scopedToDistrict && isRegionScoped(user);
-	const assignedDistrict = user?.district?.trim() || "";
-	const areaRegions = useMemo(() => assignedRegions(user), [user]);
-	const extraDistricts = useMemo(() => assignedDistricts(user), [user]);
-
-	const { data: regionUnits } = useSWR("region-options", fetchRegions);
-	const { data: districtUnits } = useSWR("district-units", fetchDistrictUnits);
-
-	// Regions that hold districts — the retired "West Nile" holds none (its
-	// districts moved to Arua and Yumbe) and would only offer an empty pick.
-	const regionOptions = useMemo(() => {
-		const withDistricts = new Set((districtUnits ?? []).map((d) => d.regionId));
-		return (regionUnits ?? [])
-			.filter((r) => !districtUnits || withDistricts.has(r.id))
-			.map((r) => r.name);
-	}, [regionUnits, districtUnits]);
-
-	// A REOC picks among its regions' districts and its own; everyone else
-	// among the districts of the chosen regions.
-	const districtOptions = useMemo(
-		() =>
-			scopedToRegion
-				? areaDistrictOptions(districtUnits ?? [], regionUnits ?? [], areaRegions, extraDistricts)
-				: performanceDistrictOptions(districtUnits ?? [], regionUnits ?? [], filters.regions),
-		[districtUnits, regionUnits, scopedToRegion, areaRegions, extraDistricts, filters.regions]
-	);
-
-	// Divisions only mean something inside one district.
-	const divisionDistrict = scopedToDistrict
-		? performanceDistrictName(assignedDistrict)
-		: filters.districts.length === 1
-			? filters.districts[0]
-			: "";
-	const { data: divisionOptions, isLoading: divisionsLoading } = useSWR(
-		divisionDistrict && districtUnits ? ["performance-divisions", divisionDistrict] : null,
-		() => divisionsFor(districtUnits ?? [], divisionDistrict)
-	);
-
-	const setRegions = (regions: string[]) => {
-		// A district outside the new regions would silently empty the table.
-		const keep = new Set(
-			performanceDistrictOptions(districtUnits ?? [], regionUnits ?? [], regions).map(
-				(d) => d.name
-			)
-		);
-		setFilters((f) => {
-			const districts = f.districts.filter((d) => keep.has(d));
-			return {
-				...f,
-				regions,
-				districts,
-				division: sameList(districts, f.districts) ? f.division : "all",
-			};
-		});
-	};
-	const setDistricts = (districts: string[]) =>
-		setFilters((f) => ({
-			...f,
-			districts,
-			division: sameList(districts, f.districts) ? f.division : "all",
-		}));
-
-	const activeFilters =
-		filters.regions.length > 0 ||
-		filters.districts.length > 0 ||
-		filters.division !== "all" ||
-		filters.origin !== "all";
-
-	const valid =
-		Boolean(range.fromDate && range.toDate) && range.fromDate <= range.toDate;
-	const wantKey = JSON.stringify([
-		range.fromDate,
-		range.toDate,
-		[...filters.regions].sort(),
-		[...filters.districts].sort(),
-		filters.division,
-		filters.origin,
-	]);
-	const report = loaded?.report ?? null;
-
-	const load = useCallback(async () => {
-		if (!valid) return;
-		const id = ++requestId.current;
-		setLoading(true);
-		setError(null);
-		try {
-			const next = await fetchSignalPerformance(level, range, filters);
-			if (id !== requestId.current) return; // a newer request owns the table
-			// An API older than the filters ignores them and answers for
-			// everything — a table that silently disagrees with its pickers.
-			const narrowed =
-				filters.districts.length > 0 || filters.division !== "all" || filters.origin !== "all";
-			if (narrowed && !next.filters) {
-				setError(
-					"The API server is out of date and ignored these filters. Restart the backend to pick up the new report."
-				);
-				return;
-			}
-			setLoaded({ report: next, key: wantKey });
-		} catch (err) {
-			if (id === requestId.current) {
-				setError(
-					err instanceof Error ? err.message : "Failed to load the report."
-				);
-			}
-		} finally {
-			if (id === requestId.current) setLoading(false);
-		}
-	}, [level, range, filters, valid, wantKey]);
-
-	useEffect(() => {
-		void load();
-	}, [load]);
-
-	// The rows in the order on screen — the downloads print the same order.
-	const shown = useMemo(
-		() =>
-			report ? { ...report, rows: sortPerformanceRows(report.rows, level, sort) } : null,
-		[report, level, sort]
-	);
-
-	async function handleDownload(format: Format) {
-		if (!shown || busy) return;
-		setBusy(format);
-		setError(null);
-		setLastFile(null);
-		try {
-			setLastFile(await DOWNLOADERS[format](shown));
-		} catch (err) {
-			setError(
-				err instanceof Error
-					? err.message
-					: `Failed to generate the ${format.toUpperCase()}.`
-			);
-		} finally {
-			setBusy(null);
-		}
-	}
-
-	// Downloads are built from the table on screen, so they are offered only
-	// while that table matches the pickers.
-	const current = loaded !== null && !loading && loaded.key === wantKey;
+	const {
+		range, setRange, filters, setFilters, sort, setSort, loading, error, busy, lastFile,
+		user, scopedToDistrict, scopedToRegion, assignedDistrict, regionOptions, districtOptions,
+		divisionDistrict, divisionOptions, divisionsLoading, setRegions, setDistricts, activeFilters,
+		load, shown, handleDownload, current, clearFilters,
+	} = useSignalPerformance(level);
 
 	return (
 		<div className="space-y-3">
@@ -288,28 +86,26 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 						<MapPinned className="h-4 w-4 text-uganda-red" />
 						{title}
 					</CardTitle>
-					<CardDescription>{DESCRIPTIONS[level]}</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-3">
-					<DateRangePresetBar
-						fromDate={range.fromDate}
-						toDate={range.toDate}
-						onChange={setRange}
-					/>
-					<div className="flex flex-wrap items-end gap-3">
-						<div className="grid w-full grid-cols-2 gap-3 sm:w-[300px]">
-							<DateRangeInputs
+					<div
+						role="group"
+						aria-label={`${title} filters`}
+						className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3"
+					>
+						<FilterField label="Period">
+							<DateRangePresetBar
 								fromDate={range.fromDate}
 								toDate={range.toDate}
 								maxDate={todayIsoDate()}
-								onChange={(patch) => setRange((r) => ({ ...r, ...patch }))}
+								onChange={setRange}
 							/>
-						</div>
+						</FilterField>
 
 						{scopedToDistrict || scopedToRegion ? (
 							<FilterField label={scopedToDistrict ? "District" : "Area"}>
 								<div
-									className="flex h-8 max-w-[260px] items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs font-medium"
+									className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 text-xs font-medium"
 									title={`You can only see data for your assigned ${scopedToDistrict ? "district" : `area: ${areaLabel(user)}`}`}
 								>
 									<MapPin className="h-3.5 w-3.5 shrink-0 text-uganda-red" />
@@ -327,7 +123,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 									allLabel="All regions"
 									searchPlaceholder="Search regions…"
 									ariaLabel="Regions"
-									className="w-[170px]"
+									className="h-8 w-full text-xs"
 								/>
 							</FilterField>
 						)}
@@ -341,7 +137,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 									allLabel="All districts"
 									searchPlaceholder="Search districts…"
 									ariaLabel="Districts"
-									className="w-[170px]"
+									className="h-8 w-full text-xs"
 								/>
 							</FilterField>
 						)}
@@ -353,7 +149,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 								disabled={!divisionDistrict || divisionsLoading}
 							>
 								<SelectTrigger
-									className="h-8 w-[170px] text-xs"
+									className="h-8 w-full text-xs"
 									aria-label="Division"
 									title={divisionDistrict ? undefined : "Choose one district first"}
 								>
@@ -377,7 +173,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 									setFilters((f) => ({ ...f, origin: origin as SignalOriginFilter }))
 								}
 							>
-								<SelectTrigger className="h-8 w-[150px] text-xs" aria-label="Came in via">
+								<SelectTrigger className="h-8 w-full text-xs" aria-label="Came in via">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -396,7 +192,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 								variant="ghost"
 								size="sm"
 								className="h-8 text-xs"
-								onClick={() => setFilters(NO_FILTERS)}
+								onClick={clearFilters}
 							>
 								<X className="mr-1 h-3.5 w-3.5" />
 								Clear filters
@@ -412,7 +208,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 						<DownloadButton
 							format="pptx"
 							label="Download PPT"
-							icon={FileDown}
+							icon={Presentation}
 							busy={busy}
 							disabled={!current}
 							onClick={handleDownload}
@@ -420,7 +216,7 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 						<DownloadButton
 							format="pdf"
 							label="Download PDF"
-							icon={FileText}
+							icon={FileDown}
 							busy={busy}
 							disabled={!current}
 							onClick={handleDownload}
@@ -459,33 +255,10 @@ function SignalPerformancePanel({ level }: { level: PerformanceLevel }) {
 	);
 }
 
-/** Divisions of a district as the tables name it — "Gulu" spans the Gulu
- * City and Gulu District units, so both units' divisions are offered. */
-async function divisionsFor(
-	units: { id: number; name: string }[],
-	district: string
-): Promise<string[]> {
-	const target = district.toLowerCase();
-	const ids = units
-		.filter((u) => performanceDistrictName(u.name).toLowerCase() === target)
-		.map((u) => u.id);
-	const lists = await Promise.all(ids.map((id) => fetchSubcountiesByDistrict(id)));
-	const names = new Map<string, string>();
-	for (const o of lists.flat()) {
-		const name = o.name.trim();
-		if (name) names.set(name.toLowerCase(), name);
-	}
-	return [...names.values()].sort((a, b) => a.localeCompare(b));
-}
-
-function sameList(a: string[], b: string[]): boolean {
-	return a.length === b.length && a.every((x, i) => x === b[i]);
-}
-
 function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
-		<div className="flex flex-col gap-1">
-			<Label className="text-[11px]">{label}</Label>
+		<div className="flex min-w-0 flex-1 basis-full flex-col gap-1.5 sm:basis-40">
+			<Label className="text-xs">{label}</Label>
 			{children}
 		</div>
 	);
@@ -499,24 +272,24 @@ function DownloadButton({
 	disabled,
 	onClick,
 }: {
-	format: Format;
+	format: PerformanceExportFormat;
 	label: string;
 	icon: typeof FileDown;
-	busy: Format | null;
+	busy: PerformanceExportFormat | null;
 	disabled: boolean;
-	onClick: (format: Format) => void;
+	onClick: (format: PerformanceExportFormat) => void;
 }) {
 	return (
 		<Button
-			variant="outline"
+			variant="export"
 			size="sm"
 			onClick={() => onClick(format)}
 			disabled={disabled || Boolean(busy)}
 		>
 			{busy === format ? (
-				<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+				<Loader2 className="h-4 w-4 animate-spin" aria-hidden />
 			) : (
-				<Icon className="mr-2 h-4 w-4" />
+				<Icon className="h-4 w-4" aria-hidden />
 			)}
 			{busy === format ? "Generating…" : label}
 		</Button>
@@ -733,31 +506,14 @@ function PerformanceTable({
 
 				{(report.verifiedInPeriod ?? 0) > report.total.verified && (
 					<p className="text-[11px] text-amber-800">
-						Verified counts only signals coded at triage (each column nests in the one before).
-						In all, {report.verifiedInPeriod!.toLocaleString()} signal
-						{report.verifiedInPeriod === 1 ? " was" : "s were"} verified in this period under these
-						filters — the dashboard&apos;s &ldquo;Verified&rdquo; for the same dates.
+						{report.verifiedInPeriod!.toLocaleString()} verified in total · this table includes only signals coded at triage.
 					</p>
 				)}
 				{(report.alertsOutsideFunnel ?? 0) > 0 && (
 					<p className="text-[11px] text-amber-800">
-						+ {report.alertsOutsideFunnel!.toLocaleString()} more alert
-						{report.alertsOutsideFunnel === 1 ? " was" : "s were"} issued in this period from signals
-						never coded at triage, so they are not in the table.{" "}
-						{scope
-							? `With them, ${(report.total.alerts + report.alertsOutsideFunnel!).toLocaleString()} alerts were issued under these filters.`
-							: `With them, the Alerts page lists ${(report.total.alerts + report.alertsOutsideFunnel!).toLocaleString()} for the period.`}
+						+ {report.alertsOutsideFunnel!.toLocaleString()} alerts without a triage code excluded · {(report.total.alerts + report.alertsOutsideFunnel!).toLocaleString()} alerts in total
 					</p>
 				)}
-
-				<dl className="grid gap-x-6 gap-y-1 text-[11px] text-muted-foreground sm:grid-cols-2">
-					{columns.map((c) => (
-						<div key={c.key}>
-							<dt className="inline font-semibold text-foreground">{c.header}</dt>
-							<dd className="inline"> — {c.description}</dd>
-						</div>
-					))}
-				</dl>
 			</CardContent>
 		</Card>
 	);

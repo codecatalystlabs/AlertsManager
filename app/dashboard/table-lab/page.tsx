@@ -201,9 +201,7 @@ export default function TableLabPage() {
 						<FlaskConical className="h-5 w-5 text-action" /> Data table lab
 					</h1>
 					<p className={LAYOUT.pageSubtitle}>
-						The shared table, on synthetic signals — nothing here is real data. Try Endless scrolling, grouping
-						(column menu), the details panel (<kbd className="rounded border bg-muted px-1 text-[10px]">i</kbd>),
-						right-click on a cell, and <kbd className="rounded border bg-muted px-1 text-[10px]">?</kbd> for shortcuts.
+						Sample data
 					</p>
 				</div>
 			</div>

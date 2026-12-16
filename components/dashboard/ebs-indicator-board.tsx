@@ -8,7 +8,6 @@ import {
 	Ambulance,
 	ArrowRight,
 	CalendarRange,
-	Clock,
 	Copy,
 	Cross,
 	Eye,
@@ -18,11 +17,9 @@ import {
 	Layers,
 	ListChecks,
 	Play,
-	RadioTower,
 	ShieldCheck,
 	Siren,
 	Split,
-	Timer,
 	Workflow,
 	type LucideIcon,
 } from "lucide-react";
@@ -46,15 +43,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import {
-	AMBER_INK,
-	EMERALD_INK,
-	INDIGO_INK,
-	ROSE_INK,
-	SKY_INK,
-	StatCard,
-	VIOLET_INK,
-} from "@/components/ui/stat-card";
+import { StatCard } from "@/components/ui/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { DashboardCountItem, DashboardSummary } from "@/lib/fetch-dashboard";
@@ -222,8 +211,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 			value: reported.toLocaleString(),
 			sub: `${awaitingTriage.toLocaleString()} still awaiting triage`,
 			hint: "Every signal logged in the period — the performance tables' Raw Data. The caption is the untriaged queue (Raw Information), due within 24 hours. Click to open every signal in scope.",
-			icon: RadioTower,
-			ink: SKY_INK,
 			onClick: () => router.push(withDashboardScope("/dashboard/signal-logs?view=all", scope)),
 		},
 		{
@@ -231,8 +218,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 			value: triaged.toLocaleString(),
 			sub: shareText(triaged, reported, "raw data"),
 			hint: "Signals through the triage gate — a decision or priority is recorded, whichever exit it took. The performance tables' Triaged.",
-			icon: ListChecks,
-			ink: AMBER_INK,
 		},
 		{
 			title: "Triaged within 24h",
@@ -241,16 +226,12 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 				? `${triage.rate ?? 0}% of ${triage.rateBase.toLocaleString()} timed · target\u00a0${triage.target?.percent ?? 90}%`
 				: "nothing timed in scope",
 			hint: triage ? hintFor(triage) : undefined,
-			icon: Timer,
-			ink: AMBER_INK,
 		},
 		{
 			title: "Signals",
 			value: signals.toLocaleString(),
 			sub: shareText(signals, triaged, "triaged"),
 			hint: "Triaged and matched to an EBS signal definition (Annex I/II code) — the performance tables' Signal.",
-			icon: Workflow,
-			ink: AMBER_INK,
 		},
 		{
 			title: "Verified",
@@ -261,8 +242,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 					? ` ${verifiedOutside.toLocaleString()} more were verified without being triaged and coded; with them, ${(verified + verifiedOutside).toLocaleString()} were verified in all.`
 					: ""
 			}`,
-			icon: ShieldCheck,
-			ink: EMERALD_INK,
 		},
 		{
 			title: "Verified within 24h",
@@ -271,24 +250,18 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 				? `${verify.rate ?? 0}% of ${verify.rateBase.toLocaleString()} signals`
 				: "no signals in scope",
 			hint: verify ? hintFor(verify) : undefined,
-			icon: Clock,
-			ink: EMERALD_INK,
 		},
 		{
 			title: "Events",
 			value: events.toLocaleString(),
 			sub: `${shareText(events, verified, "verified")}${outside(eventsOutside)}`,
 			hint: "Verified signals whose outcome is Confirmed — the events that require a risk assessment (signal-to-event conversion, KPI 5).",
-			icon: Split,
-			ink: INDIGO_INK,
 		},
 		{
 			title: "Risk-assessed",
 			value: riskAssessed.toLocaleString(),
 			sub: `${shareText(riskAssessed, events, "events")}${events > 0 ? " · target\u00a090%" : ""}`,
 			hint: "Confirmed events carrying a risk level — the performance tables' Risk assessed. KPI 6: more than 90% of events assessed.",
-			icon: Gauge,
-			ink: VIOLET_INK,
 		},
 		{
 			title: "Alerts",
@@ -299,8 +272,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 					? ` With the ${alertsOutside.toLocaleString()} outside the steps, the Alerts page lists ${(alerts + alertsOutside).toLocaleString()}.`
 					: ""
 			} Click to open them.`,
-			icon: Siren,
-			ink: ROSE_INK,
 			onClick: () => router.push(withDashboardScope("/dashboard/alerts", scope)),
 		},
 	];
@@ -308,7 +279,7 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 
 	return (
 		<div className="space-y-1.5">
-			<div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+			<div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
 				{cards.map((c) => (
 					<StatCard
 						key={c.title}
@@ -316,8 +287,6 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 						value={c.value}
 						subText={c.sub}
 						hint={c.hint}
-						icon={c.icon}
-						ink={c.ink}
 						onClick={"onClick" in c ? c.onClick : undefined}
 						isLoading={isLoading}
 					/>
@@ -325,15 +294,12 @@ export const HeadlineStats = memo<BoardProps>(({ summary, isLoading, scope }) =>
 			</div>
 			{!isLoading && anyOutside && (
 				<p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
-					Each figure follows the steps, as on Regional/District performance: it counts only
-					signals that came through every step before it. Outside the steps —
-					verified without being triaged and coded, mostly logged before triage was required:{" "}
+					Outside the triage sequence:{" "}
 					<span className="font-medium text-foreground">
 						{verifiedOutside.toLocaleString()} verified · {eventsOutside.toLocaleString()} events ·{" "}
 						{alertsOutside.toLocaleString()} alerts
 					</span>
-					. &ldquo;Where every signal is now&rdquo; below still places all{" "}
-					{reported.toLocaleString()}.
+					. Included in Signal status.
 				</p>
 			)}
 		</div>
@@ -347,30 +313,44 @@ HeadlineStats.displayName = "HeadlineStats";
 
 const FLOW_GROUP_TITLE: Record<SignalFlowItem["group"], string> = {
 	queue: "Working queues",
-	issue: "Needs a look",
+	issue: "Needs review",
 	exit: "Closed",
-	done: "Finished",
+	done: "Alerts issued",
 };
 
-function FlowRow({ item }: { item: SignalFlowItem }) {
+const FLOW_GROUP_COLOR: Record<SignalFlowItem["group"], string> = {
+	queue: "bg-warning",
+	issue: "bg-destructive",
+	exit: "bg-muted-foreground",
+	done: "bg-success",
+};
+
+function FlowRow({ item, total }: { item: SignalFlowItem; total: number }) {
 	const body = (
 		<>
-			<span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
-			<span className={cn("min-w-0 flex-1 truncate", item.group === "queue" ? "font-medium text-gray-900" : "text-gray-700")}>
-				{item.label}
-			</span>
-			<span className="shrink-0 tabular-nums font-semibold text-gray-900">{item.count.toLocaleString()}</span>
-			<span className="w-10 shrink-0 text-right tabular-nums text-[11px] text-muted-foreground">{item.share}%</span>
-			{item.href ? (
-				<ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground group-hover:text-uganda-red" />
-			) : (
-				<span className="w-3 shrink-0" />
-			)}
+			<div className="flex items-center gap-2">
+				<span className="min-w-0 flex-1 font-medium text-foreground">{item.label}</span>
+				<span className="shrink-0 font-semibold tabular-nums text-foreground">{item.count.toLocaleString()}</span>
+				<span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{item.share}%</span>
+				<span className="inline-flex h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden>
+					{item.href && <ArrowRight className="h-3.5 w-3.5" />}
+				</span>
+			</div>
+			<div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+				<div
+					className={cn("h-full rounded-full", FLOW_GROUP_COLOR[item.group])}
+					style={{ width: `${total > 0 ? (item.count / total) * 100 : 0}%` }}
+				/>
+			</div>
 		</>
 	);
-	const cls = "group flex items-center gap-2 rounded px-1.5 py-1 text-xs";
+	const cls = "block rounded-md px-2 py-2.5 text-xs";
 	return item.href ? (
-		<Link href={item.href} title={`${item.hint} Open the list.`} className={cn(cls, "hover:bg-muted/60")}>
+		<Link
+			href={item.href}
+			title={`${item.hint} Open the list.`}
+			className={cn(cls, "transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2")}
+		>
 			{body}
 		</Link>
 	) : (
@@ -380,12 +360,27 @@ function FlowRow({ item }: { item: SignalFlowItem }) {
 	);
 }
 
+function FlowGroup({
+	group,
+	items,
+	total,
+}: {
+	group: SignalFlowItem["group"];
+	items: SignalFlowItem[];
+	total: number;
+}) {
+	return (
+		<div className="min-w-0">
+			<h3 className="mb-1 px-2 text-xs font-semibold text-muted-foreground">{FLOW_GROUP_TITLE[group]}</h3>
+			{items.map((item) => <FlowRow key={item.key} item={item} total={total} />)}
+		</div>
+	);
+}
+
 /**
- * Where every signal in scope is now. One horizontal bar, one segment per
- * state, summing to the signals reported — then the states grouped as
- * working queues, closed exits and finished alerts, each queue linking to the
- * register list that holds it. This replaces the old cascade, which drew
- * Verified above Triaged because each bar was counted a different way.
+ * Mutually exclusive current states, grouped by working queues and outcomes.
+ * Every row uses the same total for its bar and percentage. Queue links carry
+ * the dashboard scope through to the register.
  */
 export const SignalFlowCard = memo<BoardProps>(({ summary, isLoading, scope }) => {
 	const flow = useMemo(
@@ -397,8 +392,9 @@ export const SignalFlowCard = memo<BoardProps>(({ summary, isLoading, scope }) =
 	);
 	const total = flow.reduce((s, f) => s + f.count, 0);
 	const open = openWorkTotal(flow);
-	const groups = (["queue", "issue", "exit", "done"] as const)
-		.map((g) => ({ group: g, items: flow.filter((f) => f.group === g && (f.count > 0 || g === "queue")) }))
+	const queues = flow.filter((f) => f.group === "queue");
+	const outcomes = (["issue", "exit", "done"] as const)
+		.map((g) => ({ group: g, items: flow.filter((f) => f.group === g && f.count > 0) }))
 		.filter((g) => g.items.length > 0);
 
 	// An API older than the flow sends no `signalFlow`: say nothing rather
@@ -406,61 +402,36 @@ export const SignalFlowCard = memo<BoardProps>(({ summary, isLoading, scope }) =
 	if (!isLoading && summary && summary.signalFlow === undefined) return null;
 
 	return (
-		<Card className="lg:col-span-2">
+		<Card className="min-w-0">
 			<CardHeader>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<Workflow className="h-4 w-4 text-uganda-red" />
-						<CardTitle className="text-base">Where every signal is now</CardTitle>
+						<Workflow className="h-4 w-4 text-muted-foreground" aria-hidden />
+						<CardTitle className="text-base">Signal status</CardTitle>
 					</div>
-					{total > 0 && (
-						<span className="text-xs text-gray-600">
-							<span className="font-semibold text-gray-900">{open.toLocaleString()}</span> of{" "}
-							{total.toLocaleString()} in a working queue
+					{!isLoading && total > 0 && (
+						<span className="rounded-full bg-warning/10 px-3 py-1 text-xs text-warning">
+							<span className="font-semibold tabular-nums">{open.toLocaleString()}</span> awaiting action
+							<span className="ml-1.5 tabular-nums">({percent(open, total)}%)</span>
 						</span>
 					)}
 				</div>
-				<CardDescription>
-					Each signal sits in exactly one state, furthest step first, so the states add up to the
-					signals reported. Click a queue to open its list.
-				</CardDescription>
+				{!isLoading && total > 0 && <CardDescription>{total.toLocaleString()} signals</CardDescription>}
 			</CardHeader>
 			<CardContent>
 				{isLoading ? (
-					<Skeleton className="h-[150px] w-full" />
+					<Skeleton className="h-60 w-full" />
 				) : total === 0 ? (
 					<ChartEmpty message="No signals in scope." height={120} />
 				) : (
-					<>
-						<div className="flex h-5 w-full overflow-hidden rounded-md bg-muted" role="img" aria-label="Signals by current state">
-							{flow
-								.filter((f) => f.count > 0)
-								.map((f) => (
-									<div
-										key={f.key}
-										title={`${f.label}: ${f.count.toLocaleString()} (${f.share}%)`}
-										className="h-full border-r border-white last:border-r-0"
-										style={{
-											width: `${(f.count / total) * 100}%`,
-											minWidth: 3,
-											backgroundColor: f.color,
-										}}
-									/>
-								))}
-						</div>
-						<div className="mt-3 grid gap-x-6 gap-y-2 md:grid-cols-3">
-							{groups.map((g) => (
-								<div key={g.group} className="min-w-0">
-									<p className="mb-0.5 px-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-										{FLOW_GROUP_TITLE[g.group]}
-									</p>
-									{g.items.map((item) => (
-										<FlowRow key={item.key} item={item} />
-									))}
-								</div>
-							))}
-						</div>
-					</>
+					<div className="grid gap-5 md:grid-cols-2 md:gap-8">
+						<FlowGroup group="queue" items={queues} total={total} />
+						{outcomes.length > 0 && (
+							<div className="space-y-4 border-t border-border pt-4 md:border-t-0 md:pt-0">
+								{outcomes.map((g) => <FlowGroup key={g.group} {...g} total={total} />)}
+							</div>
+						)}
+					</div>
 				)}
 			</CardContent>
 		</Card>
@@ -528,30 +499,29 @@ export const WeeklySignalsCard = memo<BoardProps>(({ summary, isLoading }) => {
 	);
 
 	return (
-		// One column, sized like the indicator trend cards beside it.
-		<Card>
-			<CardHeader className="pb-1">
-				<div className="flex items-start justify-between gap-2">
+		<Card className="min-w-0">
+			<CardHeader className="space-y-2 pb-3">
+				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div className="flex min-w-0 items-center gap-1.5">
 						<CalendarRange className="h-4 w-4 shrink-0 text-uganda-red" />
-						<CardTitle className="truncate text-sm">Signals by epi week</CardTitle>
+						<CardTitle className="text-sm">Signals by epi week</CardTitle>
 					</div>
 					<span className="shrink-0 text-[11px] text-muted-foreground">{span}</span>
 				</div>
-				<CardDescription className="truncate text-[11px]">
-					{capped
-						? `Latest 52 epi weeks only: ${inBars.toLocaleString()} of the ${reported.toLocaleString()} signals in scope. Pick a shorter range to see every week.`
-						: "How far each week's signals got: verified, confirmed and alerts drawn inside the reported bar."}
-				</CardDescription>
+				{capped && (
+					<CardDescription className="text-xs">
+						Latest 52 epi weeks · {inBars.toLocaleString()} of {reported.toLocaleString()} signals
+					</CardDescription>
+				)}
 			</CardHeader>
 			<CardContent className="pt-0">
 				{isLoading ? (
-					<Skeleton className="w-full" style={{ height: TREND_HEIGHT }} />
+					<Skeleton className="h-[280px] w-full" />
 				) : data.length === 0 ? (
-					<ChartEmpty message="No dated signals in scope." height={TREND_HEIGHT} />
+					<ChartEmpty message="No dated signals in scope." height={280} />
 				) : (
-					<ChartContainer config={config} className="w-full" style={{ height: TREND_HEIGHT }}>
-						<BarChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="12%">
+					<ChartContainer config={config} className="h-[280px] min-w-0 w-full aspect-auto">
+						<BarChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="12%">
 							<CartesianGrid strokeDasharray="3 3" vertical={false} />
 							{WEEKLY_SERIES.map((s, idx) => (
 								<XAxis
@@ -586,7 +556,7 @@ export const WeeklySignalsCard = memo<BoardProps>(({ summary, isLoading }) => {
 					</ChartContainer>
 				)}
 				{data.length > 0 && (
-					<div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-600">
+					<div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
 						{WEEKLY_SERIES.map((s) => (
 							<span key={s.key} className="inline-flex items-center gap-1.5">
 								<span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
@@ -643,7 +613,7 @@ function TrendTooltip({
 	);
 }
 
-const TREND_HEIGHT = 180;
+const TREND_HEIGHT = 220;
 
 /**
  * One indicator. A rate row plots its weekly RATE against a 0–100% axis with
@@ -658,15 +628,16 @@ const IndicatorTrendCard = memo<{ row: EbsIndicatorRow; points: IndicatorTrendPo
 		const isRate = row.rateBase !== null;
 		const config: ChartConfig = { value: { label: row.label, color } };
 		const data = points.map((p) => ({ ...p, plotted: isRate ? p.rate : p.value }));
-		const hasData = data.some((p) => (p.plotted ?? 0) > 0);
+		// A measured 0% is a real rate and must remain visible on the chart.
+		const hasData = data.some((p) => isRate ? p.rate !== null : p.value > 0);
 
 		return (
-			<Card title={hintFor(row)}>
-				<CardHeader className="pb-1">
+			<Card title={hintFor(row)} className="flex h-full min-w-0 flex-col">
+				<CardHeader className="space-y-2 pb-3">
 					<div className="flex items-start justify-between gap-2">
 						<div className="flex min-w-0 items-center gap-1.5">
 							<Icon className={cn("h-4 w-4 shrink-0", STAGE_TEXT[row.stage])} />
-							<CardTitle className="truncate text-sm">{row.label}</CardTitle>
+							<CardTitle className="text-sm">{row.label}</CardTitle>
 						</div>
 						<div className="shrink-0 text-right">
 							{isLoading ? (
@@ -688,12 +659,12 @@ const IndicatorTrendCard = memo<{ row: EbsIndicatorRow; points: IndicatorTrendPo
 							)}
 						</div>
 					</div>
-					<CardDescription className="truncate text-[11px]">
+					<CardDescription className="text-xs">
 						{row.caption}
 						{row.gap && ` · ${row.gap.count.toLocaleString()} ${row.gap.label}`}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="pt-0">
+				<CardContent className="mt-auto pt-0">
 					{isLoading ? (
 						<Skeleton className="w-full" style={{ height: TREND_HEIGHT }} />
 					) : data.length === 0 || !hasData ? (
@@ -702,8 +673,8 @@ const IndicatorTrendCard = memo<{ row: EbsIndicatorRow; points: IndicatorTrendPo
 							height={TREND_HEIGHT}
 						/>
 					) : (
-						<ChartContainer config={config} className="w-full" style={{ height: TREND_HEIGHT }}>
-							<BarChart data={data} margin={{ left: isRate ? -2 : -8, right: 4, top: 10, bottom: 0 }}>
+						<ChartContainer config={config} className="min-w-0 w-full aspect-auto" style={{ height: TREND_HEIGHT }}>
+							<BarChart accessibilityLayer data={data} margin={{ left: isRate ? -2 : -8, right: 4, top: 20, bottom: 0 }}>
 								<CartesianGrid strokeDasharray="3 3" vertical={false} />
 								<XAxis
 									dataKey="label"
@@ -760,8 +731,12 @@ const IndicatorTrendCard = memo<{ row: EbsIndicatorRow; points: IndicatorTrendPo
 );
 IndicatorTrendCard.displayName = "IndicatorTrendCard";
 
-/** The two indicators the page leads with, ahead of every other graph. */
-const LEAD_INDICATOR_IDS: readonly string[] = ["signals-triaged", "signals-verified"];
+/** Related measures stay together when the dashboard lays out its sections. */
+const INDICATOR_GROUP_IDS: Record<"lead" | "outcomes" | "response", readonly string[]> = {
+	lead: ["signals-triaged", "signals-verified"],
+	outcomes: ["signal-to-event", "events-risk-assessed", "alerts"],
+	response: ["events-responded", "events-evacuated", "sdb"],
+};
 
 /**
  * Indicators whose trend chart is switched off on the dashboard. The rows stay
@@ -775,26 +750,22 @@ const HIDDEN_INDICATOR_IDS: readonly string[] = [
 ];
 
 /**
- * The twelve indicators as trend cards, in table order. Renders the cards
- * only (no grid of its own) so the page can lay them out in the same
- * two-column grid as the other charts.
- *
- * `select` splits the set so the page can put the lead indicators first and
- * the remaining ten back in their usual place: "lead" renders the timeliness
- * pair, "rest" everything else, "all" (the default) the full table.
+ * Visible indicators as cards, without a grid, so the page controls layout.
+ * Named groups support the dashboard sections; all/rest retain their existing
+ * table order for callers that want the full set or everything after timeliness.
  */
-export const IndicatorTrendCards = memo<BoardProps & { select?: "all" | "lead" | "rest" }>(
+export const IndicatorTrendCards = memo<BoardProps & { select?: "all" | "rest" | keyof typeof INDICATOR_GROUP_IDS }>(
 	({ summary, isLoading, select = "all" }) => {
 		const rows = useMemo(() => {
 			const all = buildEbsIndicatorRows(summary).filter(
 				(r) => !HIDDEN_INDICATOR_IDS.includes(r.id)
 			);
-			if (select === "lead") {
-				return LEAD_INDICATOR_IDS.map((id) => all.find((r) => r.id === id)).filter(
+			if (select === "rest") return all.filter((r) => !INDICATOR_GROUP_IDS.lead.includes(r.id));
+			if (select !== "all") {
+				return INDICATOR_GROUP_IDS[select].map((id) => all.find((r) => r.id === id)).filter(
 					(r): r is (typeof all)[number] => r !== undefined
 				);
 			}
-			if (select === "rest") return all.filter((r) => !LEAD_INDICATOR_IDS.includes(r.id));
 			return all;
 		}, [summary, select]);
 		const trends = useMemo(
@@ -901,18 +872,12 @@ export const ReportingUnitsCard = memo<BoardProps>(({ summary, isLoading }) => {
 	const districts = summary?.topDistricts ?? [];
 
 	return (
-		// Last card on the board: spans both columns so it fills the row.
-		<Card className="lg:col-span-2">
+		<Card className="min-w-0">
 			<CardHeader>
 				<div className="flex items-center gap-2">
 					<Layers className="h-4 w-4 text-uganda-red" />
 					<CardTitle className="text-base">Signals by reporting unit</CardTitle>
 				</div>
-				<CardDescription>
-					Where the {total.toLocaleString()} signals in scope were detected — by level, region and
-					district. Signals whose record names no place or level are counted beneath each list, not
-					ranked among them.
-				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{isLoading ? (

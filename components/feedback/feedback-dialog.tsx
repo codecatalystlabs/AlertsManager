@@ -1,7 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
-import hotToast from "react-hot-toast";
+import { useId } from "react";
+import {
+	useFeedbackForm,
+	type FeedbackFormOptions,
+} from "@/hooks/workflows/use-feedback-form";
+import { usePoeRecord } from "@/hooks/use-poesgo";
 
 import {
 	Dialog,
@@ -21,12 +25,8 @@ import {
 } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { altCode } from "@/lib/alt-code";
-import { AuthService } from "@/lib/auth";
-import { getClientApiBaseUrl } from "@/lib/api-config";
 import { FEEDBACK_CHANNELS, type FeedbackChannel } from "@/lib/alert-feedback";
 import { Loader2, MessageCircleReply, PhoneOff } from "lucide-react";
-
-const API_BASE_URL = getClientApiBaseUrl();
 
 /**
  * Close the loop with the reporter — EBS step 7.
@@ -44,50 +44,19 @@ export function FeedbackDialog({
 	reporterName,
 	reporterPhone,
 	onRecorded,
-}: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	alertId: number | null;
+}: FeedbackFormOptions & {
 	reporterName?: string | null;
 	reporterPhone?: string | null;
-	onRecorded?: () => void;
 }) {
-	const [channel, setChannel] = useState<FeedbackChannel | null>(null);
-	const [note, setNote] = useState("");
-	const [saving, setSaving] = useState(false);
+	const { channel, setChannel, note, setNote, saving, submit } = useFeedbackForm({
+		open,
+		onOpenChange,
+		alertId,
+		onRecorded,
+	});
 
-	useEffect(() => {
-		if (!open) return;
-		setChannel(null);
-		setNote("");
-	}, [open]);
-
-	const submit = useCallback(async () => {
-		if (!alertId || !channel) return;
-		setSaving(true);
-		try {
-			const response = await AuthService.makeAuthenticatedRequest(
-				`${API_BASE_URL}/alerts/${alertId}/feedback`,
-				{
-					method: "POST",
-					body: JSON.stringify({ channel, note: note.trim() || undefined }),
-				}
-			);
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({}));
-				throw new Error(data.error || "Failed to record feedback");
-			}
-			hotToast.success(`${altCode(alertId)} — reporter told via ${channel}`);
-			onRecorded?.();
-			onOpenChange(false);
-		} catch (e) {
-			hotToast.error(
-				e instanceof Error ? e.message : "Failed to record feedback"
-			);
-		} finally {
-			setSaving(false);
-		}
-	}, [alertId, channel, note, onRecorded, onOpenChange]);
+	// A point-of-entry signal is the one case where recording also sends.
+	const poe = usePoeRecord(open ? alertId : null);
 
 	const channelLegendId = `fb${useId().replace(/:/g, "")}-channel`;
 	const name = (reporterName ?? "").trim();
@@ -102,8 +71,11 @@ export function FeedbackDialog({
 						Record feedback — {altCode(alertId)}
 					</DialogTitle>
 					<DialogDescription>
-						Confirm the reporter was told the outcome. This records that
-						feedback was given — it does not send the message.
+						{poe.record
+							? "Records your feedback and sends it to the point of entry in poesGo."
+							: poe.loaded
+								? "Records feedback already given. No message is sent."
+								: "Records feedback already given."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -146,7 +118,6 @@ export function FeedbackDialog({
 							htmlFor="feedback-note"
 							label="What were they told?"
 							optional
-							hint="Kept on the signal's traceability timeline."
 						>
 							<Textarea
 								value={note}

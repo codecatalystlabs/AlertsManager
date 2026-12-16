@@ -1,18 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useId } from "react";
+import { useSsoManagement, useSsoLink } from "@/hooks/access/use-sso-management";
 import {
 	CheckCircle2,
-	Download,
+	FileOutput,
 	Link2,
 	Loader2,
-	MailWarning,
 	RefreshCw,
 	Search,
 	TriangleAlert,
-	UserCheck,
 	UserRoundX,
-	Users,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,23 +27,14 @@ import {
 import { FormFooter } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatCard, accentInk } from "@/components/ui/stat-card";
-import { useToast } from "@/hooks/use-toast";
-import { accountRegions, can, PERM } from "@/lib/access";
-import { fetchUsers, type ManagedUser } from "@/lib/access-api";
+import { StatCard } from "@/components/ui/stat-card";
+import { accountRegions } from "@/lib/access";
+import type { ManagedUser } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
 import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
 import {
 	EMAIL_PROBLEM,
 	PENDING_REASON,
-	dismissPending,
-	downloadSsoExport,
-	fetchEmailIssues,
-	fetchPendingLinks,
-	fetchSsoStatus,
-	linkPending,
-	syncSsoNow,
-	type EmailIssue,
 	type PendingLink,
 	type SsoStatus,
 	type SyncRun,
@@ -54,10 +43,6 @@ import { cn } from "@/lib/utils";
 import type { UsersFilter } from "@/components/access/users-panel";
 
 const COUNT = new Intl.NumberFormat("en-UG");
-
-function errorText(err: unknown, fallback: string): string {
-	return err instanceof Error && err.message ? err.message : fallback;
-}
 
 function fullName(first?: string, last?: string): string {
 	return [first, last].filter(Boolean).join(" ").trim();
@@ -88,87 +73,10 @@ interface SsoPanelProps {
  * their own. Everything here is also enforced by the server.
  */
 export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
-	const { toast } = useToast();
-	const canManage = can(actor, PERM.usersManage);
-	const showGlobalSync = actor?.isSuperAdmin === true || actor?.scope === "national";
-	const [status, setStatus] = useState<SsoStatus | null>(null);
-	const [pending, setPending] = useState<PendingLink[] | null>(null);
-	const [issues, setIssues] = useState<EmailIssue[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [version, setVersion] = useState(0);
-	const [exporting, setExporting] = useState(false);
-	const [requested, setRequested] = useState(false);
-	const [linking, setLinking] = useState<PendingLink | null>(null);
-	const [dismissing, setDismissing] = useState<number | null>(null);
-	const [showAllIssues, setShowAllIssues] = useState(false);
-
-	const reload = useCallback(() => setVersion((v) => v + 1), []);
-
-	useEffect(() => {
-		let live = true;
-		Promise.all([fetchSsoStatus(), fetchPendingLinks(), fetchEmailIssues()])
-			.then(([s, p, i]) => {
-				if (!live) return;
-				setStatus(s);
-				setPending(p);
-				setIssues(i);
-				setError(null);
-			})
-			.catch((err) => live && setError(errorText(err, "Could not load the MoH sign-in status.")));
-		return () => {
-			live = false;
-		};
-	}, [version]);
-
-	// While a sync pass runs (or was just asked for), check back until it ends.
-	const busy = Boolean(status?.syncRunning) || requested;
-	useEffect(() => {
-		if (!busy) return;
-		const t = setInterval(() => {
-			fetchSsoStatus()
-				.then((s) => {
-					setStatus(s);
-					if (!s.syncRunning && s.lastFullSync?.finishedAt) setRequested(false);
-				})
-				.catch(() => setRequested(false));
-		}, 2500);
-		return () => clearInterval(t);
-	}, [busy]);
-
-	const syncNow = async () => {
-		setRequested(true);
-		try {
-			await syncSsoNow();
-			toast({ title: "Sync started", description: "Roles and assignments are being pushed to Keycloak." });
-		} catch (err) {
-			setRequested(false);
-			toast({ title: "Could not start the sync", description: errorText(err, ""), variant: "destructive" });
-		}
-	};
-
-	const exportCsv = async () => {
-		setExporting(true);
-		try {
-			await downloadSsoExport();
-		} catch (err) {
-			toast({ title: "Export failed", description: errorText(err, ""), variant: "destructive" });
-		} finally {
-			setExporting(false);
-		}
-	};
-
-	const dismiss = async (p: PendingLink) => {
-		setDismissing(p.id);
-		try {
-			await dismissPending(p.id);
-			setPending((list) => list?.filter((x) => x.id !== p.id) ?? null);
-			toast({ title: "Dismissed", description: "If they sign in again, they come back to this list." });
-		} catch (err) {
-			toast({ title: "Could not dismiss", description: errorText(err, ""), variant: "destructive" });
-		} finally {
-			setDismissing(null);
-		}
-	};
+	const {
+		canManage, showGlobalSync, status, pending, issues, error, exporting, linking, setLinking, dismissing,
+		showAllIssues, setShowAllIssues, reload, busy, syncNow, exportCsv, dismiss, handleLinked,
+	} = useSsoManagement(actor);
 
 	const scrollTo = (id: string) =>
 		document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -203,8 +111,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 				<StatCard
 					title="Linked"
 					value={counts ? COUNT.format(counts.linked) : "—"}
-					icon={UserCheck}
-					ink={accentInk("success")}
 					isLoading={!counts}
 					onClick={() => onShowUsers({ sso: "linked" })}
 					hint="Accounts opened by a MoH sign-in. Click to list them."
@@ -213,8 +119,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 					title="Not linked"
 					value={counts ? COUNT.format(counts.notLinked) : "—"}
 					subText="Active, with a role"
-					icon={Users}
-					ink={accentInk("muted")}
 					isLoading={!counts}
 					onClick={() => onShowUsers({ sso: "unlinked", status: "active" })}
 					hint="Active accounts with a role that no MoH account opens yet."
@@ -222,9 +126,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 				<StatCard
 					title="Waiting to link"
 					value={pending ? COUNT.format(pending.length) : "—"}
-					subText="Signed in, no match"
-					icon={Link2}
-					ink={accentInk(pending?.length ? "warning" : "muted")}
 					isLoading={!pending}
 					onClick={() => scrollTo("sso-pending")}
 					hint="MoH accounts that signed in but match no account here."
@@ -232,8 +133,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 				<StatCard
 					title="Sync failed"
 					value={counts ? COUNT.format(counts.syncFailed) : "—"}
-					icon={TriangleAlert}
-					ink={accentInk(counts?.syncFailed ? "destructive" : "muted")}
 					isLoading={!counts}
 					onClick={() => onShowUsers({ sso: "failed" })}
 					hint="Linked accounts whose roles could not be pushed to Keycloak."
@@ -241,9 +140,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 				<StatCard
 					title="Email problems"
 					value={issues ? COUNT.format(issues.length) : "—"}
-					subText="Won't link on their own"
-					icon={MailWarning}
-					ink={accentInk(issues?.length ? "warning" : "muted")}
 					isLoading={!issues}
 					onClick={() => scrollTo("sso-emails")}
 					hint="Active accounts whose email is missing, invalid, shared or cut off."
@@ -253,7 +149,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 			<Section
 				id="sso-pending"
 				title="Waiting to be linked"
-				description="These MoH accounts signed in, but no single active account here has their verified email. Link each to the right person's account, or dismiss it. Entries nobody acts on go after 30 days."
 			>
 				{!pending ? (
 					<ListSkeleton />
@@ -321,7 +216,6 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 			<Section
 				id="sso-emails"
 				title="Email problems"
-				description="A MoH sign-in links on its own only when exactly one active account has its verified email. Fix these before switching sign-in to MoH accounts, or link these people by hand."
 			>
 				{!issues ? (
 					<ListSkeleton />
@@ -383,15 +277,7 @@ export function SsoPanel({ actor, onShowUsers }: SsoPanelProps) {
 				<LinkDialog
 					pending={linking}
 					onClose={() => setLinking(null)}
-					onLinked={(u) => {
-						setPending((list) => list?.filter((x) => x.id !== linking.id) ?? null);
-						toast({
-							title: `Linked to ${u.username}`,
-							description: "Their MoH sign-in now opens this account.",
-						});
-						setLinking(null);
-						reload();
-					}}
+					onLinked={handleLinked}
 				/>
 			)}
 		</div>
@@ -437,11 +323,11 @@ function StatusCard({
 							<dd className="text-xs text-muted-foreground">
 								{status.provider === "keycloak"
 									? status.localFallback
-										? "Emergency password sign-in is on for administrators."
-										: "Emergency password sign-in is off."
+										? "Administrator password fallback: on."
+										: "Password fallback: off."
 									: status.configured
-										? "MoH sign-in is set up but not switched on (AUTH_PROVIDER)."
-										: "MoH sign-in is not set up on the server."}
+										? "MoH sign-in configured, but off."
+										: "MoH sign-in not configured."}
 							</dd>
 						</div>
 						<div className="min-w-0">
@@ -462,10 +348,7 @@ function StatusCard({
 						{showGlobalSync && <div className="min-w-0" aria-live="polite">
 							<dt className="text-xs text-muted-foreground">Role sync</dt>
 							{!status.syncEnabled ? (
-								<>
-									<dd className="font-medium">Off</dd>
-									<dd className="text-xs text-muted-foreground">Roles stay in this system only (KEYCLOAK_SYNC_ENABLED).</dd>
-								</>
+								<dd className="font-medium">Off</dd>
 							) : busy ? (
 								<dd className="flex items-center gap-1.5 font-medium">
 									<Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin text-primary motion-reduce:animate-none" />
@@ -474,7 +357,7 @@ function StatusCard({
 							) : !last ? (
 								<>
 									<dd className="font-medium">On</dd>
-									<dd className="text-xs text-muted-foreground">First pass runs shortly after the server starts.</dd>
+									<dd className="text-xs text-muted-foreground">Awaiting first sync.</dd>
 								</>
 							) : last.ok ? (
 								<>
@@ -510,14 +393,14 @@ function StatusCard({
 							</Button>
 						)}
 						<Button
-							variant="outline"
+							variant="export"
 							size="sm"
-							className="h-8 gap-1.5"
 							onClick={onExport}
 							disabled={exporting}
+							aria-busy={exporting || undefined}
 							title="CSV of active accounts with a role and no MoH link, for the MoH platform team to create MoH accounts from."
 						>
-							{exporting ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Download aria-hidden className="h-3.5 w-3.5" />}
+							{exporting ? <Loader2 aria-hidden className="animate-spin" /> : <FileOutput aria-hidden />}
 							Export for MoH SSO
 						</Button>
 					</div>
@@ -532,21 +415,16 @@ function StatusCard({
 function Section({
 	id,
 	title,
-	description,
 	children,
 }: {
 	id: string;
 	title: string;
-	description: string;
 	children: React.ReactNode;
 }) {
 	return (
 		<Card id={id} className="scroll-mt-20">
 			<CardContent className="space-y-2 p-3">
-				<div className="space-y-0.5">
-					<h2 className="text-sm font-semibold text-foreground">{title}</h2>
-					<p className="max-w-[75ch] text-pretty text-xs leading-relaxed text-muted-foreground">{description}</p>
-				</div>
+				<h2 className="text-sm font-semibold text-foreground">{title}</h2>
 				{children}
 			</CardContent>
 		</Card>
@@ -585,45 +463,8 @@ function LinkDialog({
 	onLinked: (user: ManagedUser) => void;
 }) {
 	const uid = useId();
-	const initialSearch = pending.email || pending.username;
-	const [search, setSearch] = useState(initialSearch);
-	const [results, setResults] = useState<ManagedUser[] | null>(null);
-	const [selected, setSelected] = useState<number | null>(pending.suggestedUserIds[0] ?? null);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	useEffect(() => {
-		let live = true;
-		const t = setTimeout(() => {
-			fetchUsers({ search: search.trim(), status: "active", sso: "unlinked", limit: 8 })
-				.then((page) => live && setResults(page.users))
-				.catch((err) => live && setError(errorText(err, "Could not search accounts.")));
-		}, search === initialSearch ? 0 : 300);
-		return () => {
-			live = false;
-			clearTimeout(t);
-		};
-	}, [search, initialSearch]);
-
-	const chosen = useMemo(() => results?.find((u) => u.id === selected) ?? null, [results, selected]);
+	const { search, setSearch, results, selected, setSelected, saving, error, chosen, submit } = useSsoLink(pending, onLinked);
 	const mohName = fullName(pending.firstName, pending.lastName) || pending.username || pending.email;
-
-	const submit = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!selected) {
-			setError("Choose the account to link.");
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		try {
-			onLinked(await linkPending(pending.id, selected));
-		} catch (err) {
-			setError(errorText(err, "Could not link the accounts."));
-		} finally {
-			setSaving(false);
-		}
-	};
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
@@ -631,7 +472,7 @@ function LinkDialog({
 				<DialogHeader>
 					<DialogTitle>Link a MoH account</DialogTitle>
 					<DialogDescription className="text-pretty">
-						Choose whose account this MoH sign-in should open. They get that account&apos;s role and area.
+						Linking grants this account’s role and area.
 					</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={submit} className="contents" noValidate>

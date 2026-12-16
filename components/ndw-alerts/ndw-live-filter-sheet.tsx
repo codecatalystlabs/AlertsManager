@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,7 +48,7 @@ function defaultOperator(field: NdwFilterField): string {
 
 /**
  * Advanced query against the LIVE NDW API (not the synced copy), with NDW's
- * own operators. Opened from the quick-filter bar's More menu; applying it
+ * own operators. Opened from the quick-filter panel; applying it
  * switches the list into live mode.
  */
 export const NdwLiveFilterSheet = memo<NdwLiveFilterSheetProps>(
@@ -56,13 +56,21 @@ export const NdwLiveFilterSheet = memo<NdwLiveFilterSheetProps>(
 		const [draft, setDraft] = useState<Record<string, string>>({});
 		const [draftOps, setDraftOps] = useState<Record<string, string>>({});
 		const grouped = useMemo(() => groupNdwFields(fields), [fields]);
+		const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+		const idPrefix = useId();
 
 		// Start every opening from what is applied.
 		useEffect(() => {
 			if (!open) return;
 			setDraft({ ...filters });
 			setDraftOps({ ...operators });
-		}, [open, filters, operators]);
+			const activeGroups = Object.entries(grouped)
+				.filter(([, groupFields]) => groupFields.some(
+					(field) => Boolean(filters[field.key]) || operators[field.key]?.startsWith("is.")
+				))
+				.map(([group]) => group);
+			setExpandedGroups(activeGroups.length > 0 ? activeGroups : Object.keys(grouped).slice(0, 1));
+		}, [open, filters, operators, grouped]);
 
 		const applySheet = () => {
 			const built: Record<string, string> = {};
@@ -76,105 +84,117 @@ export const NdwLiveFilterSheet = memo<NdwLiveFilterSheetProps>(
 			onOpenChange(false);
 		};
 
-
 		return (
 			<Sheet open={open} onOpenChange={onOpenChange}>
-				<SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-					<SheetHeader>
+				<SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+					<SheetHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 text-left">
 						<SheetTitle>Query NDW live</SheetTitle>
 						<SheetDescription>
-							Searches the NDW source directly, not the synced copy. Uses
-							NDW operators (eq, ilike., gte., is.null, …); text fields
-							default to contains.
+							Local quick filters are paused in live mode.
 						</SheetDescription>
 					</SheetHeader>
-					<Accordion
-						type="multiple"
-						defaultValue={Object.keys(grouped)}
-						className="py-4"
-					>
-						{Object.entries(grouped).map(([group, groupFields]) => (
-							<AccordionItem key={group} value={group}>
-								<AccordionTrigger className="text-sm py-2">
-									{group}
-								</AccordionTrigger>
-								<AccordionContent>
-									<div className="grid gap-3 pt-1">
-										{groupFields.map((field) => (
-											<div key={field.key} className="space-y-1">
-												<Label className="text-xs text-muted-foreground">
-													{field.label}
-												</Label>
-												<div className="flex gap-1.5">
-													<Select
-														value={
-															draftOps[field.key] ?? defaultOperator(field)
-														}
-														onValueChange={(v) =>
-															setDraftOps((o) => ({
-																...o,
-																[field.key]: v,
-															}))
-														}
-													>
-														<SelectTrigger className="h-8 w-[110px] text-xs shrink-0">
-															<SelectValue />
-														</SelectTrigger>
-														<SelectContent>
-															{NDW_FILTER_OPERATORS.map((op) => (
-																<SelectItem key={op.value} value={op.value}>
-																	{op.label}
-																</SelectItem>
-															))}
-														</SelectContent>
-													</Select>
-													{field.type === "boolean" ? (
-														<Select
-															value={draft[field.key] ?? ""}
-															onValueChange={(v) =>
-																setDraft((d) => ({
-																	...d,
-																	[field.key]: v,
-																}))
-															}
-														>
-															<SelectTrigger className="h-8 flex-1 text-xs">
-																<SelectValue placeholder="Any" />
-															</SelectTrigger>
-															<SelectContent>
-																<SelectItem value="true">Yes</SelectItem>
-																<SelectItem value="false">No</SelectItem>
-															</SelectContent>
-														</Select>
-													) : (
-														<Input
-															className="h-8 text-xs flex-1"
-															type={
-																field.type === "number"
-																	? "number"
-																	: field.type === "date"
-																		? "date"
-																		: "text"
-															}
-															placeholder={field.placeholder}
-															value={draft[field.key] ?? ""}
-															onChange={(e) =>
-																setDraft((d) => ({
-																	...d,
-																	[field.key]: e.target.value,
-																}))
-															}
-														/>
-													)}
-												</div>
+					<div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+						<Accordion
+							type="multiple"
+							value={expandedGroups}
+							onValueChange={setExpandedGroups}
+						>
+							{Object.entries(grouped).map(([group, groupFields]) => {
+								const activeCount = groupFields.filter(
+									(field) => Boolean(draft[field.key]) || draftOps[field.key]?.startsWith("is.")
+								).length;
+								return (
+									<AccordionItem key={group} value={group}>
+										<AccordionTrigger className="text-sm py-2">
+											<span className="flex items-center gap-2">
+												{group}
+												{activeCount > 0 && (
+													<span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+														{activeCount}
+													</span>
+												)}
+											</span>
+										</AccordionTrigger>
+										<AccordionContent>
+											<div className="grid gap-3 pt-1">
+												{groupFields.map((field) => (
+													<div key={field.key} className="space-y-1">
+														<Label htmlFor={`${idPrefix}-${encodeURIComponent(field.key)}`} className="text-xs">
+															{field.label}
+														</Label>
+														<div className="flex gap-1.5">
+															<Select
+																value={
+																	draftOps[field.key] ?? defaultOperator(field)
+																}
+																onValueChange={(v) =>
+																	setDraftOps((o) => ({
+																		...o,
+																		[field.key]: v,
+																	}))
+																}
+															>
+																<SelectTrigger aria-label={`${field.label} condition`} className="h-9 w-[110px] shrink-0 text-xs">
+																	<SelectValue />
+																</SelectTrigger>
+																<SelectContent>
+																	{NDW_FILTER_OPERATORS.map((op) => (
+																		<SelectItem key={op.value} value={op.value}>
+																			{op.label}
+																		</SelectItem>
+																	))}
+																</SelectContent>
+															</Select>
+															{field.type === "boolean" ? (
+																<Select
+																	value={draft[field.key] ?? ""}
+																	onValueChange={(v) =>
+																		setDraft((d) => ({
+																			...d,
+																			[field.key]: v,
+																		}))
+																	}
+																>
+																	<SelectTrigger id={`${idPrefix}-${encodeURIComponent(field.key)}`} className="h-9 min-w-0 flex-1 text-sm">
+																		<SelectValue placeholder="Any" />
+																	</SelectTrigger>
+																	<SelectContent>
+																		<SelectItem value="true">Yes</SelectItem>
+																		<SelectItem value="false">No</SelectItem>
+																	</SelectContent>
+																</Select>
+															) : (
+																<Input
+																	id={`${idPrefix}-${encodeURIComponent(field.key)}`}
+																	className="h-9 min-w-0 flex-1 text-sm"
+																	type={
+																		field.type === "number"
+																			? "number"
+																			: field.type === "date"
+																				? "date"
+																				: "text"
+																	}
+																	placeholder={field.placeholder}
+																	value={draft[field.key] ?? ""}
+																	onChange={(e) =>
+																		setDraft((d) => ({
+																			...d,
+																			[field.key]: e.target.value,
+																		}))
+																	}
+																/>
+															)}
+														</div>
+													</div>
+												))}
 											</div>
-										))}
-									</div>
-								</AccordionContent>
-							</AccordionItem>
-						))}
-					</Accordion>
-					<SheetFooter className="gap-2 sm:gap-0">
+										</AccordionContent>
+									</AccordionItem>
+								);
+							})}
+						</Accordion>
+					</div>
+					<SheetFooter className="shrink-0 flex-row flex-wrap gap-2 border-t border-border bg-card p-4 sm:space-x-0">
 						<Button variant="outline" onClick={() => onOpenChange(false)}>
 							Cancel
 						</Button>

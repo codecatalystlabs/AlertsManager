@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useId, useRef, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { accessKnown, canOpen } from "@/lib/access";
+import { accessKnown, canOpen, isSuperAdminOnlyPage } from "@/lib/access";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +29,8 @@ import {
 	ShieldCheck,
 	Archive,
 	FlaskConical,
+	ChevronDown,
+	KeyRound,
 } from "lucide-react";
 import { MohLogo } from "@/components/moh-logo";
 
@@ -141,6 +143,12 @@ const navigationGroups: NavigationGroup[] = [
 			{ name: "Profile", href: "/dashboard/profile", icon: CircleUser },
 		],
 	},
+	// The built-in administrator only (lib/access.ts superAdminOnly): what lets
+	// partner systems write into the register.
+	{
+		label: "System configuration",
+		items: [{ name: "API keys", href: "/dashboard/system/api-keys", icon: KeyRound }],
+	},
 ];
 
 interface ModernSidebarProps {
@@ -221,7 +229,7 @@ export function ModernSidebar({
 				<div
 					ref={mobilePanelRef}
 					className={cn(
-						"fixed inset-y-0 left-0 flex w-[min(14rem,80vw)] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out",
+						"fixed inset-y-0 left-0 flex w-[min(14rem,80vw)] flex-col bg-card shadow-2xl transition-transform duration-300 ease-out",
 						mobileOpen ? "translate-x-0" : "-translate-x-full"
 					)}
 				>
@@ -256,6 +264,20 @@ export function ModernSidebar({
 	);
 }
 
+/** Paths that several entries share under different queries, like ?stage=. */
+const queryRoutedPaths = new Set(
+	navigationGroups.flatMap((group) =>
+		group.items.filter((item) => item.href.includes("?")).map((item) => item.href.split("?")[0]),
+	),
+);
+
+/** An entry without a query matches its page under any query, unless queues share that page. */
+function matchesOwnPage(href: string, currentUrl: string) {
+	if (href.includes("?")) return false;
+	const path = currentUrl.split("?")[0];
+	return path === href && !queryRoutedPaths.has(path);
+}
+
 function NavLink({
 	item,
 	currentUrl,
@@ -271,7 +293,9 @@ function NavLink({
 }) {
 	// Exact match including the query, so /signal-logs and
 	// /signal-logs?stage=triage are different destinations — which they are.
-	const isActive = currentUrl === item.href;
+	// A page no queue shares (POE Signals with ?source=poesgo, say) stays
+	// active whatever its own query says.
+	const isActive = currentUrl === item.href || matchesOwnPage(item.href, currentUrl);
 	const badge = getBadgeValue(item);
 
 	return (
@@ -281,24 +305,17 @@ function NavLink({
 			title={collapsed ? item.name : undefined}
 			aria-current={isActive ? "page" : undefined}
 			className={cn(
-				// 32px rows: a comfortable pointer and touch target (the old
-				// 25px rows sat right on the WCAG 2.5.8 floor) that still fits
-				// every group on a 900px-tall screen without scrolling.
-				"group relative flex items-center rounded-md text-[13px] leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-				collapsed ? "mx-auto h-9 w-9 justify-center" : "h-8 gap-2.5 px-2.5",
+				"relative flex items-center rounded-md text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+				collapsed ? "mx-auto h-9 w-9 justify-center" : "gap-2.5 px-2",
+				!collapsed && (onNavigate ? "h-9" : "h-8"),
 				isActive
-					? "bg-primary/10 font-semibold text-primary"
-					: "font-medium text-foreground/85 hover:bg-muted hover:text-foreground"
+					? "bg-primary/10 font-semibold text-primary hover:bg-primary/10 hover:text-primary before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+					: "text-muted-foreground hover:bg-muted hover:text-foreground"
 			)}
 		>
 			<item.icon
 				aria-hidden
-				className={cn(
-					"h-4 w-4 shrink-0 transition-colors",
-					isActive
-						? "text-primary"
-						: "text-muted-foreground group-hover:text-foreground"
-				)}
+				className="h-4 w-4 shrink-0"
 			/>
 			{!collapsed && (
 				<>
@@ -332,6 +349,81 @@ function NavLink({
 	);
 }
 
+function SidebarGroup({
+	group,
+	first,
+	currentUrl,
+	getBadgeValue,
+	collapsed,
+	onNavigate,
+}: {
+	group: NavigationGroup;
+	first: boolean;
+	currentUrl: string;
+	getBadgeValue: (item: NavigationItem) => string | null;
+	collapsed: boolean;
+	onNavigate?: () => void;
+}) {
+	const labelId = useId();
+	const listId = useId();
+	const [open, setOpen] = useState(true);
+	const labelled = group.label !== "Main";
+	const shown = collapsed || !labelled || open;
+	const holdsCurrent = group.items.some(
+		(item) => currentUrl === item.href || matchesOwnPage(item.href, currentUrl)
+	);
+
+	// Reopen the destination's group using Alerts' query-aware route rules.
+	useEffect(() => {
+		if (holdsCurrent) setOpen(true);
+	}, [currentUrl, holdsCurrent]);
+
+	return (
+		<div className={cn(
+			"flex flex-col gap-0.5",
+			(collapsed ? !first : labelled) && "border-t border-border pt-3"
+		)}>
+			{labelled && !collapsed && (
+				<button
+					type="button"
+					aria-expanded={open}
+					aria-controls={listId}
+					onClick={() => setOpen((value) => !value)}
+					className="flex h-7 w-full items-center rounded-md px-2 text-xs font-bold uppercase tracking-wider text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+				>
+					<span id={labelId} className="flex-1 text-left">{group.label}</span>
+					<ChevronDown
+						aria-hidden
+						className={cn(
+							"h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
+							!open && "-rotate-90"
+						)}
+					/>
+				</button>
+			)}
+			<ul
+				id={listId}
+				hidden={!shown}
+				aria-labelledby={labelled && !collapsed ? labelId : undefined}
+				aria-label={collapsed ? group.label : undefined}
+				className={cn("flex-col gap-0.5", shown ? "flex" : "hidden")}
+			>
+				{group.items.map((item) => (
+					<li key={item.href}>
+						<NavLink
+							item={item}
+							currentUrl={currentUrl}
+							getBadgeValue={getBadgeValue}
+							collapsed={collapsed}
+							onNavigate={onNavigate}
+						/>
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
+
 function SidebarContent({
 	currentUrl,
 	getBadgeValue,
@@ -360,14 +452,16 @@ function SidebarContent({
 						? []
 						: accessKnown(user)
 							? group.items.filter((item) => canOpen(user, item.href))
-							: group.items,
+							: // Until permissions arrive, show the rest of the rail but
+								// never the administrator-only pages.
+								group.items.filter((item) => !isSuperAdminOnlyPage(item.href)),
 				}))
 				.filter((group) => group.items.length > 0),
 		[user]
 	);
 
 	return (
-		<div className="flex h-full flex-col overflow-hidden border-r border-border bg-white">
+		<div className="flex h-full flex-col overflow-hidden border-r border-border bg-card font-sans">
 			{/* Brand header */}
 			<div
 				className={cn(
@@ -375,18 +469,18 @@ function SidebarContent({
 					// layout), so the brand block and the page title share a baseline
 					// instead of the sidebar overhanging it.
 					"flex h-12 shrink-0 items-center border-b border-border",
-					collapsed ? "justify-center px-1.5" : "gap-2 px-2.5",
+					collapsed ? "justify-center px-1.5" : "gap-2.5 px-3",
 					// The phone drawer pins its close button over this row.
 					onNavigate && "pr-12"
 				)}
 			>
-				<MohLogo size="sm" className="border-gray-200" />
+				<MohLogo size="sm" className="h-9 w-9" />
 				{!collapsed && (
 					<div className="min-w-0">
-						<p className="truncate text-sm font-bold leading-tight tracking-wide text-foreground">
+						<p className="truncate text-sm font-semibold leading-tight text-foreground">
 							HEALTH ALERT
 						</p>
-						<p className="truncate text-[11px] font-medium text-muted-foreground">
+						<p className="truncate text-xs text-muted-foreground">
 							Ministry of Health Uganda
 						</p>
 					</div>
@@ -394,35 +488,21 @@ function SidebarContent({
 			</div>
 
 			{/* Navigation */}
-			<ScrollArea className="flex-1">
+			<ScrollArea className="min-h-0 flex-1">
 				<nav
-					className={cn("space-y-4 py-3", collapsed ? "px-1.5" : "px-2")}
+					className={cn("flex flex-col gap-3 py-3", collapsed ? "px-1.5" : "px-2")}
 					aria-label="Sidebar navigation"
 				>
 					{visibleGroups.map((group, groupIndex) => (
-						<div key={group.label} className="space-y-0.5">
-							{collapsed
-								? groupIndex > 0 && (
-									<div className="mx-1.5 mb-2 border-t border-border" aria-hidden />
-								)
-								: (
-									// A plain label, not a heading: these name groups of links,
-									// and an h3 under the page's own h1 broke the outline.
-									<p className="px-2.5 pb-1 text-[11px] font-semibold leading-none text-muted-foreground">
-										{group.label}
-									</p>
-								)}
-							{group.items.map((item) => (
-								<NavLink
-									key={item.name}
-									item={item}
-									currentUrl={currentUrl}
-									getBadgeValue={getBadgeValue}
-									collapsed={collapsed}
-									onNavigate={onNavigate}
-								/>
-							))}
-						</div>
+						<SidebarGroup
+							key={group.label}
+							group={group}
+							first={groupIndex === 0}
+							currentUrl={currentUrl}
+							getBadgeValue={getBadgeValue}
+							collapsed={collapsed}
+							onNavigate={onNavigate}
+						/>
 					))}
 				</nav>
 			</ScrollArea>

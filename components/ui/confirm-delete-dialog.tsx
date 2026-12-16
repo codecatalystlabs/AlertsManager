@@ -11,21 +11,30 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Trash2, TriangleAlert } from "lucide-react";
+import { Loader2, Trash2, CircleAlert } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface ConfirmDeleteDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	title: React.ReactNode;
 	description: React.ReactNode;
+	/** The specific record or saved item the user is about to delete. */
+	itemName?: React.ReactNode;
+	itemDescription?: React.ReactNode;
+	/** Request failure shown in place so the user can retry or cancel. */
+	error?: string | null;
 	/** True while the delete request is in flight (drives the spinner + lock). */
 	isDeleting: boolean;
 	onConfirm: () => void;
 	confirmLabel?: string;
-	/** Label while deleting; defaults to `confirmLabel`. */
+	/** Label while deleting; defaults to "Deleting…". */
 	confirmingLabel?: string;
-	/** Show the destructive icon circle in the header. */
+	/** Show the delete icon in the header. */
 	withIcon?: boolean;
+	/** Restore focus to a stable control when the deleted trigger disappears. */
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -41,11 +50,15 @@ export const ConfirmDeleteDialog = memo<ConfirmDeleteDialogProps>(
 		onOpenChange,
 		title,
 		description,
+		itemName,
+		itemDescription,
+		error,
 		isDeleting,
 		onConfirm,
 		confirmLabel = "Delete",
-		confirmingLabel,
+		confirmingLabel = "Deleting…",
 		withIcon = true,
+		onCloseAutoFocus,
 	}) => (
 		<AlertDialog
 			open={open}
@@ -53,38 +66,67 @@ export const ConfirmDeleteDialog = memo<ConfirmDeleteDialogProps>(
 				if (!isDeleting) onOpenChange(next);
 			}}
 		>
-			<AlertDialogContent className="max-w-md">
-				<AlertDialogHeader>
-					<div className={withIcon ? "flex items-start gap-4" : undefined}>
+			<AlertDialogContent
+				// Confirmations need a compact width, overriding the form dialogs' 78vw floor.
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] min-w-0 max-w-md flex-col gap-0 overflow-hidden rounded-xl border-border bg-background p-0 shadow-2xl sm:rounded-xl"
+				aria-busy={isDeleting}
+				onCloseAutoFocus={onCloseAutoFocus}
+				onEscapeKeyDown={(event) => {
+					if (isDeleting) event.preventDefault();
+				}}
+			>
+				<div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
+					<AlertDialogHeader className="flex-row items-start gap-3 space-y-0 text-left">
 						{withIcon && (
-							<span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive/10">
-								<TriangleAlert className="h-5 w-5 text-destructive" />
+							<span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-destructive/15 bg-destructive/10 text-destructive" aria-hidden>
+								<Trash2 className="h-5 w-5" />
 							</span>
 						)}
-						<div className="space-y-1.5">
-							<AlertDialogTitle>{title}</AlertDialogTitle>
-							<AlertDialogDescription>{description}</AlertDialogDescription>
+						<div className="min-w-0 space-y-2">
+							<AlertDialogTitle className="text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">{title}</AlertDialogTitle>
+							<AlertDialogDescription asChild>
+								<div className="text-sm leading-relaxed [overflow-wrap:anywhere]">
+									{itemName && (
+										<span className="sr-only">
+											{itemName}{itemDescription && <> — {itemDescription}</>}.{" "}
+										</span>
+									)}
+									{description}
+								</div>
+							</AlertDialogDescription>
 						</div>
-					</div>
-				</AlertDialogHeader>
-				<AlertDialogFooter className="mt-1">
-					<AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+					</AlertDialogHeader>
+					{itemName && (
+						<div aria-hidden className="rounded-lg border border-border bg-muted/40 px-4 py-3 [overflow-wrap:anywhere]">
+							<p className="text-sm font-semibold text-foreground">{itemName}</p>
+							{itemDescription && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{itemDescription}</p>}
+						</div>
+					)}
+					{error && (
+						<div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm leading-relaxed text-foreground">
+							<CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+							<span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
+						</div>
+					)}
+				</div>
+				<AlertDialogFooter className="shrink-0 gap-2 border-t border-border bg-muted/30 px-5 py-4 sm:space-x-0 sm:px-6">
+					<AlertDialogCancel disabled={isDeleting} className="mt-0 h-10 w-full min-w-24 sm:w-auto">Cancel</AlertDialogCancel>
 					<AlertDialogAction
 						onClick={(e) => {
 							// Keep the dialog mounted through the async delete; the
 							// caller closes it on success.
 							e.preventDefault();
-							onConfirm();
+							if (!isDeleting) onConfirm();
 						}}
 						disabled={isDeleting}
-						className="bg-destructive text-destructive-foreground hover:bg-destructive/90 focus:ring-destructive"
+						className={cn(buttonVariants({ variant: "destructive" }), "h-10 w-full min-w-28 sm:w-auto")}
 					>
 						{isDeleting ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
+							<Loader2 className="h-4 w-4 animate-spin" aria-hidden />
 						) : (
-							<Trash2 className="h-4 w-4" />
+							<Trash2 className="h-4 w-4" aria-hidden />
 						)}
-						{isDeleting ? confirmingLabel ?? confirmLabel : confirmLabel}
+						<span aria-live="polite">{isDeleting ? confirmingLabel : confirmLabel}</span>
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

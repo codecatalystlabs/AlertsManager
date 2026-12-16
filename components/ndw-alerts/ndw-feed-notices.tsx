@@ -27,11 +27,6 @@ export function NdwLiveBanner({
 				<span className="font-semibold">
 					Live NDW query · {total.toLocaleString()} {noun}
 				</span>
-				<span className="text-sky-900/70">
-					{" "}
-					· read straight from NDW, not the synced copy. Tiles and quick filters
-					resume when you go back.
-				</span>
 			</p>
 			<div className="ml-auto flex gap-2">
 				<Button size="sm" variant="outline" className="h-7 bg-white text-xs" onClick={onEdit}>

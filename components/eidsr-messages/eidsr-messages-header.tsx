@@ -16,9 +16,6 @@ export const EidsrMessagesHeader = memo<EidsrMessagesHeaderProps>(
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div>
 				<h1 className={LAYOUT.pageTitle}>{EIDSR_MESSAGES_CONFIG.PAGE_TITLE}</h1>
-				<p className={LAYOUT.pageSubtitle}>
-					{EIDSR_MESSAGES_CONFIG.PAGE_DESCRIPTION}
-				</p>
 			</div>
 			<div className="flex flex-wrap gap-1.5 justify-end">
 				<Button

@@ -16,7 +16,7 @@ interface SignalOriginChipsProps {
 }
 
 /**
- * "Came in via" — one click to see only the signals that arrived by 6767 SMS
+ * "Received via" — one click to see only the signals that arrived by 6767 SMS
  * (or eCHIS, PoE, or logged directly), inside whatever tab and filters are
  * already set. Each chip carries its count in the current view, so the answer
  * to "how many of these came from 6767?" is on the page before anyone clicks.
@@ -42,7 +42,7 @@ export const SignalOriginChips = memo<SignalOriginChipsProps>(
 
 		return (
 			<FilterChipGroup
-				label="Came in via"
+				label="Received via"
 				ariaLabel="Filter by how the signal came in"
 				chips={chips}
 				value={value}

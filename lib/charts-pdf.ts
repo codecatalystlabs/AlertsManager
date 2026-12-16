@@ -72,6 +72,7 @@ export async function downloadDashboardPdf(
 	const pageHeight = doc.internal.pageSize.getHeight();
 	const margin = 12;
 	const usableWidth = pageWidth - margin * 2;
+	const usablePageHeight = pageHeight - margin * 2;
 	const title = options.title ?? "Dashboard";
 
 	// ---- Header (first page) --------------------------------------------
@@ -127,7 +128,10 @@ export async function downloadDashboardPdf(
 		for (const node of nodes) {
 			const width = node.offsetWidth || node.clientWidth || 1;
 			const height = node.offsetHeight || node.clientHeight || 1;
-			const drawHeight = usableWidth * (height / width);
+			// Tall mobile cards must fit a page without clipping their lower rows.
+			const scale = Math.min(usableWidth / width, usablePageHeight / height);
+			const drawWidth = width * scale;
+			const drawHeight = height * scale;
 
 			// New page when this node won't fit in the remaining space.
 			if (cursorY + drawHeight > pageHeight - margin) {
@@ -146,7 +150,7 @@ export async function downloadDashboardPdf(
 			// "FAST" Flate-compresses the PNG. Embedded raw, the dashboard's
 			// seventeen 2x captures made a 38.7 MB file nobody could email;
 			// the management deck's map had the same problem (6.0 → 0.48 MB).
-			doc.addImage(dataUrl, "PNG", margin, cursorY, usableWidth, drawHeight, undefined, "FAST");
+			doc.addImage(dataUrl, "PNG", (pageWidth - drawWidth) / 2, cursorY, drawWidth, drawHeight, undefined, "FAST");
 			cursorY += drawHeight + 6;
 		}
 	}

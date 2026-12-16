@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import { parseNumberAffected } from "@/lib/alert-intake";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -211,15 +212,7 @@ export function createEmptyAlertFormValues(): AlertFormValues {
   };
 }
 
-/**
- * Parse the estimated number affected. Returns null for blank or nonsense so an
- * unanswered field never lands in the database as 0 — "I don't know" and "none"
- * are different answers, and only one of them means the event is over.
- */
-export function parseNumberAffected(value: string): number | null {
-  const n = Number.parseInt(value.trim(), 10);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
+export { parseNumberAffected } from "@/lib/alert-intake";
 
 /** The case's age in whole years, or null when blank or not a number. */
 export function parseCaseAge(value: string): number | null {
@@ -939,7 +932,7 @@ export function AddAlertForm({
           label="Travel details"
           optional
           className="col-span-full"
-          hint="Where they went, when, and how long they stayed."
+          hint={isPublic ? undefined : "Where they went, when, and how long they stayed."}
         >
           <Textarea
             value={values.travelDetails}
@@ -984,7 +977,7 @@ export function AddAlertForm({
       labelAside={<FieldHint text={FIELD_HINTS.caseDescription} />}
       hint={
         isPublic
-          ? "Say what the signs are, when they started, and the age and sex of anyone affected."
+          ? undefined
           : "Include the suspected condition, signs and symptoms, date of onset, and the age and sex of those affected."
       }
     >
@@ -1011,10 +1004,10 @@ export function AddAlertForm({
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
-      <RequiredLegend />
+      {!isPublic && <RequiredLegend />}
       {isPublic ? (
         <>
-          <FormSection icon={UserIcon} title="Your details" description="So the district team can call you back about this report.">
+          <FormSection icon={UserIcon} title="Your details">
             <div className={`${GRID} sm:grid-cols-2`}>
               {reporterNameField}
               {reporterPhoneField}
@@ -1041,10 +1034,7 @@ export function AddAlertForm({
             </div>
 
             <div className="space-y-3 border-t border-border pt-3">
-              <p className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">The person affected.</span>{" "}
-                Only fill these in if you know them — you can send the report without them.
-              </p>
+              <h3 className="text-xs font-semibold text-foreground">Person affected</h3>
               <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-4`}>
                 {patientFields}
               </div>
@@ -1095,7 +1085,6 @@ export function AddAlertForm({
           <FormSection
             icon={UserIcon}
             title="Person reporting the signal"
-            description="Whoever is reporting this signal — the community member, VHT or health worker on the line. Not you: your name goes in Call taker above."
             divided
           >
             <div className={`${GRID} sm:grid-cols-2 xl:grid-cols-4`}>
@@ -1117,7 +1106,6 @@ export function AddAlertForm({
           <FormSection
             icon={HeartPulse}
             title="Person affected"
-            description="All optional — a signal is an event, and often no single patient can be named yet."
             divided
           >
             <div className={`${GRID} sm:grid-cols-2 lg:grid-cols-3`}>
@@ -1152,9 +1140,7 @@ export function AddAlertForm({
               <p id={`alert-confidential-hint${uid}`} className="text-xs text-muted-foreground">
                 {values.confidential && values.confidentialPeopleOnly
                   ? "Only the people you choose below will see this signal."
-                  : `Only ${districtAccounts(values.district)} will see this signal.`}{" "}
-                National and regional accounts see a locked row that still counts in every
-                total. You can change this or remove the mark later.
+                  : `Only ${districtAccounts(values.district)} will see this signal.`}
               </p>
             </div>
           </div>

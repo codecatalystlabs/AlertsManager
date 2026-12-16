@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useElementWidth } from "@/hooks/use-element-width";
+import { useDeckPresenter } from "@/hooks/reports/use-deck-presenter";
 import { createPortal } from "react-dom";
 import {
 	ChevronLeft,
@@ -21,24 +23,6 @@ import { cn } from "@/lib/utils";
 import type { DeckConfig } from "@/lib/management-report-config";
 import type { BuiltDeck } from "@/lib/management-report-deck";
 import { ScaledSlide, SlideCanvas, slidePixelSize } from "@/components/reports/deck-slide";
-
-/** Width of an element, tracked with a ResizeObserver. */
-function useElementWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
-	const [width, setWidth] = useState(0);
-	const observer = useRef<ResizeObserver | null>(null);
-	const ref = useCallback((el: T | null) => {
-		observer.current?.disconnect();
-		if (!el) return;
-		setWidth(el.clientWidth);
-		observer.current = new ResizeObserver((entries) => {
-			const w = entries[0]?.contentRect.width;
-			if (w) setWidth(Math.floor(w));
-		});
-		observer.current.observe(el);
-	}, []);
-	useEffect(() => () => observer.current?.disconnect(), []);
-	return [ref, width];
-}
 
 interface DeckPreviewProps {
 	deck: BuiltDeck;
@@ -132,15 +116,16 @@ export function DeckPreview({ deck, config, selected, onSelect, onPresent, onSli
 						<Button
 							type="button"
 							size="sm"
-							variant="ghost"
+							variant="export"
 							className="h-7 px-2 text-xs"
 							title="Save this slide as a PNG"
+							aria-label="Save this slide as a PNG"
 							onClick={() => {
 								const node = stageSlideRef.current?.querySelector<HTMLElement>("[data-slide-key]");
 								if (node) onSlidePng(node);
 							}}
 						>
-							<ImageDown className="h-3.5 w-3.5" />
+							<ImageDown className="h-3.5 w-3.5" aria-hidden />
 						</Button>
 					)}
 					<Button type="button" size="sm" className="h-7 px-2.5 text-xs" onClick={onPresent}>
@@ -246,17 +231,6 @@ export function DeckPreview({ deck, config, selected, onSelect, onPresent, onSli
 /* Fullscreen presenter                                                */
 /* ------------------------------------------------------------------ */
 
-function useViewport() {
-	const [size, setSize] = useState({ w: 1280, h: 720 });
-	useEffect(() => {
-		const read = () => setSize({ w: window.innerWidth, h: window.innerHeight });
-		read();
-		window.addEventListener("resize", read);
-		return () => window.removeEventListener("resize", read);
-	}, []);
-	return size;
-}
-
 function clock(ms: number): string {
 	const s = Math.floor(ms / 1000);
 	const m = Math.floor(s / 60);
@@ -281,128 +255,10 @@ export function DeckPresenter({
 	onIndexChange?: (index: number) => void;
 }) {
 	const total = deck.slides.length;
-	const [index, setIndex] = useState(Math.min(start, Math.max(0, total - 1)));
-	const [notes, setNotes] = useState(false);
-	const [black, setBlack] = useState(false);
-	const [chrome, setChrome] = useState(true);
-	const [isFull, setIsFull] = useState(false);
-	const [elapsed, setElapsed] = useState(0);
-	const rootRef = useRef<HTMLDivElement>(null);
-	const startedAt = useRef(Date.now());
-	const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const wasFull = useRef(false);
-	const vp = useViewport();
+	const { index, notes, setNotes, black, setBlack, chrome, isFull, elapsed, rootRef, vp, go, toggleFull, poke } = useDeckPresenter({
+		total, start, onClose, onIndexChange,
+	});
 	const { w: W, h: H } = slidePixelSize(deck);
-	// Effects below must not re-run when the parent re-renders with a new
-	// callback identity (that would bounce fullscreen), so read it via a ref.
-	const closeRef = useRef(onClose);
-	useEffect(() => {
-		closeRef.current = onClose;
-	}, [onClose]);
-
-	const go = useCallback(
-		(d: number) =>
-			setIndex((i) => {
-				const next = Math.max(0, Math.min(total - 1, i + d));
-				return next;
-			}),
-		[total]
-	);
-
-	useEffect(() => onIndexChange?.(index), [index, onIndexChange]);
-
-	useEffect(() => {
-		const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 1000);
-		return () => clearInterval(t);
-	}, []);
-
-	const toggleFull = useCallback(() => {
-		if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-		else void rootRef.current?.requestFullscreen?.().catch(() => {});
-	}, []);
-
-	// Enter fullscreen on open; leaving fullscreen (Esc) ends the show.
-	useEffect(() => {
-		void rootRef.current?.requestFullscreen?.().catch(() => {});
-		const onChange = () => {
-			const full = Boolean(document.fullscreenElement);
-			setIsFull(full);
-			if (full) wasFull.current = true;
-			else if (wasFull.current) closeRef.current();
-		};
-		document.addEventListener("fullscreenchange", onChange);
-		const prevOverflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		return () => {
-			document.removeEventListener("fullscreenchange", onChange);
-			document.body.style.overflow = prevOverflow;
-			if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-		};
-	}, []);
-
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.altKey || e.ctrlKey || e.metaKey) return;
-			switch (e.key) {
-				case "ArrowRight":
-				case "ArrowDown":
-				case "PageDown":
-				case " ":
-				case "Enter":
-					e.preventDefault();
-					setBlack(false);
-					go(1);
-					break;
-				case "ArrowLeft":
-				case "ArrowUp":
-				case "PageUp":
-				case "Backspace":
-					e.preventDefault();
-					setBlack(false);
-					go(-1);
-					break;
-				case "Home":
-					setIndex(0);
-					break;
-				case "End":
-					setIndex(total - 1);
-					break;
-				case "n":
-				case "N":
-					setNotes((v) => !v);
-					break;
-				case "b":
-				case "B":
-				case ".":
-					setBlack((v) => !v);
-					break;
-				case "f":
-				case "F":
-					toggleFull();
-					break;
-				case "Escape":
-					// Usually the browser eats Esc to leave fullscreen (handled by
-					// fullscreenchange); when it reaches us, end the show directly.
-					closeRef.current();
-					break;
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [go, toggleFull, total]);
-
-	const poke = () => {
-		setChrome(true);
-		if (hideTimer.current) clearTimeout(hideTimer.current);
-		hideTimer.current = setTimeout(() => setChrome(false), 2500);
-	};
-	useEffect(() => {
-		poke();
-		return () => {
-			if (hideTimer.current) clearTimeout(hideTimer.current);
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
 
 	const notesH = notes ? Math.min(220, vp.h * 0.28) : 0;
 	const scale = Math.min(vp.w / W, (vp.h - notesH) / H);

@@ -33,7 +33,6 @@ export default function DashboardAddAlertPage() {
 		<div className="mx-auto max-w-7xl space-y-2.5">
 			<PageHeader
 				title="Create New Alert"
-				description="Add a new health alert to the system"
 				actions={
 					<Button variant="outline" size="sm" className="h-8 gap-1.5" asChild>
 						<Link href="/dashboard/alerts">
@@ -44,7 +43,7 @@ export default function DashboardAddAlertPage() {
 				}
 			/>
 
-			<Card className="shadow-sm">
+			<Card>
 				<CardHeader className="border-b">
 					<CardTitle className="flex items-center gap-2 text-base font-semibold">
 						<AlertTriangleIcon className="h-5 w-5 text-primary" aria-hidden />
@@ -55,7 +54,7 @@ export default function DashboardAddAlertPage() {
 					<AddAlertForm
 						audience="staff"
 						submitAlert={submitAlert}
-						successMessage="Alert created successfully! The alert has been added to the system."
+						successMessage="Alert created."
 						onSubmitStart={() => setHiddenAfterSave(false)}
 						successExtra={
 							hiddenAfterSave ? (

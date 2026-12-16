@@ -9,6 +9,7 @@ import {
 } from "@/lib/date-range-presets";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
 	Select,
 	SelectContent,
@@ -85,20 +86,24 @@ export const DashboardRangePicker = memo<DashboardRangePickerProps>(
 		};
 
 		return (
-			<div className="relative z-10 flex flex-wrap items-end gap-2">
-				<div className="space-y-1">
-					<Label htmlFor="dashboard-range" className="text-[11px]">
-						Chart date range
+			<div
+				className={cn(
+					"flex min-w-0 flex-1 basis-full flex-wrap items-start gap-2",
+					preset === "custom" ? "sm:basis-[32rem]" : "sm:basis-48",
+				)}
+			>
+				<div className="min-w-0 flex-1 basis-full space-y-1.5 sm:basis-36">
+					<Label htmlFor="dashboard-range" className="text-xs">
+						Period
 					</Label>
 					<Select
 						value={preset}
 						onValueChange={handlePreset}
 						disabled={disabled}
-
 					>
 						<SelectTrigger
 							id="dashboard-range"
-							className="h-8 w-[160px] text-xs "
+							className="h-8 w-full text-xs"
 						>
 							<SelectValue />
 						</SelectTrigger>
@@ -129,24 +134,23 @@ export const DashboardRangePicker = memo<DashboardRangePickerProps>(
 							<SelectItem value="custom">Custom range</SelectItem>
 						</SelectContent>
 					</Select>
+					{/* The dates a preset stands for today, in a report's words. */}
+					{isPresetKey(preset) && (
+						<span className="block text-xs leading-snug text-muted-foreground">
+							{(() => {
+								const r = resolveDashboardRange(preset);
+								return describeDateRange(r.from, r.to);
+							})()}
+						</span>
+					)}
 				</div>
-
-				{/* The dates a preset stands for today, in a report's words. */}
-				{isPresetKey(preset) && (
-					<span className="pb-2 text-[11px] text-muted-foreground">
-						{(() => {
-							const r = resolveDashboardRange(preset);
-							return describeDateRange(r.from, r.to);
-						})()}
-					</span>
-				)}
 
 				{preset === "custom" && (
 					<>
-						<div className="space-y-1">
+						<div className="min-w-0 flex-1 basis-full space-y-1.5 sm:basis-36">
 							<Label
 								htmlFor="dashboard-from"
-								className="text-[11px]"
+								className="text-xs"
 							>
 								From
 							</Label>
@@ -157,11 +161,11 @@ export const DashboardRangePicker = memo<DashboardRangePickerProps>(
 								value={from}
 								onChange={(e) => handleFrom(e.target.value)}
 								disabled={disabled}
-								className="h-8 text-xs"
+								className="h-8 w-full text-xs"
 							/>
 						</div>
-						<div className="space-y-1">
-							<Label htmlFor="dashboard-to" className="text-[11px]">
+						<div className="min-w-0 flex-1 basis-full space-y-1.5 sm:basis-36">
+							<Label htmlFor="dashboard-to" className="text-xs">
 								To
 							</Label>
 							<Input
@@ -171,7 +175,7 @@ export const DashboardRangePicker = memo<DashboardRangePickerProps>(
 								value={to}
 								onChange={(e) => handleTo(e.target.value)}
 								disabled={disabled}
-								className="h-8 text-xs"
+								className="h-8 w-full text-xs"
 							/>
 						</div>
 					</>

@@ -120,6 +120,16 @@ function styleFor(action: string, detail?: AlertHistoryDetail): ActionStyle {
 			return { label: "Discarded", icon: XCircle, tone: "text-amber-600 border-amber-500 bg-amber-50" };
 		case "deleted":
 			return { label: "Deleted", icon: Trash2, tone: "text-red-600 border-red-500 bg-red-50" };
+		// A poesGo alert arrives with the POE's work done. Violet, like every
+		// other PoE entry on this trail.
+		case "poesgo_received":
+			return { label: "Received from poesGo", icon: PlaneLanding, tone: "text-violet-700 border-violet-500 bg-violet-50" };
+		case "poesgo_updated":
+			return {
+				label: detail?.poeStatus === "CLOSED" ? "Closed in poesGo" : "Updated in poesGo",
+				icon: PlaneLanding,
+				tone: "text-slate-600 border-slate-400 bg-slate-50",
+			};
 		case "data_cleanup":
 			// A correction made by a data migration, not by a person. Old and
 			// new values are in the entry, so it can be read back or undone.
@@ -153,10 +163,24 @@ function summarise(event: AlertHistoryEvent): string {
 			if (d.repeatOf) parts.push(`already in the register as ${altCode(d.repeatOf)}`);
 			if (d.note) parts.push(`“${d.note}”`);
 			break;
+		case "poesgo_received":
+			if (d.origin) parts.push(String(d.origin));
+			if (d.poe) parts.push(String(d.poe));
+			if (d.districtUnresolved) {
+				parts.push(`no district — “${d.districtUnresolved}” is not a district here`);
+			} else if (d.district) parts.push(String(d.district));
+			if (d.landed === "raw") parts.push("landed in Raw Information for triage");
+			break;
+		case "poesgo_updated":
+			if (d.origin) parts.push(String(d.origin));
+			if (d.closeCategory) parts.push(String(d.closeCategory).replace(/_/g, " ").toLowerCase());
+			if (d.closeNote) parts.push(`“${d.closeNote}”`);
+			break;
 		case "triaged":
 			// Which exit the signal took is the headline — the priority is
 			// optional and usually absent, so leading with it would leave most
 			// triage entries reading as a bare timestamp.
+			if (d.recordedOnArrival) parts.push(atThePointOfEntry(d));
 			if (d.decision) parts.push(String(d.decision));
 			if (d.signalCode) parts.push(String(d.signalCode));
 			// When a priority IS carried, it is the verification deadline.
@@ -235,6 +259,7 @@ function summarise(event: AlertHistoryEvent): string {
 		case "desk_verified":
 		case "field_verified":
 		case "verified":
+			if (d.recordedOnArrival) parts.push(atThePointOfEntry(d));
 			if (d.outcome) parts.push(d.outcome);
 			// Which level answered. Worth stating even though the entry's own
 			// label says it: a discard from a field visit and one from a phone
@@ -294,6 +319,15 @@ function syncFeed(d: AlertHistoryDetail): "6767" | "eCHIS" | "PoE" {
 	return "6767";
 }
 
+/**
+ * A step poesGo's officer did before the signal arrived is logged when it
+ * arrived; `at` is when the officer did it, so the entry says so.
+ */
+function atThePointOfEntry(d: AlertHistoryDetail): string {
+	const at = typeof d.at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(d.at) ? d.at : "";
+	return at ? `at the point of entry, ${formatWhen(at)}` : "at the point of entry";
+}
+
 function formatWhen(ts: string): string {
 	return formatDateTime(ts, ts, {
 		year: "numeric",
@@ -340,8 +374,7 @@ export function SignalTimeline({ alertId, enabled = true }: SignalTimelineProps)
 	if (!data || data.length === 0) {
 		return (
 			<p className="text-xs text-muted-foreground">
-				No lifecycle events recorded yet. New transitions (forward, verify,
-				edit) are tracked from here on.
+				No lifecycle events recorded yet.
 			</p>
 		);
 	}

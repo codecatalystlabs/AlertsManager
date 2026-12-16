@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * every form in the app reads the same and every control is wired for
  * assistive tech without each form re-deriving ids.
  *
- * Conventions (after USWDS, whose Public Sans this app uses):
+ * Conventions (after USWDS; inputs match the POE frontend, see ./control.ts):
  * - Labels sit above the control, in the Label primitive's style. Never type
  *   "*" or "(optional)" into label text — pass `required` / `optional`.
  * - Required: a crimson asterisk (aria-hidden) plus `aria-required` on the
@@ -46,11 +46,11 @@ export function OptionalMark() {
 	);
 }
 
-/** "A crimson asterisk (*) marks a required field." — once per form. */
+/** Compact required-field key, once per form. */
 export function RequiredLegend({ className }: { className?: string }) {
 	return (
 		<p className={cn("text-xs text-muted-foreground", className)}>
-			Fields marked <RequiredMark /> are required.
+			<RequiredMark /> Required
 		</p>
 	);
 }
@@ -113,9 +113,9 @@ export function Field({
 	};
 
 	return (
-		<div className={cn("min-w-0 space-y-1.5", className)}>
-			<div className="flex min-h-4 items-center gap-1.5">
-				<Label htmlFor={id} className="leading-tight">
+		<div className={cn("min-w-0 space-y-1", className)}>
+			<div className="flex min-h-5 items-center gap-1.5">
+				<Label htmlFor={id}>
 					{label}
 					{required && <RequiredMark />}
 					{optional && !required && <OptionalMark />}
@@ -490,10 +490,10 @@ export function FormFooter({
 				className
 			)}
 		>
-			<div className="min-w-0 text-xs text-muted-foreground sm:max-w-[55%]" aria-live="polite">
+			<div className="min-w-0 text-xs text-muted-foreground empty:hidden sm:max-w-[55%]" aria-live="polite">
 				{status}
 			</div>
-			<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>
+			<div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row sm:justify-end">{children}</div>
 		</div>
 	);
 }

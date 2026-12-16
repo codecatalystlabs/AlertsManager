@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type L from "leaflet";
+import { useMapTimeline } from "@/hooks/map/use-map-timeline";
+import { useMapLiveUpdates } from "@/hooks/map/use-map-live-updates";
+import { useMapFullscreen } from "@/hooks/map/use-map-fullscreen";
 import hotToast from "react-hot-toast";
 import {
-	Camera,
-	FileSpreadsheet,
+	ImageDown,
 	History,
 	Keyboard,
 	Link2,
@@ -36,8 +38,9 @@ import {
 	type SubcountyAlertsTarget,
 } from "@/components/map/subcounty-alerts-dialog";
 import { AlertDetailsDialog } from "@/components/alert-details-dialog";
+import { Button } from "@/components/ui/button";
+import { ExcelIcon } from "@/components/ui/file-type-icons";
 import {
-	geoFilterKey,
 	useGeoInsights,
 	useGeoSubTimeline,
 	useGeoSubcounties,
@@ -67,12 +70,6 @@ import { cn } from "@/lib/utils";
 
 /** Live mode re-polls this often. */
 export const LIVE_REFRESH_MS = 60_000;
-/** How long a live "new signals" flash rings on the map. */
-const FLASH_MS = 9_000;
-/** Playback: one frame per second at 1×. */
-const FRAME_MS = 1_000;
-
-const EMPTY_SET: ReadonlySet<string> = new Set();
 
 function refOf(f: GeoFeature): AreaRef {
 	return { uid: f.properties.uid, name: f.properties.name, bbox: f.properties.bbox };
@@ -107,12 +104,6 @@ function districtPrimaries(features: GeoFeature[]): Map<string, string> {
 		out.set(f.properties.uid, best.get(canonicalDistrict(f.properties.name))!.properties.uid);
 	}
 	return out;
-}
-
-/** Index of the last frame with any signal, or the last frame if none has one. */
-function lastActiveFrame(values: number[] | null | undefined, n: number): number {
-	if (values) for (let i = Math.min(values.length, n) - 1; i >= 0; i--) if (values[i] > 0) return i;
-	return n - 1;
 }
 
 function frameValue(series: number[] | undefined, index: number, cumulative: boolean): number {
@@ -173,15 +164,8 @@ export function SignalsMapExplorer({
 	const [detailAlert, setDetailAlert] = useState<Alert | null>(null);
 	const [colorMode, setColorMode] = useState<ColorMode>("count");
 	const [highlightUid, setHighlightUid] = useState<string | null>(null);
-	const [flashUids, setFlashUids] = useState<ReadonlySet<string>>(EMPTY_SET);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
-	const [expanded, setExpanded] = useState(false);
-	const [frame, setFrame] = useState(0);
-	const [playing, setPlaying] = useState(false);
-	const [speed, setSpeed] = useState(1);
-	const [cumulative, setCumulative] = useState(false);
-	const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 	const [exporting, setExporting] = useState(false);
 	const mapRef = useRef<L.Map | null>(null);
 	const captureRef = useRef<HTMLDivElement>(null);
@@ -236,42 +220,10 @@ export function SignalsMapExplorer({
 		insightsSWR.data && insightsSWR.data.uid === expectedInsightsUid ? insightsSWR.data : undefined;
 
 	// ── Timeline frames ─────────────────────────────────────────────────
-	const frameCount = tl?.buckets.length ?? 0;
-	const frameIdx = Math.min(frame, Math.max(0, frameCount - 1));
-	const timelineActive = timelineOpen && frameCount > 0;
-
-	// Opening the timeline (or loading a new window) lands on the latest frame
-	// that has signals in the area on screen — an all-time window ends on
-	// today's barely-begun month, which would open on an empty map — unless a
-	// specific frame was asked for (a sparkline click).
-	const pendingFrame = useRef<number | null>(null);
-	const areaValuesRef = useRef<number[] | null>(null);
-	useEffect(() => {
-		if (!timelineOpen || !tl) return;
-		const n = tl.buckets.length;
-		const area = areaValuesRef.current;
-		const latest = lastActiveFrame(area && area.some((v) => v > 0) ? area : tl.totals, n);
-		setFrame(pendingFrame.current !== null ? Math.min(pendingFrame.current, n - 1) : latest);
-		pendingFrame.current = null;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [timelineOpen, tl?.from, tl?.to, tl?.granularity]);
-
-	useEffect(() => {
-		if (!timelineOpen) setPlaying(false);
-	}, [timelineOpen]);
-
-	useEffect(() => {
-		if (!playing || !timelineActive) return;
-		const id = setInterval(
-			() => setFrame((i) => Math.min(i + 1, frameCount - 1)),
-			FRAME_MS / speed
-		);
-		return () => clearInterval(id);
-	}, [playing, speed, frameCount, timelineActive]);
-
-	useEffect(() => {
-		if (playing && frameIdx >= frameCount - 1) setPlaying(false);
-	}, [playing, frameIdx, frameCount]);
+	const {
+		frameCount, frameIdx, timelineActive, playing, setPlaying, speed, setSpeed,
+		cumulative, setCumulative, setFrame, areaValuesRef, togglePlay, openTimelineAt,
+	} = useMapTimeline({ tl, timelineOpen, onTimelineOpenChange });
 
 	const regionSeries = useMemo(
 		() => (tl && districts ? regionSeriesFrom(tl, districts.features) : null),
@@ -501,81 +453,12 @@ export function SignalsMapExplorer({
 	}, [drill]);
 
 	// ── Live: flash what just rose, toast where ─────────────────────────
-	const queryKey = `${query.fromDate ?? ""}|${query.toDate ?? ""}|${geoFilterKey(query)}`;
-	const liveBaseline = useRef<{ key: string; counts: Map<string, number> } | null>(null);
-	useEffect(() => {
-		// Only settled data for the current query may become the baseline: while
-		// a filter change loads, SWR still hands back the previous filter's
-		// counts, and diffing across filters would flash phantom "new" signals.
-		if (!regions || !districts || loading || subSWR.isLoading) return;
-		const last = liveBaseline.current;
-		liveBaseline.current = { key: queryKey, counts: countByUid };
-		if (!live || !last || last.key !== queryKey) return;
-		const risen: string[] = [];
-		for (const [uid, c] of countByUid) {
-			const before = last.counts.get(uid);
-			if (before !== undefined && c > before) risen.push(uid);
-		}
-		if (risen.length === 0) return;
-		setFlashUids((prev) => new Set([...prev, ...risen]));
-		const byDistrict = districts.features
-			.map((f) => ({ name: f.properties.name, d: f.properties.count - (last.counts.get(f.properties.uid) ?? f.properties.count) }))
-			.filter((x) => x.d > 0)
-			.sort((a, b) => b.d - a.d);
-		const added = byDistrict.reduce((s, x) => s + x.d, 0);
-		if (added > 0) {
-			const where = byDistrict
-				.slice(0, 3)
-				.map((x) => `${x.name} +${x.d}`)
-				.join(", ");
-			hotToast(`${added} new signal${added === 1 ? "" : "s"} — ${where}${byDistrict.length > 3 ? "…" : ""}`, {
-				icon: "📍",
-				duration: 7000,
-			});
-		}
-	}, [countByUid, regions, districts, loading, subSWR.isLoading, live, queryKey]);
-
-	useEffect(() => {
-		if (flashUids.size === 0) return;
-		const id = setTimeout(() => setFlashUids(EMPTY_SET), FLASH_MS);
-		return () => clearTimeout(id);
-	}, [flashUids]);
-
-	useEffect(() => {
-		if (regions) setLastUpdated(new Date());
-	}, [regions]);
+	const { flashUids, lastUpdated } = useMapLiveUpdates({
+		query, regions, districts, loading, subLoading: subSWR.isLoading, live, countByUid,
+	});
 
 	// ── Full screen ─────────────────────────────────────────────────────
-	// The whole document goes full screen and the explorer pins itself over
-	// the page: fullscreening just the map would hide every portalled dialog
-	// and toast, which render outside it.
-	const setExpandedMode = useCallback((next: boolean) => {
-		setExpanded(next);
-		try {
-			if (next && !document.fullscreenElement) {
-				void document.documentElement.requestFullscreen?.().catch(() => undefined);
-			} else if (!next && document.fullscreenElement) {
-				void document.exitFullscreen?.().catch(() => undefined);
-			}
-		} catch {
-			/* Fullscreen API unavailable — the pinned view still works */
-		}
-	}, []);
-	useEffect(() => {
-		const onChange = () => {
-			if (!document.fullscreenElement) setExpanded(false);
-		};
-		document.addEventListener("fullscreenchange", onChange);
-		return () => document.removeEventListener("fullscreenchange", onChange);
-	}, []);
-	useEffect(() => {
-		if (!expanded) return;
-		const prev = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		return () => {
-			document.body.style.overflow = prev;
-		};
-	}, [expanded]);
+	const { expanded, setExpandedMode } = useMapFullscreen();
 
 	// ── Exports ─────────────────────────────────────────────────────────
 	const levelNoun = drill.level === "region" ? "Regions" : drill.level === "district" ? "Districts" : "Subcounties";
@@ -682,24 +565,6 @@ export function SignalsMapExplorer({
 			hotToast.error("Couldn't copy — copy the address bar instead.");
 		}
 	}, []);
-
-	const togglePlay = useCallback(() => {
-		if (!timelineActive) return;
-		if (!playing && frameIdx >= frameCount - 1) setFrame(0);
-		setPlaying((p) => !p);
-	}, [timelineActive, playing, frameIdx, frameCount]);
-
-	const openTimelineAt = useCallback(
-		(index: number) => {
-			setPlaying(false);
-			if (timelineOpen) setFrame(index);
-			else {
-				pendingFrame.current = index;
-				onTimelineOpenChange(true);
-			}
-		},
-		[timelineOpen, onTimelineOpenChange]
-	);
 
 	// ── Keyboard ────────────────────────────────────────────────────────
 	const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -848,23 +713,35 @@ export function SignalsMapExplorer({
 			{tool("Play the map over time (T)", <History className="h-[15px] w-[15px]" />, () => onTimelineOpenChange(!timelineOpen), {
 				pressed: timelineOpen,
 			})}
-			{tool("Save this view as an image", <Camera className="h-[15px] w-[15px]" />, () => void exportImage(), {
-				disabled: exporting,
-			})}
-			{tool("Download this view as Excel", <FileSpreadsheet className="h-[15px] w-[15px]" />, () => void exportExcel(), {
-				disabled: exporting || levelFeatures.length === 0,
-			})}
+			<Button
+				type="button"
+				variant="export"
+				size="icon"
+				title="Save this view as an image"
+				aria-label="Save this view as an image"
+				onClick={() => void exportImage()}
+				disabled={exporting}
+				className="flex h-[26px] w-full rounded-none border-x-0 border-t-0 shadow-none [.leaflet-touch_&]:h-[30px]"
+			>
+				<ImageDown aria-hidden />
+			</Button>
+			<Button
+				type="button"
+				variant="export"
+				size="icon"
+				title="Download this view as Excel"
+				aria-label="Download this view as Excel"
+				onClick={() => void exportExcel()}
+				disabled={exporting || levelFeatures.length === 0}
+				className="flex h-[26px] w-full rounded-none border-x-0 border-t-0 shadow-none [.leaflet-touch_&]:h-[30px]"
+			>
+				<ExcelIcon />
+			</Button>
 			{tool("Copy a link to this view", <Link2 className="h-[15px] w-[15px]" />, () => void copyLink())}
 			{tool("Keyboard shortcuts (?)", <Keyboard className="h-[15px] w-[15px]" />, () => setShortcutsOpen(true))}
 		</>
 	);
 
-	const hint =
-		drill.level === "region"
-			? "click a region to drill into its districts"
-			: drill.level === "district"
-				? "click a district to open its subcounties"
-				: "click a subcounty to list its signals";
 
 	const timelineBar = timelineOpen ? (
 		<MapTimelineBar
@@ -902,7 +779,7 @@ export function SignalsMapExplorer({
 					)}
 					<span>
 						{regions
-							? `${regions.total.toLocaleString()} signals plotted • ${hint}`
+							? `${regions.total.toLocaleString()} signals plotted`
 							: "Loading…"}
 					</span>
 					{hotspots > 0 && (

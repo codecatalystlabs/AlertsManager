@@ -67,8 +67,8 @@ export function LabPayloadDialog({
 						<FileJson className="h-4 w-4 text-uganda-red" />
 						Sent to {request?.destinationLab || "the laboratory"} — {request?.alertCode}
 					</DialogTitle>
-					<DialogDescription className="text-xs">
-						The exact request body, as posted. Every attempt and resend sends this same body.
+					<DialogDescription className="sr-only">
+						Request payload and laboratory response.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -138,8 +138,8 @@ export function LabPayloadDialog({
 							) : (
 								<p className="text-xs text-muted-foreground">
 									{sent.attempts === 0
-										? "Not sent yet, so there is no answer."
-										: "No answer recorded — the lab did not reply, or the request was sent before answers were kept."}
+										? "Not sent yet."
+										: "No response recorded."}
 								</p>
 							)}
 						</section>

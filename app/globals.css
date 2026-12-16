@@ -2,26 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Latin Extended glyphs (ŋ in Luganda names, accented place names) — only
-   fetched when such a character is on the page. The main Latin face comes
-   from next/font/local in app/layout.tsx under a hashed family name; this
-   one is reached through the literal "Public Sans" next in the stack. */
-@font-face {
-  font-family: "Public Sans";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/public-sans-latin-ext-wght.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
-    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
-    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-/* Public Sans everywhere — form controls, Radix portals (dialogs, selects,
-   popovers, toasts) and the mono/serif utilities all resolve to the same face. */
+/* The POE frontend's typeface, copied exactly (poesGo/frontend/app/globals.css
+   --font-sans): the system font stack — nothing to download on slow field
+   connections. Applied everywhere: form controls, Radix portals (dialogs,
+   selects, popovers, toasts) and the mono/serif utilities all resolve to it. */
 :root {
-  --font-app: var(--font-sans), "Public Sans", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-app: var(--font-sans);
 }
 html,
 body,
@@ -89,7 +77,7 @@ textarea::placeholder {
 @layer base {
   :root {
     /* Refined Crimson theme — single source of truth for the whole app.
-       Primary #C1272D, warm-stone neutrals, Public Sans. */
+       Primary #C1272D, warm-stone neutrals, the POE system font stack. */
     --background: 0 0% 100%;
     --foreground: 0 0% 10%;
     --card: 0 0% 100%;
@@ -136,9 +124,12 @@ textarea::placeholder {
     --action: 214 72% 42%;
     --action-foreground: 0 0% 100%;
     --border: 20 6% 87%;
-    /* Field and outline-button edges sit a step darker than dividers so a
-       control's boundary is findable at a glance. */
-    --input: 20 6% 79%;
+    /* Text-field edges (input, textarea, select), matched to the POE
+       frontend's --color-input: 3:1 against white, so a field's boundary
+       meets WCAG 1.4.11 and is findable at a glance. Outline buttons and
+       toggles keep the lighter --border-strong. */
+    --input: 20 6% 55%;
+    --border-strong: 20 6% 79%;
     --ring: 358 66% 45%;
     --chart-1: 358 66% 45%;
     --chart-2: 173 58% 39%;
@@ -191,7 +182,8 @@ textarea::placeholder {
     --action: 213 70% 48%;
     --action-foreground: 0 0% 100%;
     --border: 20 6% 20%;
-    --input: 20 6% 28%;
+    --input: 20 6% 38%;
+    --border-strong: 20 6% 28%;
     --ring: 356 71% 57%;
     --chart-1: 356 71% 57%;
     --chart-2: 173 58% 45%;
@@ -715,16 +707,11 @@ svg text,
     animation: dt-progress 1.1s ease-in-out infinite;
   }
 
-  /* cards */
+  /* Card supplies the surface and interaction states; density stays local. */
   .dt-card {
     position: relative;
     min-width: 0;
-    padding: 10px 12px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 8px;
-    background: hsl(var(--card));
-    box-shadow: 0 1px 2px hsl(0 0% 0% / 0.04);
-    transition: border-color 0.12s, box-shadow 0.12s;
+    padding: 8px 12px;
   }
   .dt[data-density="compact"] .dt-card {
     padding: 6px 8px;
@@ -732,19 +719,8 @@ svg text,
   .dt[data-density="comfortable"] .dt-card {
     padding: 14px 16px;
   }
-  .dt-card:hover {
-    border-color: hsl(var(--primary) / 0.3);
-    box-shadow: 0 2px 8px hsl(0 0% 0% / 0.06);
-  }
   .dt-card[data-clickable] {
     cursor: pointer;
-  }
-  .dt-card[data-state="selected"] {
-    border-color: hsl(var(--primary) / 0.5);
-    background: hsl(var(--primary) / 0.04);
-  }
-  .dt-card[data-active] {
-    box-shadow: 0 0 0 2px hsl(var(--action) / 0.45);
   }
 
   /* details panel: docked beside the grid; a sliding sheet on narrow screens */

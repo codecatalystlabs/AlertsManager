@@ -386,11 +386,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 			<DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-4xl">
 				<DialogHeader>
 					<DialogTitle>{isEdit ? `Edit ${user.username}` : "New account"}</DialogTitle>
-					<DialogDescription>
-						{isEdit
-							? "Changes to the role or area apply on the account's next request. There is no need to sign out."
-							: "The account can sign in as soon as it is created."}
-					</DialogDescription>
+					<DialogDescription className="sr-only">Account details and access</DialogDescription>
 				</DialogHeader>
 
 				<DialogBody>
@@ -451,7 +447,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 								isSelf ? (
 									<span className="inline-flex items-center gap-1">
 										<Lock aria-hidden className="h-3 w-3" />
-										This is your own account: ask another administrator to change its role or area.
+										Another administrator must change your role or area.
 									</span>
 								) : undefined
 							}
@@ -492,7 +488,6 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 									<FieldGroup
 										legend="Regions"
 										error={errors.regions}
-										hint="Choose one or more regions, districts below, or both."
 									>
 										<div className="space-y-2">
 											<MultiSelect
@@ -504,7 +499,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 												ariaLabel="Regions"
 												disabled={isSelf}
 												modal
-												className="h-10 w-full text-sm"
+												className="h-9 w-full text-sm"
 												contentClassName="w-[260px]"
 											/>
 											<ChosenList
@@ -536,7 +531,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 								)}
 								{role?.scope === "national" && (
 									<p className="self-end pb-2.5 text-xs text-muted-foreground">
-										A national role sees all of Uganda.
+										Access: all Uganda.
 									</p>
 								)}
 							</div>
@@ -559,7 +554,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 											ariaLabel={form.regions.length ? "Additional districts" : "Districts"}
 											disabled={isSelf}
 											modal
-											className="h-10 w-full text-sm sm:w-72"
+											className="h-9 w-full text-sm sm:w-72"
 											contentClassName="w-[280px]"
 										/>
 										<ChosenList
@@ -584,11 +579,6 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 							<FormSection
 								title="MoH sign-in"
 								divided
-								description={
-									link?.linked
-										? "This account opens when its linked MoH account signs in."
-										: `Links on its own when someone signs in with a verified MoH email matching ${user.email || "this account's email"} — as long as no other active account shares it. Otherwise link it from the MoH sign-in tab.`
-								}
 							>
 								<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 									<SsoBadge sso={link} />
@@ -622,9 +612,7 @@ export function UserFormDialog({ open, onOpenChange, user, roles, actor, onSaved
 										className="surface-danger flex flex-wrap items-center gap-2 rounded-md border px-3 py-2"
 									>
 										<p className="min-w-0 flex-1 basis-60 text-xs leading-snug text-foreground">
-											Their MoH account will no longer open this account, and loses this
-											system&apos;s roles in Keycloak. Their next MoH sign-in waits on the MoH
-											sign-in tab to be linked again.
+											MoH access and roles will be removed until this account is linked again.
 										</p>
 										<div className="flex gap-2">
 											<Button

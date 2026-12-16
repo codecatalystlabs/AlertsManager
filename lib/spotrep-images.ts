@@ -113,7 +113,7 @@ function decode(dataUrl: string): Promise<HTMLImageElement> {
  * is still a spot report. Both renderers fall back to the text letterhead.
  */
 export async function loadCrestDataUrl(
-	path = "/logo.png"
+	path = "/moh-seal.png"
 ): Promise<string | null> {
 	try {
 		const response = await fetch(path);

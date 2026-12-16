@@ -36,23 +36,13 @@ export const EidsrAlertsHeader = memo<EidsrAlertsHeaderProps>(
 		return (
 			<PageHeader
 				title={EIDSR_ALERTS_CONFIG.PAGE_TITLE}
-				description={
-					<>
-						{EIDSR_ALERTS_CONFIG.PAGE_DESCRIPTION}
-						{lastSyncedAt && (
-							// Whether it is worth syncing now is the first thing to
-							// know on arrival; the exact time is on hover.
-							<span
-								className="ml-1 whitespace-nowrap"
-								title={`Last successful sync: ${formatDateTime(lastSyncedAt)}`}
-							>
-								· Last synced {formatTimeAgo(lastSyncedAt)}
-							</span>
-						)}
-					</>
-				}
 				actions={
 					<>
+						{lastSyncedAt && (
+							<span className="text-xs text-muted-foreground" title={`Last successful sync: ${formatDateTime(lastSyncedAt)}`}>
+								Last synced {formatTimeAgo(lastSyncedAt)}
+							</span>
+						)}
 						<Button
 							onClick={onRefresh}
 							variant="outline"
@@ -88,7 +78,7 @@ export const EidsrAlertsHeader = memo<EidsrAlertsHeaderProps>(
 								disabled={isSyncing || isRefreshing}
 							>
 								<CloudDownload className={isSyncing ? "animate-pulse" : ""} />
-								{isSyncing ? "Updating…" : "Update 6767 Messages"}
+								{isSyncing ? "Syncing" : "Sync 6767"}
 							</Button>
 						)}
 					</>

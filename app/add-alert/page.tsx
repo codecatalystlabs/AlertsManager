@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertTriangleIcon, LogIn, Home, Download } from "lucide-react";
+import { AlertTriangleIcon, LogIn, Home, FileDown, Loader2, Send, Phone } from "lucide-react";
 import { AuthService } from "@/lib/auth";
 import { getClientApiBaseUrl } from "@/lib/api-config";
 import {
@@ -198,38 +197,20 @@ export default function PublicAddAlertPage() {
 			<FlagStripe />
 
 			<div className="mx-auto max-w-7xl px-4 py-3 pb-20 sm:px-6 lg:px-8">
-				{/* Emergency contact — first, so someone with an emergency on
-				    their hands reads it before starting a form. */}
-				<Alert className="mb-3 py-2 surface-danger">
-					<AlertTriangleIcon className="h-4 w-4 text-destructive" aria-hidden />
-					<AlertDescription className="text-xs text-foreground">
-						<strong>Medical emergency?</strong> Call{" "}
-						<strong>0800-100-066</strong> (toll-free), SMS{" "}
-						<strong>6767</strong> or <strong>912</strong>, or go to the
-						nearest health facility. This form is for reporting
-						suspected disease outbreaks and public health concerns.
-					</AlertDescription>
-				</Alert>
-
 				{/* Main Form */}
 				{/* The flag-gradient band is the page header above; a second
 				    gradient bar on the card only repeated it. */}
-				<Card className="shadow-sm">
+				<Card>
 					<CardHeader className="border-b">
 						<CardTitle className="flex items-center gap-2 text-base font-semibold">
 							<AlertTriangleIcon className="h-5 w-5 text-primary" aria-hidden />
 							Report Health Alert
 						</CardTitle>
-						<p className="text-xs text-muted-foreground">
-							{isAuthenticated
-								? "Submit a health alert to the Ministry of Health surveillance system"
-								: "Anyone can report a health alert. Help us protect public health by reporting suspected cases."}
-						</p>
 					</CardHeader>
 					<CardContent className="pt-3">
 						<AddAlertForm
 							submitAlert={submitAlert}
-							successMessage="Alert submitted successfully! Thank you for reporting this health alert. The relevant authorities have been notified."
+							successMessage="Alert submitted successfully."
 							onSubmitStart={() => {
 								setSubmittedAlert(null);
 								setPdfError("");
@@ -244,19 +225,21 @@ export default function PublicAddAlertPage() {
 									<>
 										<div className="mt-2 flex flex-col gap-2 rounded-lg surface-success px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
 											<p className="text-sm text-success">
-												Would you like a copy for
-												your records? Download a PDF
-												of the alert you just
-												submitted.
+												Keep a PDF copy for your records.
 											</p>
 											<Button
 												type="button"
 												onClick={handleDownloadPdf}
 												disabled={isDownloadingPdf}
+												aria-busy={isDownloadingPdf || undefined}
+												variant="export"
 												size="sm"
-												className="font-semibold"
 											>
-												<Download className="h-4 w-4" aria-hidden />
+												{isDownloadingPdf ? (
+													<Loader2 className="animate-spin" aria-hidden />
+												) : (
+													<FileDown aria-hidden />
+												)}
 												{isDownloadingPdf
 													? "Preparing PDF…"
 													: "Download PDF copy"}
@@ -276,11 +259,12 @@ export default function PublicAddAlertPage() {
 										<Button
 											type="submit"
 											disabled={isSubmitting}
-											className="h-10 w-full px-8 font-semibold sm:w-auto"
+											className="w-full sm:w-auto"
 										>
+											<Send aria-hidden="true" />
 											{isSubmitting
-												? "Sending report…"
-												: "Send health alert"}
+												? "Sending signal…"
+												: "Send signal"}
 										</Button>
 									</div>
 								</div>
@@ -289,6 +273,45 @@ export default function PublicAddAlertPage() {
 					</CardContent>
 				</Card>
 
+				<aside
+					aria-labelledby="emergency-heading"
+					className="mt-4 rounded-lg border border-border bg-card p-4"
+				>
+					<div className="flex items-start gap-3">
+						<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+							<Phone className="h-4 w-4" aria-hidden />
+						</div>
+						<div className="min-w-0">
+							<h2 id="emergency-heading" className="text-sm font-semibold text-foreground">
+								Medical emergency?
+							</h2>
+							<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+								Call{" "}
+								<a
+									href="tel:0800100066"
+									className="whitespace-nowrap rounded-sm font-medium text-foreground underline decoration-border-strong underline-offset-4 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+								>
+									0800-100-066
+								</a>{" "}
+								(toll-free), SMS{" "}
+								<a
+									href="sms:6767"
+									className="rounded-sm font-medium text-foreground underline decoration-border-strong underline-offset-4 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+								>
+									6767
+								</a>{" "}
+								or{" "}
+								<a
+									href="sms:912"
+									className="rounded-sm font-medium text-foreground underline decoration-border-strong underline-offset-4 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+								>
+									912
+								</a>
+								, or go to the nearest health facility.
+							</p>
+						</div>
+					</div>
+				</aside>
 			</div>
 		</div>
 	);

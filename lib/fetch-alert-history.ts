@@ -134,6 +134,19 @@ export interface AlertHistoryDetail {
 	result?: string;
 	previousResult?: string;
 	details?: string;
+	/** poesgo_received / poesgo_updated, and the triage and verification a
+	 *  poesGo alert arrives with: the point of entry, how the alert landed
+	 *  ("verified" | "raw"), the district name it could not place, and
+	 *  poesGo's own status after a later event. recordedOnArrival marks a
+	 *  decision made at the POE and written here when the alert came in. */
+	poe?: string;
+	poeCode?: string;
+	landed?: string;
+	districtUnresolved?: string;
+	recordedOnArrival?: boolean;
+	poeStatus?: string;
+	closeCategory?: string;
+	closeNote?: string;
 }
 
 /** Safely parse the JSON detail blob; returns {} on absent/invalid detail. */

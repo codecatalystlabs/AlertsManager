@@ -150,9 +150,8 @@ function ChartCard({
 			<CardHeader className="pb-2">
 				<div className="flex items-center gap-2">
 					<Icon className="h-4 w-4 text-uganda-red" />
-					<CardTitle className="text-base">{title}</CardTitle>
+					<CardTitle className="text-base" title={description}>{title}</CardTitle>
 				</div>
-				<CardDescription className="text-[11px]">{description}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{isLoading ? (
@@ -247,11 +246,10 @@ export const DataCompletenessPanel = memo<PanelProps>(({ summary, isLoading }) =
 			<CardHeader className="pb-2">
 				<div className="flex items-center gap-2">
 					<ClipboardCheck className="h-4 w-4 text-uganda-red" />
-					<CardTitle className="text-base">How complete is the record?</CardTitle>
+					<CardTitle className="text-base">Record completeness</CardTitle>
 				</div>
 				<CardDescription className="text-[11px]">
-					Share of the {(summary?.total ?? 0).toLocaleString()} signals in scope with a usable value in
-					each field. What is missing here is left out of the rankings below, not guessed.
+					% of {(summary?.total ?? 0).toLocaleString()} signals with recorded values
 				</CardDescription>
 			</CardHeader>
 			<CardContent>

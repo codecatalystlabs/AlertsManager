@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
-import hotToast from "react-hot-toast";
+import { useConfidentialAccess, useConfidentialColleagues, useConfidentialAccessEditor } from "@/hooks/access/use-confidential-access";
 import { Loader2, Lock, LockOpen, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,13 +16,7 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useInvalidateAlerts } from "@/hooks/use-invalidate-alerts";
 import { altCode } from "@/lib/alt-code";
-import {
-	fetchConfidentialAccess,
-	fetchConfidentialColleagues,
-	saveConfidentialAccess,
-} from "@/lib/confidential-api";
 import {
 	type ConfidentialAccess,
 	type ConfidentialViewer,
@@ -43,23 +36,7 @@ import { cn } from "@/lib/utils";
  * Everyone left off sees the same locked row national accounts see.
  */
 
-/** Who may open signal `alertId`; null key while `enabled` is false. */
-export function useConfidentialAccess(alertId: number | null | undefined, enabled: boolean) {
-	return useSWR<ConfidentialAccess>(
-		enabled && alertId ? ["confidential-access", alertId] : null,
-		([, id]: [string, number]) => fetchConfidentialAccess(id),
-		{ revalidateOnFocus: false }
-	);
-}
-
-/** The accounts a signal can be limited to: the caller's own district's. */
-export function useConfidentialColleagues(enabled: boolean) {
-	return useSWR<ConfidentialViewer[]>(
-		enabled ? "confidential-colleagues" : null,
-		fetchConfidentialColleagues,
-		{ revalidateOnFocus: false }
-	);
-}
+export { useConfidentialAccess, useConfidentialColleagues } from "@/hooks/access/use-confidential-access";
 
 /** The list shows a search box once it is longer than this. */
 const SEARCH_FROM = 7;
@@ -278,48 +255,9 @@ interface EditorProps {
 
 /** The picker with its Save button, for one signal. */
 export function ConfidentialAccessEditor({ alertId, district, access, onDone, onCancel }: EditorProps) {
-	const user = useCurrentUser();
-	const selfId = user?.id ?? null;
-	const { mutate } = useSWRConfig();
-	const invalidateAlerts = useInvalidateAlerts();
-	const [peopleOnly, setPeopleOnly] = useState(access.peopleOnly);
-	const [selected, setSelected] = useState<Set<number>>(() => new Set(access.viewers.map((v) => v.id)));
-	const [saving, setSaving] = useState(false);
-
-	const before = useMemo(() => new Set(access.viewers.map((v) => v.id)), [access.viewers]);
-	const after = useMemo(() => {
-		if (!peopleOnly) return new Set<number>();
-		const s = new Set(selected);
-		if (selfId != null) s.add(selfId);
-		return s;
-	}, [peopleOnly, selected, selfId]);
-	const changed =
-		peopleOnly !== access.peopleOnly ||
-		(peopleOnly && (after.size !== before.size || [...after].some((id) => !before.has(id))));
-	// Narrowing — limiting it for the first time, or taking someone off —
-	// cancels open verification links (the API does it; say so first).
-	const narrowing =
-		peopleOnly && (!access.peopleOnly || [...before].some((id) => !after.has(id)));
-	const inactiveMembers = access.viewers.filter((v) => !v.eligible);
-
-	const save = async () => {
-		setSaving(true);
-		try {
-			const updated = await saveConfidentialAccess(alertId, peopleOnly, [...after]);
-			void mutate(["confidential-access", alertId], updated, { revalidate: false });
-			void invalidateAlerts();
-			hotToast.success(
-				updated.peopleOnly
-					? `${altCode(alertId)}: only ${viewerSentence(updated.viewers.map((v) => v.name))} can open it now.`
-					: `${altCode(alertId)}: ${everyoneInDistrictLabel(district).replace(/^All /, "all ")} can open it.`
-			);
-			onDone?.(updated);
-		} catch (e) {
-			hotToast.error(e instanceof Error ? e.message : "Could not change who can see this signal");
-		} finally {
-			setSaving(false);
-		}
-	};
+	const {
+		peopleOnly, setPeopleOnly, selected, setSelected, saving, changed, narrowing, inactiveMembers, save,
+	} = useConfidentialAccessEditor({ alertId, district, access, onDone });
 
 	return (
 		<div className="space-y-2.5">
@@ -334,8 +272,7 @@ export function ConfidentialAccessEditor({ alertId, district, access, onDone, on
 			/>
 			{narrowing && changed && (
 				<p className="text-xs text-muted-foreground">
-					Saving also cancels any verification links already sent for this signal. Send new ones if they are
-					still needed.
+					Saving cancels existing verification links.
 				</p>
 			)}
 			<div className="flex flex-wrap justify-end gap-2">
@@ -379,8 +316,7 @@ export function ConfidentialAccessDialog({
 						Who can see {target ? altCode(target.id) : "this signal"}?
 					</DialogTitle>
 					<DialogDescription className="text-xs">
-						Only {districtAccounts(target?.alertCaseDistrict)} with confidential access can be chosen. National
-						and regional accounts never can.
+						Limited to {districtAccounts(target?.alertCaseDistrict)} with confidential access.
 					</DialogDescription>
 				</DialogHeader>
 				{target && access.data ? (

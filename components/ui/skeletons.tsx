@@ -3,6 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { statCardLayoutClassName } from "@/components/ui/stat-card";
 import { LAYOUT } from "@/constants/layout";
 
 /**
@@ -16,20 +17,17 @@ import { LAYOUT } from "@/constants/layout";
 /** Single compact KPI/stat card placeholder (matches call-logs/alerts stats). */
 export function StatCardSkeleton({ className }: { className?: string }) {
 	return (
-		// Mirrors the real StatCard box model exactly (px-2 py-1.5, 7x7 icon,
-		// 12px label over a text-lg number) so the swap causes no shift.
+		// Use the same three rows as the loaded metric card.
 		<Card
 			className={cn(
 				LAYOUT.card,
-				"flex min-w-0 items-center gap-2 px-2 py-1.5",
+				statCardLayoutClassName,
 				className
 			)}
 		>
-			<Skeleton className="h-7 w-7 shrink-0 rounded-md" />
-			<div className="min-w-0 flex-1 space-y-1">
-				<Skeleton className="h-3 w-20" />
-				<Skeleton className="h-5 w-12" />
-			</div>
+			<Skeleton className="h-4 w-20 max-w-full" />
+			<Skeleton className="h-6 w-12 max-w-full" />
+			<Skeleton className="h-3.5 w-24 max-w-full" />
 		</Card>
 	);
 }

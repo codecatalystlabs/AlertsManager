@@ -127,9 +127,6 @@ function SignalNotificationBell() {
 						<p className="text-sm text-muted-foreground">
 							No new alerts
 						</p>
-						<p className="text-xs text-muted-foreground">
-							You&apos;ll be notified here when new alerts arrive.
-						</p>
 					</div>
 				) : (
 					<ScrollArea className="max-h-80">

@@ -189,8 +189,8 @@ export function SubcountyAlertsDialog({
 										swr.data.total > alerts.length
 											? ` — showing the ${alerts.length.toLocaleString()} most recent`
 											: ""
-									}. Click a row for full details; locked confidential signals cannot be opened.`
-								: "Signals behind this area's count on the map."}
+									}`
+								: "Signals in this area."}
 						</DialogDescription>
 					</DialogHeader>
 
@@ -223,13 +223,13 @@ export function SubcountyAlertsDialog({
 								<div className="flex items-center justify-end">
 									<Button
 										size="sm"
-										variant="ghost"
+										variant="export"
 										onClick={handleExportExcel}
 										disabled={exporting}
-										className="h-8 gap-1.5 text-muted-foreground hover:text-foreground"
+										aria-busy={exporting || undefined}
 									>
 										{exporting ? (
-											<Loader2 className="h-3.5 w-3.5 animate-spin" />
+											<Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
 										) : (
 											<ExcelIcon className="h-3.5 w-3.5" />
 										)}

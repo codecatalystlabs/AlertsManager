@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo } from "react";
-import { FileText, MapPin, RefreshCw } from "lucide-react";
+import { FileDown, MapPin, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -42,15 +42,15 @@ function ScopeField({
 	children: React.ReactNode;
 }) {
 	return (
-		<div className="space-y-1">
+		<div className="min-w-0 flex-1 basis-full space-y-1.5 sm:basis-40">
 			{/* A <label> only when there is a control to label; over a locked
 			    read-only chip it is plain text. */}
 			{htmlFor ? (
-				<Label htmlFor={htmlFor} className="text-[11px]">
+				<Label htmlFor={htmlFor} className="text-xs">
 					{label}
 				</Label>
 			) : (
-				<span className="block text-[11px] font-semibold leading-none tracking-wide text-foreground">{label}</span>
+				<span className="block text-xs font-semibold leading-none text-foreground">{label}</span>
 			)}
 			{children}
 		</div>
@@ -113,7 +113,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 			scopeLabel,
 		} = scope;
 
-		const fieldClass = "space-y-1 w-[180px] max-sm:w-full";
+		const fieldClass = "min-w-0 flex-1 basis-full space-y-1.5 sm:basis-40";
 		const triggerClass = "h-8 w-full text-xs";
 
 		const lockedChip =
@@ -150,7 +150,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 											? [{
 												key: "pdf",
 												label: "PDF report",
-												icon: <FileText className="h-4 w-4 text-primary" />,
+												icon: <FileDown className="h-4 w-4" aria-hidden />,
 												onSelect: onDownload,
 											}]
 											: []),
@@ -168,7 +168,11 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 						</>
 					}
 				/>
-				<div className="flex flex-wrap items-end gap-2">
+				<div
+					role="group"
+					aria-label={`${title} filters`}
+					className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-card p-3"
+				>
 					{scopedToDistrict ? (
 						<ScopeField label="District">
 							<div
@@ -176,7 +180,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 								title="You can only see data for your assigned district"
 							>
 								<MapPin className="h-3.5 w-3.5 text-primary" aria-hidden />
-								<span>{assignedDistrict || "No district assigned"}</span>
+								<span className="truncate">{assignedDistrict || "No district assigned"}</span>
 							</div>
 						</ScopeField>
 					) : scopedToRegion ? (
@@ -187,7 +191,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 									title={`You can only see data for your assigned area: ${areaLabel(scope.user)}`}
 								>
 									<MapPin className="h-3.5 w-3.5 text-primary" aria-hidden />
-									<span>{reocChip(assignedRegions, assignedDistricts)}</span>
+									<span className="truncate">{reocChip(assignedRegions, assignedDistricts)}</span>
 								</div>
 							</ScopeField>
 							{/* Narrow inside the area: several regions and districts at
@@ -201,6 +205,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 								hide={{ region: assignedRegions.length <= 1 }}
 								disabled={loading}
 								fieldClassName={fieldClass}
+								labelClassName="text-xs"
 								triggerClassName={triggerClass}
 							/>
 						</>
@@ -211,6 +216,7 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 							onChange={setLocation}
 							disabled={loading}
 							fieldClassName={fieldClass}
+							labelClassName="text-xs"
 							triggerClassName={triggerClass}
 						/>
 					)}
@@ -223,12 +229,13 @@ export const DashboardScopeBar = memo<DashboardScopeBarProps>(
 							divisionDistricts={assignedDistrict ? [assignedDistrict] : []}
 							disabled={loading}
 							fieldClassName={fieldClass}
+							labelClassName="text-xs"
 							triggerClassName={triggerClass}
 						/>
 					)}
 					<ScopeField label="Response type" htmlFor="dashboard-response">
 						<Select value={response} onValueChange={setResponse} disabled={loading}>
-							<SelectTrigger id="dashboard-response" className="h-8 w-[160px] text-xs">
+							<SelectTrigger id="dashboard-response" className="h-8 w-full text-xs">
 								<SelectValue placeholder="All response types" />
 							</SelectTrigger>
 							<SelectContent>

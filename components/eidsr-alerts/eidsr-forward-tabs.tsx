@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { CircleDashed, ClipboardCheck, Layers, type LucideIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
@@ -31,21 +32,25 @@ const FORWARD_TABS: Array<{
 	value: EidsrForwardTab;
 	label: string;
 	hint: string;
+	Icon: LucideIcon;
 }> = [
 	{
 		value: "all",
 		label: "All",
-		hint: "Every 6767 signal, newest sync first. New signals are logged into Raw Information as they arrive.",
+		hint: "All 6767 signals, whether logged into Raw Information or not.",
+		Icon: Layers,
 	},
 	{
 		value: "moved",
-		label: "In Raw Information",
-		hint: "Logged into Raw Information — automatically on sync, or moved in by hand — with the alert id and district each was given.",
+		label: "Logged",
+		hint: "Signals logged into Raw Information, automatically or manually.",
+		Icon: ClipboardCheck,
 	},
 	{
 		value: "not_moved",
 		label: "Not logged",
-		hint: "Not in Raw Information: older signals the sync does not log automatically. Move one in from its row menu if it still matters.",
+		hint: "Signals that have not been logged into Raw Information.",
+		Icon: CircleDashed,
 	},
 ];
 
@@ -57,36 +62,39 @@ function isForwardTab(value: string): value is EidsrForwardTab {
 
 export const EidsrForwardTabs = memo<EidsrForwardTabsProps>(
 	({ value, onChange, count }) => (
-		<div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-			<span className="text-xs font-medium text-muted-foreground">
-				Logged into Raw Information?
-				{typeof count === "number" && (
-					<span className="ml-1.5 font-normal tabular-nums">
-						{count.toLocaleString()}{" "}
-						{count === 1 ? "signal" : "signals"}
-					</span>
-				)}
+		<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+			<span className="shrink-0 text-xs font-medium text-muted-foreground">
+				Register status
 			</span>
 			<Tabs
 				value={value}
 				onValueChange={(next) => {
 					if (isForwardTab(next)) onChange(next);
 				}}
-				className="w-full sm:w-auto"
+				className="min-w-0 max-w-full"
 			>
-				<TabsList className="grid h-8 w-full grid-cols-3 bg-muted p-0.5 sm:w-auto">
-					{FORWARD_TABS.map((tab) => (
+				<TabsList
+					aria-label="Filter by whether a signal is logged into Raw Information"
+					className="flex h-auto flex-wrap gap-1.5 overflow-visible rounded-none bg-transparent p-0"
+				>
+					{FORWARD_TABS.map(({ value: tab, label, hint, Icon }) => (
 						<TabsTrigger
-							key={tab.value}
-							value={tab.value}
-							title={tab.hint}
-							className="h-7 px-3 text-xs font-medium text-muted-foreground transition-colors data-[state=active]:bg-background data-[state=active]:text-uganda-red data-[state=active]:shadow-sm"
+							key={tab}
+							value={tab}
+							title={hint}
+							className="h-9 gap-2 rounded-full border border-border bg-background px-3 text-xs font-medium text-muted-foreground transition-colors data-[state=inactive]:hover:border-border-strong data-[state=inactive]:hover:bg-muted data-[state=inactive]:hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
 						>
-							{tab.label}
+							<Icon className="h-3.5 w-3.5" aria-hidden />
+							{label}
 						</TabsTrigger>
 					))}
 				</TabsList>
 			</Tabs>
+			{typeof count === "number" && (
+				<span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+					{count.toLocaleString()} {count === 1 ? "signal" : "signals"}
+				</span>
+			)}
 		</div>
 	)
 );

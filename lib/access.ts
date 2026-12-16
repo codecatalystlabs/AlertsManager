@@ -180,6 +180,11 @@ interface PageRule {
 	path: string;
 	/** Opens for any ONE of these; null = any signed-in account. */
 	anyOf: readonly Permission[] | null;
+	/**
+	 * Opens for the built-in administrator only, whatever the role holds
+	 * (System configuration). The API refuses everyone else the same way.
+	 */
+	superAdminOnly?: true;
 }
 
 /**
@@ -203,6 +208,9 @@ export const PAGE_ACCESS: readonly PageRule[] = [
 		anyOf: [PERM.usersView, PERM.rolesManage, PERM.auditView, PERM.districtsConfidentialManage],
 	},
 	{ path: "/dashboard/dropdown-options", anyOf: [PERM.referenceManage] },
+	// System configuration: no permission opens it, so the role editor can't
+	// hand it out. Never a landing page.
+	{ path: "/dashboard/system", anyOf: [], superAdminOnly: true },
 	// Looking a facility up needs nothing; editing needs facilities.manage.
 	{ path: "/dashboard/facilities", anyOf: null },
 	{ path: "/dashboard/profile", anyOf: null },
@@ -235,8 +243,17 @@ function ruleFor(pathname: string): PageRule | undefined {
 export function canOpen(user: AccessSubject | null | undefined, pathname: string): boolean {
 	const rule = ruleFor(pathname);
 	if (!rule) return true;
+	if (rule.superAdminOnly) return user?.isSuperAdmin === true;
 	if (rule.anyOf === null) return !!user;
 	return canAny(user, ...rule.anyOf);
+}
+
+/**
+ * Whether a page is for the built-in administrator only. The sidebar hides
+ * these even before a session's permissions are known.
+ */
+export function isSuperAdminOnlyPage(pathname: string): boolean {
+	return ruleFor(pathname)?.superAdminOnly === true;
 }
 
 /**
@@ -246,7 +263,9 @@ export function canOpen(user: AccessSubject | null | undefined, pathname: string
  */
 export function firstOpenPath(user: AccessSubject | null | undefined): string {
 	if (!accessKnown(user)) return "/dashboard";
-	const page = PAGE_ACCESS.find((rule) => rule.anyOf !== null && canAny(user, ...rule.anyOf));
+	const page = PAGE_ACCESS.find(
+		(rule) => rule.anyOf !== null && !rule.superAdminOnly && canAny(user, ...rule.anyOf)
+	);
 	return page?.path ?? "/dashboard/profile";
 }
 

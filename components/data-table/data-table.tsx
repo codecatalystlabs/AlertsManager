@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import {
   type AggregationFnOption,
   type Column,
@@ -45,6 +46,7 @@ import {
 import toast from "react-hot-toast"
 
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -91,9 +93,9 @@ import {
   type TableController,
 } from "./toolbar"
 import type { AggregateKind, DataTableProps, Density } from "./types"
-import { pinSignature, useColumnLayout } from "./use-column-layout"
-import { useSearchHighlight } from "./use-search-highlight"
-import { type SavedView, type TablePreferences, useIsomorphicLayoutEffect, useTablePreferences } from "./use-table-preferences"
+import { pinSignature, useColumnLayout } from "@/hooks/data-table/use-column-layout"
+import { useSearchHighlight } from "@/hooks/data-table/use-search-highlight"
+import { type SavedView, type TablePreferences, useIsomorphicLayoutEffect, useTablePreferences } from "@/hooks/data-table/use-table-preferences"
 import {
   ACTIONS_COLUMN_ID,
   EXPAND_COLUMN_ID,
@@ -135,18 +137,6 @@ function fromInteractive(target: EventTarget | null): boolean {
         'button, a, input, select, textarea, label, [role="menuitem"], [role="checkbox"], [data-row-click-ignore]'
       )
     )
-  )
-}
-
-function useMediaQuery(query: string): boolean {
-  return React.useSyncExternalStore(
-    (notify) => {
-      const mql = window.matchMedia(query)
-      mql.addEventListener("change", notify)
-      return () => mql.removeEventListener("change", notify)
-    },
-    () => window.matchMedia(query).matches,
-    () => false
   )
 }
 
@@ -470,12 +460,13 @@ export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, 
 
   // Clear the table's own column-filter state when the parent signals a reset,
   // so header funnels, chips and popover inputs visually clear too.
-  const didMountResetRef = React.useRef(false)
+  // Compared with the last key seen rather than skipped once on mount: React
+  // runs mount effects twice in development, and a skip-once flag would then
+  // clear the filters the table starts with (a deep link's ?alert_id=).
+  const lastResetKeyRef = React.useRef(filtersResetKey)
   React.useEffect(() => {
-    if (!didMountResetRef.current) {
-      didMountResetRef.current = true
-      return
-    }
+    if (lastResetKeyRef.current === filtersResetKey) return
+    lastResetKeyRef.current = filtersResetKey
     setColumnFilters([])
   }, [filtersResetKey])
 
@@ -1477,11 +1468,11 @@ export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, 
   ) : showSkeleton ? (
     <div className="grid gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="dt-card space-y-2">
+        <Card key={i} className="dt-card space-y-2">
           <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
           <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
           <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
-        </div>
+        </Card>
       ))}
     </div>
   ) : items.length === 0 ? (

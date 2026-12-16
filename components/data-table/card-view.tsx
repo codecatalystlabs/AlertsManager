@@ -1,10 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { useCardLanes } from "@/hooks/data-table/use-card-lanes"
 import { type Cell, type Row, flexRender } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronDown, ChevronRight } from "lucide-react"
 
+import { Card, cardActiveClassName, cardInteractiveClassName } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 import type { DisplayItem, VirtualApi } from "./table-rows"
@@ -16,8 +18,6 @@ import {
   isSyntheticColumn,
 } from "./utils"
 
-const CARD_MIN_WIDTH = 280
-const GAP = 8
 const FIELD_LIMIT = 8
 
 interface CardProps<TData> {
@@ -57,13 +57,18 @@ function RowCardImpl<TData>({
   const shown = showAll ? rest : rest.slice(0, FIELD_LIMIT)
 
   return (
-    <div
+    <Card
       id={domId}
       data-row-id={row.id}
       data-state={selected ? "selected" : undefined}
       data-active={active || undefined}
       data-clickable={clickable || undefined}
-      className={cn("dt-card", className)}
+      className={cn(
+        "dt-card",
+        clickable && cardInteractiveClassName,
+        (selected || active) && cardActiveClassName,
+        className
+      )}
     >
       {renderCard ? (
         renderCard(row)
@@ -79,13 +84,13 @@ function RowCardImpl<TData>({
             {actions && <div className="-mr-1 -mt-0.5 shrink-0">{flexRender(actions.column.columnDef.cell, actions.getContext())}</div>}
           </div>
           {shown.length > 0 && (
-            <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1">
+            <dl id={`${domId}-fields`} className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1">
               {shown.map((cell) => (
                 <React.Fragment key={cell.id}>
-                  <dt className="truncate text-[10px] font-medium uppercase leading-5 tracking-wide text-muted-foreground">
+                  <dt className="truncate text-[11px] font-medium leading-4 text-muted-foreground">
                     {getColumnLabel(cell.column)}
                   </dt>
-                  <dd className="min-w-0 truncate text-[13px] leading-5" data-dt-cell>
+                  <dd className="min-w-0 truncate text-xs leading-4" data-dt-cell>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </dd>
                 </React.Fragment>
@@ -96,16 +101,18 @@ function RowCardImpl<TData>({
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-action hover:underline"
+              aria-expanded={showAll}
+              aria-controls={`${domId}-fields`}
+              className="mt-1.5 inline-flex items-center gap-1 rounded-sm text-[11px] font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
             >
-              {showAll ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              {showAll ? <ChevronDown className="h-3 w-3" aria-hidden /> : <ChevronRight className="h-3 w-3" aria-hidden />}
               {showAll ? "Fewer fields" : `${rest.length - FIELD_LIMIT} more fields`}
             </button>
           )}
           {expanded && renderSubComponent && <div className="mt-2 border-t pt-2">{renderSubComponent(row)}</div>}
         </>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -119,10 +126,11 @@ export function GroupCardHeader<TData>({ row, expanded }: { row: Row<TData>; exp
     <button
       type="button"
       onClick={row.getToggleExpandedHandler()}
+      aria-expanded={expanded}
       className="flex w-full items-center gap-2 rounded-md border bg-muted/60 px-3 py-1.5 text-left text-xs"
       style={{ marginLeft: row.depth * 12 }}
     >
-      <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", expanded && "rotate-90")} />
+      <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", expanded && "rotate-90")} aria-hidden />
       {groupedCell && (
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{getColumnLabel(groupedCell.column)}</span>
       )}
@@ -132,27 +140,6 @@ export function GroupCardHeader<TData>({ row, expanded }: { row: Row<TData>; exp
       </span>
     </button>
   )
-}
-
-/** Cards laid out in lines of as many as fit the width. */
-function useLanes(ref: React.RefObject<HTMLDivElement | null>, forceSingle: boolean) {
-  const [lanes, setLanes] = React.useState(1)
-  React.useEffect(() => {
-    const el = ref.current
-    if (!el || forceSingle || typeof ResizeObserver === "undefined") {
-      setLanes(1)
-      return
-    }
-    const update = () => {
-      const w = el.clientWidth - 16
-      setLanes(Math.max(1, Math.floor((w + GAP) / (CARD_MIN_WIDTH + GAP))))
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref, forceSingle])
-  return lanes
 }
 
 type Line<TData> = { key: string; items: DisplayItem<TData>[]; group: boolean }
@@ -195,7 +182,7 @@ export function CardGrid<TData>({
   estimateSize: number
   apiRef: React.MutableRefObject<VirtualApi | null>
 }) {
-  const lanes = useLanes(scrollRef, single)
+  const lanes = useCardLanes(scrollRef, single)
   const lines = React.useMemo(() => toLines(items, lanes), [items, lanes])
   const lineOf = React.useMemo(() => {
     const map = new Map<number, number>()

@@ -71,13 +71,6 @@ export default function ReportsPage() {
 		<div className={LAYOUT.pageGap}>
 			<PageHeader
 				title="Summaries / Reports"
-				description={
-					<>
-						Overview breaks every signal down by time, place, source and outcome. The EVD tabs
-						count signals recorded as EVD/VHF. Regional and District performance score each
-						region&apos;s and district&apos;s EBS steps; Presentation builds the weekly management deck.
-					</>
-				}
 			/>
 
 			<Tabs defaultValue="overview" className="w-full">

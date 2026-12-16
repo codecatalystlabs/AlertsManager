@@ -156,9 +156,8 @@ export function EidsrMessageEditDialog({
 			<DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col">
 				<DialogHeader>
 					<DialogTitle>Edit 6767 record #{message?.id}</DialogTitle>
-					<DialogDescription>
-						Correct the details of this SMS (6767) record. Text fields are
-						saved exactly as typed.
+					<DialogDescription className="sr-only">
+						Edit the SMS record.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -199,7 +198,6 @@ export function EidsrMessageEditDialog({
 									</Field>
 									<Field
 										label="Status"
-										hint="Saved exactly as typed. Keep the spelling the record already uses."
 									>
 										<Input
 											value={form.status}
@@ -244,7 +242,6 @@ export function EidsrMessageEditDialog({
 									</Field>
 									<Field
 										label="Sex"
-										hint="Saved exactly as typed, e.g. Male or Female."
 									>
 										<Input
 											value={form.alertCaseSex}

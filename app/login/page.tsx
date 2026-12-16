@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Card,
 	CardContent,
-	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
@@ -163,10 +162,6 @@ export default function LoginPage() {
 						"Sign in with MoH account"
 					)}
 				</Button>
-				<p className="text-pretty text-center text-xs leading-relaxed text-muted-foreground">
-					Use the Ministry of Health account you use for other MoH systems. Forgotten your password? Reset it
-					on the MoH sign-in page.
-				</p>
 			</div>
 		);
 	} else if (emergency && !config.localFallback) {
@@ -190,8 +185,7 @@ export default function LoginPage() {
 					<div className="surface-warning space-y-0.5 rounded-md border px-3 py-2">
 						<p className="text-sm font-semibold text-foreground">Administrator emergency sign-in</p>
 						<p className="text-xs leading-relaxed text-foreground">
-							Only for when MoH sign-in is unavailable. Administrator accounts only; every use is
-							recorded.
+							Administrators only. Use when MoH sign-in is unavailable; access is logged.
 						</p>
 					</div>
 				)}
@@ -283,7 +277,7 @@ export default function LoginPage() {
 				    squeezed the title into a sliver on phones. */}
 				<CardHeader className="items-center space-y-2 px-6 pb-2 pt-6 text-center">
 					<Image
-						src="/logo.png"
+						src="/moh-seal.png"
 						alt="Uganda Ministry of Health logo"
 						width={84}
 						height={84}
@@ -291,11 +285,8 @@ export default function LoginPage() {
 					/>
 					<div>
 						<CardTitle className="text-lg text-foreground">
-							Ministry of Health Uganda
+							Health Alert Management
 						</CardTitle>
-						<CardDescription className="mt-0.5 text-sm">
-							Alert Management Portal
-						</CardDescription>
 					</div>
 				</CardHeader>
 				<CardContent className="px-6 pb-6">{body}</CardContent>

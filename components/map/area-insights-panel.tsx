@@ -8,13 +8,13 @@ import {
 	ChevronDown,
 	ChevronUp,
 	Clock,
-	Filter,
 	Loader2,
 	X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
 import { alertResponse } from "@/constants";
 import { altCode } from "@/lib/alt-code";
 import { deriveAlertOutcome } from "@/lib/alert-outcome";
@@ -384,13 +384,13 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 				{/* Hero */}
 				<div className="space-y-1">
 					<div className="flex items-center gap-1.5">
-						<span className="truncate text-base font-semibold text-gray-900">{areaName}</span>
+						<span className="truncate text-base font-semibold text-foreground">{areaName}</span>
 						<span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
 							{areaKind}
 						</span>
 					</div>
 					<div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-						<span className="text-2xl font-bold tabular-nums text-gray-900">
+						<span className="text-xl font-semibold tabular-nums text-foreground">
 							{total.toLocaleString()}
 						</span>
 						<span className="text-xs text-muted-foreground">
@@ -516,14 +516,7 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 						)}
 
 						{conditions.length > 0 && (
-							<Section
-								title="Conditions"
-								aside={
-									<span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-										<Filter className="h-2.5 w-2.5" /> click to filter
-									</span>
-								}
-							>
+							<Section title="Conditions">
 								<div className="space-y-1">
 									{conditionsShown.map((c) => {
 										const filterable = Boolean(c.value && RESPONSE_CODES.has(c.value));
@@ -582,16 +575,17 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 
 						{insights.facilities.total > 0 && (
 							<Section title="Health facilities">
-								<div className="grid grid-cols-3 gap-1.5 text-center">
+								<div className="grid grid-cols-3 gap-2">
 									{[
 										{ label: "Active", value: insights.facilities.total },
 										{ label: "Functional", value: insights.facilities.functional },
 										{ label: "Reporting", value: insights.facilities.reporting },
 									].map((s) => (
-										<div key={s.label} className="rounded-md border bg-muted/30 px-1 py-1.5">
-											<div className="text-sm font-semibold tabular-nums">{s.value.toLocaleString()}</div>
-											<div className="text-[10px] text-muted-foreground">{s.label}</div>
-										</div>
+										<StatCard
+											key={s.label}
+											title={s.label}
+											value={s.value.toLocaleString()}
+										/>
 									))}
 								</div>
 								{insights.total > 0 && insights.facilities.functional > 0 && (
@@ -659,8 +653,7 @@ export function AreaInsightsPanel(props: AreaInsightsPanelProps) {
 
 						{insights.unplotted > 0 && (
 							<p className="text-[10px] text-muted-foreground">
-								+{insights.unplotted.toLocaleString()} signal{insights.unplotted === 1 ? "" : "s"} in
-								scope whose district matches no boundary — not on the map.
+								{insights.unplotted.toLocaleString()} with unmatched districts not plotted.
 							</p>
 						)}
 					</div>

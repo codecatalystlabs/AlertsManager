@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useAccessLog, type AccessLogTable } from "@/hooks/access/use-access-log";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,13 +14,10 @@ import {
 } from "@/components/ui/select";
 import { can, PERM } from "@/lib/access";
 import { auditSentence } from "@/lib/access-admin";
-import { fetchAccessAudit, type AuditPage, type PermissionGroup } from "@/lib/access-api";
+import type { PermissionGroup } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
 import { formatDateTime, formatTimeAgo } from "@/lib/format-date";
 import { labelFor } from "@/components/access/permission-labels";
-
-type Table = "all" | "users" | "roles";
-const PAGE_SIZE = 25;
 
 /**
  * The Access log tab: who changed which account or role, and when — each
@@ -28,49 +26,19 @@ const PAGE_SIZE = 25;
  */
 export function AccessLogPanel({ actor, groups }: { actor: User | null; groups: PermissionGroup[] }) {
 	const allowed = can(actor, PERM.auditView);
-	const [table, setTable] = useState<Table>("all");
-	const [page, setPage] = useState(1);
-	const [data, setData] = useState<AuditPage | null>(null);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
+	const { table, setTable, page, setPage, data, loading, error, pages } = useAccessLog(allowed);
 	const label = useMemo(() => labelFor(groups), [groups]);
 
-	useEffect(() => {
-		if (!allowed) return;
-		let cancelled = false;
-		setLoading(true);
-		fetchAccessAudit({ page, limit: PAGE_SIZE, table })
-			.then((d) => {
-				if (cancelled) return;
-				setData(d);
-				setError(null);
-			})
-			.catch((err) => {
-				if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load the access log");
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [allowed, page, table]);
-
 	if (!allowed) return null;
-
-	const pages = data?.pagination.pages ?? 1;
 
 	return (
 		<Card>
 			<CardContent className="space-y-2 p-2.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<p className="text-sm text-muted-foreground">
-						Every change to an account or a role, newest first.
-					</p>
 					<Select
 						value={table}
 						onValueChange={(v) => {
-							setTable(v as Table);
+							setTable(v as AccessLogTable);
 							setPage(1);
 						}}
 					>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRolesManagement } from "@/hooks/access/use-roles-management";
 import { Copy, Eye, Lock, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { useToast } from "@/hooks/use-toast";
-import { can, PERM, SCOPE_LABEL } from "@/lib/access";
-import { canAssignRole } from "@/lib/access-admin";
-import { deleteRole, type PermissionGroup, type Role } from "@/lib/access-api";
+import { SCOPE_LABEL } from "@/lib/access";
+import type { PermissionGroup, Role } from "@/lib/access-api";
 import type { User } from "@/lib/auth";
-import { draftFor, RoleEditorDialog, type RoleDraft } from "@/components/access/role-editor-dialog";
+import { RoleEditorDialog } from "@/components/access/role-editor-dialog";
 
 interface RolesPanelProps {
 	actor: User | null;
@@ -39,59 +37,23 @@ interface RolesPanelProps {
  * nothing for an account that may not see roles.
  */
 export function RolesPanel({ actor, roles, loading, error, onReload, groups, onShowMissingArea }: RolesPanelProps) {
-	const { toast } = useToast();
-	const canManage = can(actor, PERM.rolesManage);
-	const canSee = canManage || can(actor, PERM.usersView);
-
-	const [editorOpen, setEditorOpen] = useState(false);
-	const [draft, setDraft] = useState<RoleDraft>(() => draftFor(null));
-	const [deleting, setDeleting] = useState<Role | null>(null);
-	const [isDeleting, setIsDeleting] = useState(false);
-
+	const {
+		canManage, canSee, editorOpen, setEditorOpen, draft, deleting, setDeleting, isDeleting, deleteError,
+		mayChange, open, handleDelete,
+	} = useRolesManagement(actor, onReload);
 	if (!canSee) return null;
-
 	const total = groups.reduce((n, g) => n + g.permissions.length, 0);
-	/** Whether the actor may edit or delete this role (the server's rule). */
-	const mayChange = (r: Role) => canManage && !r.isSystem && canAssignRole(actor, r);
-
-	const open = (role: Role | null, duplicate = false) => {
-		setDraft(draftFor(role, duplicate));
-		setEditorOpen(true);
-	};
-
-	const handleDelete = async () => {
-		if (!deleting) return;
-		setIsDeleting(true);
-		try {
-			await deleteRole(deleting.id);
-			toast({ title: `Role ${deleting.name} deleted` });
-			setDeleting(null);
-			onReload();
-		} catch (err) {
-			toast({
-				title: "Could not delete the role",
-				description: err instanceof Error ? err.message : undefined,
-				variant: "destructive",
-			});
-		} finally {
-			setIsDeleting(false);
-		}
-	};
 
 	return (
 		<div className="space-y-2.5">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="text-sm text-muted-foreground">
-					A role is a set of permissions and how much of the country its holders see. The regions or district
-					are chosen on each account.
-				</p>
-				{canManage && (
+			{canManage && (
+				<div className="flex justify-end">
 					<Button size="sm" className="h-8 gap-1.5" onClick={() => open(null)}>
 						<Plus className="h-4 w-4" />
 						New role
 					</Button>
-				)}
-			</div>
+				</div>
+			)}
 
 			<Card>
 				<CardContent className="p-0">
@@ -246,10 +208,14 @@ export function RolesPanel({ actor, roles, loading, error, onReload, groups, onS
 			<ConfirmDeleteDialog
 				open={deleting !== null}
 				onOpenChange={(next) => !next && setDeleting(null)}
-				title={`Delete role ${deleting?.name ?? ""}?`}
-				description="Nobody holds this role. Deleting it cannot be undone; the access log keeps a record of it."
+				title="Delete role?"
+				itemName={deleting?.name}
+				description="Nobody holds this role. Deletion cannot be undone."
+				error={deleteError}
 				isDeleting={isDeleting}
 				onConfirm={() => void handleDelete()}
+				confirmLabel="Delete role"
+				confirmingLabel="Deleting…"
 			/>
 		</div>
 	);

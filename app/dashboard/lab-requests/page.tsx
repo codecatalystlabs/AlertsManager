@@ -119,19 +119,12 @@ export default function LabRequestsPage() {
 
 	const counts = data?.counts;
 	const total = data?.total ?? 0;
-	const current = LAB_VIEWS.find((v) => v.key === view);
 
 	return (
 		<div className={LAYOUT.pageGap}>
 			<PageHeader
 				title="Lab Requests"
 				icon={FlaskConical}
-				description={
-					<>
-						Test requests sent to the laboratory system, and the results it sends back. Raise a
-						request from a signal&apos;s menu in the Signal Register.
-					</>
-				}
 				actions={
 					<Button
 						onClick={() => void refetch()}
@@ -150,9 +143,7 @@ export default function LabRequestsPage() {
 				<div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
 					<PlugZap className="mt-0.5 h-4 w-4 shrink-0" />
 					<p>
-						No laboratory system is connected to this server yet. Requests are recorded but not
-						sent; they wait on the Failed tab and can be resent once an administrator connects
-						it.
+						Laboratory not connected. Requests are saved under Failed and can be resent after connection.
 					</p>
 				</div>
 			)}
@@ -176,8 +167,6 @@ export default function LabRequestsPage() {
 					))}
 				</TabsList>
 			</Tabs>
-
-			{current && <p className="text-xs text-muted-foreground">{current.hint}</p>}
 
 			{error && <ErrorAlert error={error} onRetry={() => void refetch()} />}
 

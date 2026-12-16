@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo } from "react";
+import { useTickingNow } from "@/hooks/use-ticking-now";
 import { CloudDownload, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LAYOUT } from "@/constants/layout";
@@ -11,16 +12,6 @@ import type { NdwSyncProgress, NdwSyncSummary } from "@/lib/fetch-ndw-alerts";
 import { cn } from "@/lib/utils";
 
 const HOUR = 3_600_000;
-
-/** Re-render every minute so "12 min ago" does not freeze. */
-function useMinuteClock(): number {
-	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		const t = setInterval(() => setNow(Date.now()), 60_000);
-		return () => clearInterval(t);
-	}, []);
-	return now;
-}
 
 type Freshness = "syncing" | "failed" | "fresh" | "stale" | "old";
 
@@ -82,7 +73,7 @@ interface NdwSyncPillProps {
 export const NdwSyncPill = memo<NdwSyncPillProps>(
 	({ feed, sync, isSyncing, progress, onSync }) => {
 		const canSync = feedActions(useCurrentUser(), feed).sync;
-		const now = useMinuteClock();
+		const now = useTickingNow().getTime();
 		const state = freshnessOf(sync, isSyncing, now);
 		const ended = sync?.lastSyncEndedAt ?? null;
 		const added = sync?.addedInLastSync ?? 0;
@@ -165,7 +156,7 @@ NdwSyncPill.displayName = "NdwSyncPill";
 
 interface NdwPageHeaderProps extends NdwSyncPillProps {
 	title: string;
-	description: string;
+	description?: string;
 	onRefresh: () => void;
 	isRefreshing?: boolean;
 }
@@ -180,7 +171,7 @@ export const NdwPageHeader = memo<NdwPageHeaderProps>(
 		<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 			<div className="min-w-0">
 				<h1 className={LAYOUT.pageTitle}>{title}</h1>
-				<p className={LAYOUT.pageSubtitle}>{description}</p>
+				{description && <p className={LAYOUT.pageSubtitle}>{description}</p>}
 			</div>
 			<div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
 				<Button

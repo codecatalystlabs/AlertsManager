@@ -25,7 +25,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, cardSurfaceClassName } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -377,7 +377,7 @@ export default function ProfilePage() {
 
 							<p className="mt-4 flex items-start gap-1.5 text-[11px] leading-snug text-slate-300">
 								<Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-								Role, jurisdiction and username are managed by a system administrator.
+								Administrator-managed role, jurisdiction and username.
 							</p>
 						</div>
 					</div>
@@ -413,16 +413,15 @@ export default function ProfilePage() {
 						<TabsContent value="profile" className="mt-0 space-y-4">
 							<form
 								aria-labelledby="personal-details-heading"
-								className="overflow-hidden rounded-2xl border bg-white shadow-sm"
+								className={cn(cardSurfaceClassName, "overflow-hidden")}
 								onSubmit={(e) => {
 									e.preventDefault();
 									if (isEditing && !saving) void handleSave();
 								}}
 							>
-								<div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+								<div className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-2.5">
 									<div>
-										<h2 id="personal-details-heading" className="text-base font-semibold text-slate-950">Personal details</h2>
-										<p className="text-xs text-muted-foreground">How colleagues and the system identify you.</p>
+										<h2 id="personal-details-heading" className="text-sm font-semibold text-foreground">Personal details</h2>
 									</div>
 									{isEditing ? (
 										<div className="flex gap-2">
@@ -479,10 +478,9 @@ export default function ProfilePage() {
 						</TabsContent>
 
 						<TabsContent value="activity" className="mt-0">
-							<section className="rounded-2xl border bg-white p-5 shadow-sm">
-								<h2 className="text-base font-semibold text-slate-950">Account activity</h2>
-								<p className="text-xs text-muted-foreground">Key moments in the life of this account.</p>
-								<ol className="relative mt-5 space-y-5 border-l border-slate-200 pl-6">
+							<section className={cn(cardSurfaceClassName, "px-3 py-2.5")}>
+								<h2 className="text-sm font-semibold text-foreground">Account activity</h2>
+								<ol className="relative mt-3 space-y-3 border-l border-border pl-6">
 									{[
 										["Last sign-in", user.lastLoginAt ? formatDate(user.lastLoginAt) : "Not recorded", KeyRound],
 										["Profile last updated", formatDate(user.updatedAt), Edit3],
@@ -491,10 +489,10 @@ export default function ProfilePage() {
 										const I = Icon as ComponentType<{ className?: string }>;
 										return (
 											<li key={label as string} className="relative">
-												<span className="absolute -left-[2.15rem] flex h-6 w-6 items-center justify-center rounded-full border bg-white">
+												<span className="absolute -left-[2.15rem] flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card">
 													<I className="h-3 w-3 text-muted-foreground" />
 												</span>
-												<p className="text-sm font-medium text-slate-900">{label as string}</p>
+												<p className="text-sm font-medium text-foreground">{label as string}</p>
 												<p className="text-xs text-muted-foreground">{when as string}</p>
 											</li>
 										);
@@ -532,7 +530,7 @@ function DetailRow({
 }) {
 	const showInput = editing && input;
 	return (
-		<div className={cn("grid items-center gap-1 px-5 sm:grid-cols-[9rem_1fr_auto] sm:gap-4", showInput ? "py-3" : "py-3.5")}>
+		<div className="grid items-center gap-1 px-3 py-2.5 sm:grid-cols-[9rem_1fr_auto] sm:gap-3">
 			{showInput && fieldId ? (
 				<Label htmlFor={fieldId}>{label}</Label>
 			) : (
@@ -542,7 +540,7 @@ function DetailRow({
 				{showInput ? (
 					input
 				) : value ? (
-					<span className={cn("block truncate text-sm font-semibold text-slate-900", mono && "font-mono")}>{value}</span>
+					<span className={cn("block truncate text-sm font-medium text-foreground", mono && "font-mono")}>{value}</span>
 				) : (
 					<span className="text-sm italic text-muted-foreground">{locked ? "Not assigned" : "Not added"}</span>
 				)}
@@ -569,11 +567,11 @@ function CompletenessCard({
 	const r = 18;
 	const c = 2 * Math.PI * r;
 	return (
-		<div className="rounded-2xl border bg-white p-4 shadow-sm">
+		<Card className="px-3 py-2.5">
 			<div className="flex items-center gap-3">
 				<div className="relative h-11 w-11 shrink-0">
 					<svg viewBox="0 0 44 44" className="-rotate-90">
-						<circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" className="stroke-slate-100" />
+						<circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" className="stroke-muted" />
 						<circle
 							cx="22" cy="22" r={r} fill="none" strokeWidth="4" strokeLinecap="round"
 							className="stroke-uganda-red"
@@ -581,16 +579,13 @@ function CompletenessCard({
 							strokeDashoffset={c * (1 - completeness / 100)}
 						/>
 					</svg>
-					<span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-slate-900">
+					<span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-foreground">
 						{completeness}%
 					</span>
 				</div>
 				<div>
-					<p className="text-sm font-semibold text-slate-950">
+					<p className="text-sm font-semibold text-foreground">
 						{completeness === 100 ? "Profile complete" : "Finish your profile"}
-					</p>
-					<p className="text-xs text-muted-foreground">
-						Complete profiles help district teams reach you during an outbreak.
 					</p>
 				</div>
 			</div>
@@ -598,13 +593,13 @@ function CompletenessCard({
 				<button
 					type="button"
 					onClick={onEdit}
-					className="mt-3 flex w-full items-center justify-between rounded-lg border border-dashed px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+					className="mt-2 flex w-full items-center justify-between rounded-md border border-dashed px-3 py-2 text-left text-xs text-foreground hover:bg-muted"
 				>
 					<span>Add your {missing[0]}</span>
 					<span className="font-semibold text-uganda-red">+</span>
 				</button>
 			)}
-		</div>
+		</Card>
 	);
 }
 
@@ -632,11 +627,11 @@ function YourAccessCard({ user }: { user: User }) {
 	const scoped = isDistrictScoped(user) || isRegionScoped(user);
 
 	return (
-		<Card className="shadow-sm">
-			<CardContent>
+		<Card>
+			<CardContent className="pt-2.5">
 				<div className="mb-3 flex items-center gap-2">
 					<ShieldCheck className="h-4 w-4 text-success" aria-hidden />
-					<h2 className="text-sm font-semibold text-slate-950">Your access</h2>
+					<h2 className="text-sm font-semibold text-foreground">Your access</h2>
 				</div>
 				<div className="space-y-3">
 					<div>
@@ -649,7 +644,7 @@ function YourAccessCard({ user }: { user: User }) {
 						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
 							{isDistrictScoped(user) ? "District" : "Area"}
 						</p>
-						<p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-900">
+						<p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
 							<MapPin className="h-3.5 w-3.5 text-uganda-red" />
 							{areaLabel(user)}
 						</p>
@@ -664,14 +659,14 @@ function YourAccessCard({ user }: { user: User }) {
 							What you can do
 						</p>
 						{user.isSuperAdmin ? (
-							<p className="mt-1 text-sm text-slate-900">All permissions (built-in administrator)</p>
+							<p className="mt-1 text-sm text-foreground">All permissions (built-in administrator)</p>
 						) : held.length === 0 ? (
 							<p className="mt-1 text-sm text-muted-foreground">No permissions.</p>
 						) : (
 							<dl className="mt-1 space-y-1.5">
 								{held.map((g) => (
 									<div key={g.group}>
-										<dt className="text-xs font-medium text-slate-700">{g.group}</dt>
+										<dt className="text-xs font-medium text-foreground">{g.group}</dt>
 										<dd className="text-xs text-muted-foreground">{g.labels.join(" · ")}</dd>
 									</div>
 								))}
@@ -690,15 +685,14 @@ const MIN_PASSWORD = 8;
 /** Where a MoH-signed-in person changes their password: the MoH account page. */
 function MohAccountCard({ accountUrl }: { accountUrl?: string }) {
 	return (
-		<Card className="shadow-sm">
-			<CardContent className="space-y-3">
+		<Card>
+			<CardContent className="space-y-3 pt-2.5">
 				<div className="flex items-center gap-2">
 					<KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden />
-					<h2 className="text-sm font-semibold text-slate-950">Password</h2>
+					<h2 className="text-sm font-semibold text-foreground">Password</h2>
 				</div>
 				<p className="max-w-[65ch] text-pretty text-sm text-muted-foreground">
-					You sign in with your Ministry of Health account. Change your password, your name or your email, and
-					see where you are signed in, on the MoH account page. Changes reach this system the next time you sign in.
+					Manage your password in your MoH account.
 				</p>
 				{accountUrl && (
 					<Button asChild size="sm" variant="outline" className="gap-1.5">
@@ -770,11 +764,11 @@ function ChangePasswordCard({ title = "Change password" }: { title?: string }) {
 
 
 	return (
-		<Card className="shadow-sm">
-			<CardContent>
+		<Card>
+			<CardContent className="pt-2.5">
 				<div className="mb-3 flex items-center gap-2">
 					<KeyRound className="h-4 w-4 text-muted-foreground" />
-					<h2 className="text-sm font-semibold text-slate-950">{title}</h2>
+					<h2 className="text-sm font-semibold text-foreground">{title}</h2>
 				</div>
 				<form
 					className="space-y-3"

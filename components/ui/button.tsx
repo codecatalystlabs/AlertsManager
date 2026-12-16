@@ -5,59 +5,51 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 /*
- * One button, every state.
- *
- * - Radius matches the form fields (rounded-lg) so a button beside an input
- *   reads as the same family; xs drops to rounded-md to stay optically equal
- *   at 24px.
- * - Filled variants carry a 1px top highlight and a short, offset shadow —
- *   they sit ON the page. Outline buttons take the same shadow-sm the inputs
- *   use. Ghost and link stay flat.
- * - Hover steps the fill darker (tokens --*-hover), never more transparent.
- * - Pressed gives a small physical yield (scale .97); reduced motion keeps it
- *   still. An open menu trigger (Radix data-state=open) holds its hover fill
- *   so you can see which button the menu belongs to.
+ * Match POE's compact sizing, rounded corners and quiet shadows while keeping
+ * Alerts' theme tokens and existing variant names. Tailwind 3's shadow-sm is
+ * the same shadow as POE's Tailwind 4 shadow-xs. Explicit heights preserve the
+ * compact overrides used by table and toolbar actions.
  */
 const buttonVariants = cva(
   [
-    "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium",
-    "touch-manipulation ring-offset-background transition-[color,background-color,border-color,transform] duration-150 ease-out",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-    "active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
-    "disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none",
-    "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+    "inline-flex shrink-0 select-none items-center justify-center gap-1.5 rounded-md text-center font-medium",
+    "touch-manipulation transition-colors motion-reduce:transition-none",
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+    "disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0",
   ].join(" "),
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_0_hsl(0_0%_100%/0.14),0_1px_2px_0_hsl(358_60%_18%/0.28)] hover:bg-primary-hover data-[state=open]:bg-primary-hover",
+          "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover data-[state=open]:bg-primary-hover",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_0_hsl(0_0%_100%/0.14),0_1px_2px_0_hsl(0_60%_18%/0.28)] hover:bg-destructive-hover focus-visible:ring-destructive data-[state=open]:bg-destructive-hover",
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive-hover focus-visible:outline-destructive data-[state=open]:bg-destructive-hover",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent",
+          "border border-border-strong bg-card text-foreground shadow-sm hover:bg-muted data-[state=open]:bg-muted",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary-hover data-[state=open]:bg-secondary-hover",
+          "border border-border-strong bg-card text-foreground shadow-sm hover:bg-muted data-[state=open]:bg-muted",
+        /** Theme-colored file actions, shared by downloads and export menus. */
+        export:
+          "border border-primary/25 bg-primary/[0.06] text-primary shadow-sm hover:border-primary-hover hover:bg-primary-hover hover:text-primary-foreground data-[state=open]:border-primary-hover data-[state=open]:bg-primary-hover data-[state=open]:text-primary-foreground",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent",
+          "text-foreground hover:bg-muted data-[state=open]:bg-muted",
         /** Quiet delete / remove — an icon or text action inside a row or panel.
          *  Hover darkens the ink too: #DC2626 on its own 10% tint is 4.1:1. */
         "ghost-destructive":
-          "text-destructive hover:bg-destructive/10 hover:text-destructive-hover focus-visible:ring-destructive data-[state=open]:bg-destructive/10",
-        /** For buttons sitting ON a crimson brand surface (public page headers).
-         *  Fills stay thin: white text over crimson + white/15 is 4.6:1, and
-         *  anything lighter drops under AA — hover leans on the border instead. */
+          "text-destructive hover:bg-destructive/10 hover:text-destructive-hover focus-visible:outline-destructive data-[state=open]:bg-destructive/10",
+        /** Quiet actions on the crimson brand band, like POE's inverse buttons. */
         inverse:
-          "border border-white/35 bg-white/10 text-white hover:border-white/70 hover:bg-white/15 focus-visible:ring-white focus-visible:ring-offset-primary data-[state=open]:bg-white/15",
-        link: "text-primary underline-offset-4 hover:underline active:scale-100",
+          "text-white hover:bg-white/10 focus-visible:outline-white aria-expanded:bg-white/10 data-[state=open]:bg-white/10",
+        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 px-3",
-        lg: "h-11 px-8",
+        default: "h-9 px-3.5 text-sm [&_svg]:size-4",
+        sm: "h-8 px-3 text-sm [&_svg]:size-4",
+        lg: "h-11 px-5 text-base [&_svg]:size-5",
         /** Table-row actions (next step, inline approve). */
-        xs: "h-6 gap-1 rounded-md px-2 text-[11px] [&_svg]:size-3",
-        icon: "h-10 w-10",
+        xs: "h-6 gap-1 px-2 text-[11px] [&_svg]:size-3",
+        icon: "h-9 w-9 [&_svg]:size-4",
       },
     },
     defaultVariants: {
