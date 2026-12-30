@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { formatTableDateTime } from "@/lib/format-date";
 import { STAGE_ALERT, STAGE_RISK, STAGE_TRIAGE, stageLabel } from "@/lib/pipeline";
 import { poesgoStatusLabel, type PoesgoAlertRow } from "@/lib/poesgo";
+import { poesgoRiskColor, poesgoRiskName } from "@/lib/poesgo-filters";
 
 // Server-paged and server-searched, so no column sorts or filters on its own.
 const base = { enableSorting: false, enableColumnFilter: false } as const;
@@ -143,6 +144,24 @@ export const poesgoAlertColumns: ColumnDef<PoesgoAlertRow>[] = [
 					No district
 				</Chip>
 			),
+	},
+	{
+		// poesGo's own screening risk, which the filter and the dashboard use;
+		// "Stands at" is the district's later assessment, on the register's scale.
+		...base,
+		id: "poesgoRisk",
+		header: "Risk at the POE",
+		meta: { exportValue: (r: PoesgoAlertRow) => poesgoRiskName(r.poesgoRiskLevel) },
+		cell: ({ row }) => {
+			const level = row.original.poesgoRiskLevel;
+			if (!level) return <span className="text-xs text-muted-foreground">—</span>;
+			return (
+				<span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
+					<span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: poesgoRiskColor(level) }} />
+					{poesgoRiskName(level)}
+				</span>
+			);
+		},
 	},
 	{
 		...base,

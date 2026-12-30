@@ -15,15 +15,23 @@ import { POE_ALERTS_CONFIG } from "@/constants/poe-alerts";
 import { usePoesgoAlerts } from "@/hooks/use-poesgo";
 import { formatTimeAgo } from "@/lib/format-date";
 import { POESGO_VIEWS, parsePoesgoView, type PoesgoView } from "@/lib/poesgo";
+import {
+	EMPTY_POESGO_FILTERS,
+	countPoesgoFilters,
+	poesgoFiltersFromParams,
+	poesgoFiltersToParams,
+	type PoesgoFilters,
+} from "@/lib/poesgo-filters";
 import { cn } from "@/lib/utils";
 
-import { PoeSourceSwitch } from "./poe-source-switch";
 import { poesgoAlertColumns } from "./poesgo-alerts-columns";
+import { PoesgoAlertsFilters } from "./poesgo-alerts-filters";
 
 const PAGE_SIZE = 50;
 
 /** What an empty list says, per list: an empty Overdue list is good news. */
-function emptyText(view: PoesgoView, searching: boolean, enabled: boolean): string {
+function emptyText(view: PoesgoView, searching: boolean, filtered: boolean, enabled: boolean): string {
+	if (filtered) return "No poesGo alerts on this list match the filters. Remove a filter, or reset them all.";
 	if (searching) return "No poesGo alerts match the search on this list.";
 	switch (view) {
 		case "awaiting":
@@ -74,11 +82,28 @@ export function PoesgoAlertsView() {
 		return () => clearTimeout(t);
 	}, [searchInput]);
 
+	// The filters live in the URL beside ?list=, so a link, a bookmark and the
+	// back button all open the same narrowed table; the server applies them.
+	const filters = useMemo(() => poesgoFiltersFromParams(searchParams), [searchParams]);
+	const filtered = countPoesgoFilters(filters) > 0;
+
 	const query = useMemo(
-		() => ({ view, search, limit: pageSize, offset: (page - 1) * pageSize }),
-		[view, search, page, pageSize]
+		() => ({ view, search, filters, limit: pageSize, offset: (page - 1) * pageSize }),
+		[view, search, filters, page, pageSize]
 	);
 	const { page: data, loading, validating, error, refetch } = usePoesgoAlerts(query);
+
+	const changeFilters = useCallback(
+		(change: Partial<PoesgoFilters>) => {
+			const params = new URLSearchParams(searchParams.toString());
+			poesgoFiltersToParams({ ...filters, ...change }, params);
+			const next = params.toString();
+			router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+			setPage(1);
+		},
+		[router, pathname, searchParams, filters]
+	);
+	const clearFilters = useCallback(() => changeFilters(EMPTY_POESGO_FILTERS), [changeFilters]);
 
 	const selectView = useCallback(
 		(next: string) => {
@@ -118,8 +143,6 @@ export function PoesgoAlertsView() {
 				}
 			/>
 
-			<PoeSourceSwitch value="poesgo" />
-
 			{data && !data.enabled && (
 				<div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
 					<PlugZap className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -136,6 +159,19 @@ export function PoesgoAlertsView() {
 					</p>
 				</div>
 			)}
+
+			<PoesgoAlertsFilters
+				filters={filters}
+				onChange={changeFilters}
+				onClear={clearFilters}
+				poes={data?.poes ?? []}
+			/>
+
+			{/* Filtering re-queries the server, so say what came back: a screen reader
+			    hears the new count, where a sighted reader sees the rows change. */}
+			<p role="status" aria-live="polite" className="sr-only">
+				{data ? `${total.toLocaleString()} alert${total === 1 ? "" : "s"} in this list${filtered ? ", with the filters applied" : ""}.` : ""}
+			</p>
 
 			<Tabs value={view} onValueChange={selectView}>
 				<TabsList className="h-auto flex-wrap justify-start">
@@ -180,7 +216,7 @@ export function PoesgoAlertsView() {
 						exportFilename={`poesgo-alerts-${view}`}
 						emptyState={
 							<p className="mx-auto max-w-[60ch] py-6 text-center text-xs text-muted-foreground text-pretty">
-								{emptyText(view, Boolean(search), data?.enabled ?? true)}
+								{emptyText(view, Boolean(search), filtered, data?.enabled ?? true)}
 							</p>
 						}
 					/>

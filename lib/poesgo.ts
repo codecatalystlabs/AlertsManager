@@ -12,6 +12,11 @@
 import { AuthService } from "@/lib/auth";
 import { getClientApiBaseUrl } from "@/lib/api-config";
 import { formatApiFetchError } from "@/lib/api-errors";
+import {
+	EMPTY_POESGO_FILTERS,
+	poesgoFiltersToParams,
+	type PoesgoFilters,
+} from "@/lib/poesgo-filters";
 
 /** `alertFrom` on a signal that poesGo sent (Go: services.AlertFromPoesgo). */
 export const ALERT_FROM_POESGO = "poesGo";
@@ -256,10 +261,20 @@ export interface PoesgoAlertRow {
 	riskLevel: string;
 }
 
+/** A point of entry that has sent alerts: an option of the point-of-entry filter. */
+export interface PoesgoPoeOption {
+	code: string;
+	name: string;
+}
+
 export interface PoesgoAlertsPage {
 	alerts: PoesgoAlertRow[];
+	/** The rows of the list asked for, inside the filters. */
 	total: number;
+	/** The count of every list, inside the same filters. */
 	counts: Record<PoesgoView, number>;
+	/** Every point of entry in the caller's area, whatever the filters. */
+	poes: PoesgoPoeOption[];
 	/** False when the server accepts nothing from poesGo (no key configured). */
 	enabled: boolean;
 	landing: string;
@@ -269,12 +284,14 @@ export interface PoesgoAlertsPage {
 export interface PoesgoAlertsQuery {
 	view: PoesgoView;
 	search?: string;
+	filters?: PoesgoFilters;
 	limit?: number;
 	offset?: number;
 }
 
 export async function fetchPoesgoAlerts(query: PoesgoAlertsQuery): Promise<PoesgoAlertsPage> {
-	const params = new URLSearchParams({ view: query.view });
+	const params = poesgoFiltersToParams(query.filters ?? EMPTY_POESGO_FILTERS);
+	params.set("view", query.view);
 	if (query.search) params.set("search", query.search);
 	if (query.limit) params.set("limit", String(query.limit));
 	if (query.offset) params.set("offset", String(query.offset));
@@ -283,7 +300,57 @@ export async function fetchPoesgoAlerts(query: PoesgoAlertsQuery): Promise<Poesg
 		"poesGo alerts"
 	);
 	if (!page) throw new Error("This server does not have the poesGo list yet.");
-	return page;
+	return { ...page, poes: page.poes ?? [] };
+}
+
+/* ----------------------------------------------------------- the figures */
+
+/** One bar of a breakdown. `key` is what a link filters by ("" is "none"). */
+export interface PoesgoBucket {
+	key: string;
+	label: string;
+	count: number;
+}
+
+/** One day, or one week (its Monday), of alerts raised, by poesGo's own risk. */
+export interface PoesgoSeriesPoint {
+	date: string;
+	total: number;
+	critical: number;
+	high: number;
+	medium: number;
+	low: number;
+	other: number;
+}
+
+/**
+ * The alerts inside a filter, counted, for the dashboard's charts. Taken from
+ * the same query as the list, so every breakdown sums to `total`, which is
+ * what the table shows under the same filters.
+ */
+export interface PoesgoSummary {
+	total: number;
+	counts: Record<PoesgoView, number>;
+	/** What one series point counts. */
+	granularity: "day" | "week";
+	from: string;
+	to: string;
+	series: PoesgoSeriesPoint[];
+	byRisk: PoesgoBucket[];
+	byStage: PoesgoBucket[];
+	byStatus: PoesgoBucket[];
+	byPoe: PoesgoBucket[];
+	byDistrict: PoesgoBucket[];
+	enabled: boolean;
+	lastReceivedAt: string | null;
+}
+
+export async function fetchPoesgoSummary(filters: PoesgoFilters, search?: string): Promise<PoesgoSummary> {
+	const params = poesgoFiltersToParams(filters);
+	if (search) params.set("search", search);
+	const summary = await getJSON<PoesgoSummary>(`/integrations/poesgo/summary?${params}`, "the poesGo figures");
+	if (!summary) throw new Error("This server does not have the poesGo figures yet.");
+	return summary;
 }
 
 /* --------------------------------------------------------------- labels */

@@ -13,6 +13,7 @@ import {
 	SignalFlowCard,
 	ReportingUnitsCard,
 } from "@/components/dashboard";
+import { PoesgoDashboardSection } from "@/components/dashboard/poesgo-dashboard-section";
 import { useDashboardScope } from "@/hooks/use-dashboard-scope";
 import { can, PERM } from "@/lib/access";
 import { useDashboardSummary } from "@/hooks/use-dashboard-summary";
@@ -145,6 +146,12 @@ export default function DashboardPage(): React.JSX.Element {
 						<ReportingUnitsCard summary={summary} isLoading={isLoading} />
 					</div>
 				</section>
+
+				{/* poesGo alerts, for the accounts that may see point-of-entry alerts.
+				    Its own request and its own scope note: the indicators above are
+				    taken from the register, these from poesGo's mirror of it. Left
+				    out of the PDF capture on purpose (useDashboardExport). */}
+				{can(scope.user, PERM.poeView) && <PoesgoDashboardSection scope={scope} />}
 			</div>
 
 			<p className="px-0.5 text-[11px] text-muted-foreground">
