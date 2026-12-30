@@ -5,8 +5,10 @@ import useSWR from "swr";
 import {
 	fetchPoeRecord,
 	fetchPoesgoAlerts,
+	fetchPoesgoSummary,
 	type PoesgoAlertsQuery,
 } from "@/lib/poesgo";
+import type { PoesgoFilters } from "@/lib/poesgo-filters";
 
 /**
  * The POE record behind one signal. Fetched only for a signal poesGo sent
@@ -41,6 +43,26 @@ export function usePoesgoAlerts(query: PoesgoAlertsQuery) {
 	);
 	return {
 		page: data,
+		loading: isLoading,
+		validating: isValidating,
+		error: error instanceof Error ? error.message : null,
+		refetch: mutate,
+	};
+}
+
+/**
+ * The poesGo alerts inside a filter, counted for charts: the dashboard's
+ * section. `enabled` false skips the request, for an account that cannot see
+ * point-of-entry alerts. Polls each minute, as the list does.
+ */
+export function usePoesgoSummary(filters: PoesgoFilters, enabled = true) {
+	const { data, error, isLoading, isValidating, mutate } = useSWR(
+		enabled ? ["poesgo-summary", filters] : null,
+		() => fetchPoesgoSummary(filters),
+		{ keepPreviousData: true, refreshInterval: 60_000, revalidateOnFocus: true }
+	);
+	return {
+		summary: data,
 		loading: isLoading,
 		validating: isValidating,
 		error: error instanceof Error ? error.message : null,
